@@ -361,7 +361,7 @@ void main() {
     expect(requests, 1);
   });
 
-  testWidgets('large text keeps title and profile within the toolbar', (
+  testWidgets('large text keeps title in the toolbar and profile below it', (
     tester,
   ) async {
     tester.view.physicalSize = const Size(320, 640);
@@ -377,7 +377,8 @@ void main() {
     final title = tester.getRect(find.text('Memory'));
     final profile = tester.getRect(find.text('work'));
     expect(title.top, greaterThanOrEqualTo(toolbar.top));
-    expect(profile.bottom, lessThanOrEqualTo(toolbar.bottom));
+    expect(title.bottom, lessThanOrEqualTo(toolbar.bottom));
+    expect(profile.top, greaterThanOrEqualTo(toolbar.bottom));
   });
 
   testWidgets('all shipped locales fit narrow phones at large text scale', (
