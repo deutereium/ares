@@ -8,7 +8,11 @@ import 'package:hermes_android/core/l10n/l10n.dart';
 
 class SkillsScreen extends StatefulWidget {
   final SavedConnection connection;
-  const SkillsScreen({required this.connection, super.key});
+
+  /// Optional profile selector strip, supplied by More's agent card pages.
+  final Widget? header;
+
+  const SkillsScreen({required this.connection, this.header, super.key});
 
   @override
   State<SkillsScreen> createState() => _SkillsScreenState();
@@ -58,6 +62,7 @@ class _SkillsScreenState extends State<SkillsScreen> {
   Widget build(BuildContext context) {
     return NgPage(
       title: context.l10n.skills_2(_skills.length),
+      header: widget.header,
       actions: [
         IconButton(
           icon: const Icon(Icons.refresh),

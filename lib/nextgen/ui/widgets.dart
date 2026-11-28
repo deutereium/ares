@@ -15,6 +15,7 @@ class NgPage extends StatelessWidget {
     this.actions = const [],
     this.leading,
     this.floating,
+    this.header,
   });
 
   final String title;
@@ -22,6 +23,11 @@ class NgPage extends StatelessWidget {
   final List<Widget> actions;
   final Widget? leading;
   final Widget? floating;
+
+  /// Optional control strip between the app bar and the body, used by pages
+  /// that scope their content to a profile (the selector lives here instead
+  /// of as a trailing chip on the row that opened the page).
+  final Widget? header;
 
   @override
   Widget build(BuildContext context) {
@@ -43,7 +49,15 @@ class NgPage extends StatelessWidget {
             title: Text(title, style: NgType.heading.copyWith(color: c.text)),
             actions: actions,
           ),
-          body: body,
+          body: header == null
+              ? body
+              : Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    header!,
+                    Expanded(child: body),
+                  ],
+                ),
         ),
       ),
     );

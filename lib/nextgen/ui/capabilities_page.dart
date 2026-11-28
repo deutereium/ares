@@ -1,10 +1,12 @@
 // Capabilities: turn skills, toolsets and MCP servers on or off for the
 // profile this gateway talks to.
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
 
 import '../../core/services/dashboard_api_client.dart';
+import '../data/ng_json_cache.dart';
 import '../theme/nextgen_theme.dart';
 import 'nextgen_scope.dart';
 import 'profile_switcher.dart';
@@ -51,6 +53,38 @@ class _NgCapabilitiesPageState extends State<NgCapabilitiesPage> {
     }
   }
 
+  /// Skills/toolsets/MCP listings change rarely but cost a round trip each
+  /// time a tab or profile is opened. Keep a short-lived per-profile copy.
+  static const _cacheTtl = Duration(minutes: 5);
+
+  NgJsonCache _cacheFor(NgScope scope) => NgJsonCache(
+    scope.prefs,
+    'nextgen_capabilities.${scope.connection.id}.'
+    '${scope.gateway.url.display}.${_profile ?? 'default'}',
+  );
+
+  String _cacheKey(_Kind kind) => kind.name;
+
+  List<_Item> _itemsFromJson(List<dynamic> rows) => [
+    for (final row in rows.whereType<Map>())
+      _Item(
+        '${row['name'] ?? ''}',
+        '${row['label'] ?? row['name'] ?? ''}',
+        '${row['description'] ?? ''}',
+        row['enabled'] != false,
+      ),
+  ]..sort((a, b) => a.label.toLowerCase().compareTo(b.label.toLowerCase()));
+
+  List<Map<String, dynamic>> _jsonFromItems(List<_Item> items) => [
+    for (final item in items)
+      {
+        'name': item.name,
+        'label': item.label,
+        'description': item.description,
+        'enabled': item.enabled,
+      },
+  ];
+
   Map<String, String>? _profileQuery() =>
       _profile == null ? null : {'profile': _profile!};
 
@@ -65,8 +99,24 @@ class _NgCapabilitiesPageState extends State<NgCapabilitiesPage> {
     _load(_kind);
   }
 
-  Future<void> _load(_Kind kind) async {
-    final g = NgScope.of(context).gateway;
+  Future<void> _load(_Kind kind, {bool force = false}) async {
+    final scope = NgScope.of(context);
+    final g = scope.gateway;
+    final cache = _cacheFor(scope);
+    final key = _cacheKey(kind);
+    if (!force) {
+      final cached = cache.read<List<dynamic>>(key, maxAge: _cacheTtl);
+      if (cached != null) {
+        final items = _itemsFromJson(cached);
+        if (mounted) {
+          setState(() {
+            _items[kind] = items;
+            _errors.remove(kind);
+          });
+        }
+        return;
+      }
+    }
     final endpoint = switch (kind) {
       _Kind.skills => 'skills',
       _Kind.toolsets => 'tools/toolsets',
@@ -101,6 +151,7 @@ class _NgCapabilitiesPageState extends State<NgCapabilitiesPage> {
             r['enabled'] != false,
           ),
       ]..sort((a, b) => a.label.toLowerCase().compareTo(b.label.toLowerCase()));
+      unawaited(cache.write(key, _jsonFromItems(items)));
       if (mounted) {
         setState(() {
           _items[kind] = items;
@@ -108,6 +159,17 @@ class _NgCapabilitiesPageState extends State<NgCapabilitiesPage> {
         });
       }
     } catch (e) {
+      // A failed refresh must not blank a page that still has cached content.
+      final stale = cache.peek<List<dynamic>>(key);
+      if (stale != null && stale.isNotEmpty) {
+        if (mounted) {
+          setState(() {
+            _items[kind] = _itemsFromJson(stale);
+            _errors.remove(kind);
+          });
+        }
+        return;
+      }
       if (mounted) setState(() => _errors[kind] = '$e');
     }
   }
@@ -142,8 +204,17 @@ class _NgCapabilitiesPageState extends State<NgCapabilitiesPage> {
           dashboardErrorMessage(res),
         );
       }
-      if (mounted && kind != _Kind.skills) {
-        ngToast(context, ngL.ng_applies_to_new_chats);
+      if (mounted) {
+        // Keep the cache's enabled flags in step with the toggle so the next
+        // tab/profile visit does not briefly show the old state.
+        unawaited(
+          _cacheFor(
+            NgScope.of(context),
+          ).write(_cacheKey(kind), _jsonFromItems(_items[kind] ?? const [])),
+        );
+        if (kind != _Kind.skills) {
+          ngToast(context, ngL.ng_applies_to_new_chats);
+        }
       }
     } catch (e) {
       if (!mounted) return;
@@ -236,7 +307,7 @@ class _NgCapabilitiesPageState extends State<NgCapabilitiesPage> {
                     },
                   )
                 : RefreshIndicator(
-                    onRefresh: () => _load(_kind),
+                    onRefresh: () => _load(_kind, force: true),
                     child: ListView.builder(
                       padding: const EdgeInsets.fromLTRB(16, 0, 16, 32),
                       itemCount: shown.length,

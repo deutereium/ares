@@ -151,6 +151,9 @@ class NgBotsModel extends ChangeNotifier {
       if (rows == null || rows.isEmpty) return;
       _bots = [for (final row in rows) _botFrom(row)]
         ..sort((a, b) => b.lastActiveMs.compareTo(a.lastActiveMs));
+      // Paint last session's avatars now, while the roster is still being
+      // fetched from the gateway. The network result only fills the gaps.
+      unawaited(_primeCachedAvatars());
       final rooms = (data['rooms'] as List?)
           ?.whereType<Map>()
           .map(_map)
@@ -188,6 +191,7 @@ class NgBotsModel extends ChangeNotifier {
   List<NgGroupChat> _groups = const [];
   final Map<String, Uint8List> _avatars = {};
   final Set<String> _avatarRequests = {};
+  final Set<String> _primedAvatars = {};
   final Map<String, int> _watermarks = {};
   final Set<String> _unread = {};
   bool _unreadSeeded = false;
@@ -209,9 +213,7 @@ class NgBotsModel extends ChangeNotifier {
   /// recency window, mirroring the Sessions tab's liveness fallback.
   bool isRunning(NgBot bot) {
     final id = bot.sessionId;
-    final known = id != null && id.isNotEmpty
-        ? isKnownRunning?.call(id)
-        : null;
+    final known = id != null && id.isNotEmpty ? isKnownRunning?.call(id) : null;
     // A loaded chat that is mid-turn spins at once.
     if (known == true) return true;
     final now = DateTime.now().millisecondsSinceEpoch;
@@ -311,6 +313,7 @@ class NgBotsModel extends ChangeNotifier {
     _groups = const [];
     _avatars.clear();
     _avatarRequests.clear();
+    _primedAvatars.clear();
     _watermarks.clear();
     _unread.clear();
     _unreadSeeded = false;
@@ -345,11 +348,42 @@ class NgBotsModel extends ChangeNotifier {
     return out;
   }
 
+  /// Reads avatars from the disk cache before the network roster arrives.
+  /// Bots restored from prefs already have their `hasAvatar` flag, so their
+  /// pictures can be painted while `profiles.list` is still in flight.
+  Future<void> _primeCachedAvatars() async {
+    final targets = [
+      for (final bot in _bots)
+        if (bot.hasAvatar &&
+            !_avatars.containsKey(bot.name) &&
+            !_primedAvatars.contains(bot.name))
+          bot,
+    ];
+    if (targets.isEmpty) return;
+    for (final bot in targets) {
+      _primedAvatars.add(bot.name);
+    }
+    final results = await Future.wait(
+      targets.map((b) => NgAvatarCache.read(scope.connection.id, b.name)),
+    );
+    var changed = false;
+    for (var i = 0; i < targets.length; i++) {
+      final bytes = results[i];
+      if (bytes == null) continue;
+      _avatars[targets[i].name] = bytes;
+      changed = true;
+    }
+    if (changed) notifyListeners();
+  }
+
   Future<void> refresh() async {
     if (_loading) return;
     _loading = true;
     _error = null;
     notifyListeners();
+    // Disk I/O only: start here so cached pictures land before the gateway's
+    // bot contents do, instead of only after the roster response completes.
+    unawaited(_primeCachedAvatars());
     try {
       final result = await scope.gateway.call('profiles.list', {
         'include_sessions': true,
@@ -358,15 +392,12 @@ class NgBotsModel extends ChangeNotifier {
           .whereType<Map>()
           .map((r) => _map(r))
           .toList(growable: false);
-      _bots = [
-        for (final row in rows) _botFrom(row),
-      ]..sort((a, b) => b.lastActiveMs.compareTo(a.lastActiveMs));
+      _bots = [for (final row in rows) _botFrom(row)]
+        ..sort((a, b) => b.lastActiveMs.compareTo(a.lastActiveMs));
       _groups = _groupsFromProfiles(rows);
       var roomRows = <Map<String, dynamic>>[];
       try {
-        final rooms = await scope.gateway.call('groups.list', {
-          'limit': 100,
-        });
+        final rooms = await scope.gateway.call('groups.list', {'limit': 100});
         roomRows = (rooms['rooms'] as List? ?? const [])
             .whereType<Map>()
             .map((r) => _map(r))
@@ -421,7 +452,8 @@ class NgBotsModel extends ChangeNotifier {
         : (row['display_name']?.toString() ?? '').trim().isNotEmpty
         ? (row['display_name']?.toString() ?? '').trim()
         : name;
-    final preview = previewSource['preview']?.toString() ??
+    final preview =
+        previewSource['preview']?.toString() ??
         (lastMs > 0 ? last['title']?.toString() ?? '' : '');
     final revisions = _map(row['ui_meta_revisions']);
     final revision = revisions['hermes-bots'];
@@ -451,8 +483,8 @@ class NgBotsModel extends ChangeNotifier {
     final result = await scope.gateway.call('profiles.list', {
       'include_sessions': false,
     });
-    for (final row in (result['profiles'] as List? ?? const [])
-        .whereType<Map>()) {
+    for (final row
+        in (result['profiles'] as List? ?? const []).whereType<Map>()) {
       final map = _map(row);
       if (map['name']?.toString() == name) return map;
     }
@@ -727,9 +759,7 @@ class NgBotsModel extends ChangeNotifier {
   List<NgGroupChat> _groupsFromProfiles(List<Map<String, dynamic>> rows) {
     final out = <NgGroupChat>[];
     for (final row in rows) {
-      final mirror = _map(
-        _map(row['ui_meta'])['hermes-bots-groups'],
-      );
+      final mirror = _map(_map(row['ui_meta'])['hermes-bots-groups']);
       final rooms = _map(mirror['rooms']);
       final deleted = _map(mirror['deleted']);
       for (final entry in rooms.entries) {
@@ -766,9 +796,11 @@ class NgBotsModel extends ChangeNotifier {
         final memberProfiles = <String, String>{
           for (final m in memberRows)
             if ((m['name']?.toString() ?? '').isNotEmpty)
-              (m['name']?.toString() ?? ''): (m['profile']?.toString() ??
+              (m['name']?.toString() ?? ''):
+                  (m['profile']?.toString() ??
                   m['handle']?.toString() ??
-                  m['name']?.toString() ?? ''),
+                  m['name']?.toString() ??
+                  ''),
         };
         out.add(
           NgGroupChat(
@@ -801,12 +833,13 @@ class NgBotsModel extends ChangeNotifier {
         .toList(growable: false);
     final memberProfiles = <String, String>{
       for (final m in memberRows)
-        if ((m['handle']?.toString() ?? m['profile']?.toString() ?? '').isNotEmpty)
+        if ((m['handle']?.toString() ?? m['profile']?.toString() ?? '')
+            .isNotEmpty)
           (m['handle']?.toString() ?? m['profile']?.toString() ?? ''):
               (m['profile']?.toString() ??
-                  m['display_name']?.toString() ??
-                  m['handle']?.toString() ??
-                  ''),
+              m['display_name']?.toString() ??
+              m['handle']?.toString() ??
+              ''),
     };
     return NgGroupChat(
       id: 'canonical:$id',

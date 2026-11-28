@@ -58,9 +58,13 @@ class NgModelsPage extends StatefulWidget {
     super.key,
     required this.connection,
     required this.client,
+    this.header,
   });
 
   final SavedConnection connection;
+
+  /// Optional profile selector strip, supplied by More's agent card pages.
+  final Widget? header;
 
   /// The gateway's own dashboard client. The page never closes it.
   final DashboardClient client;
@@ -275,6 +279,7 @@ class _NgModelsPageState extends State<NgModelsPage> {
     listenable: _c,
     builder: (context, _) => NgPage(
       title: ngL.ng_models,
+      header: widget.header,
       actions: [
         IconButton(
           key: const ValueKey('ng-models-refresh'),

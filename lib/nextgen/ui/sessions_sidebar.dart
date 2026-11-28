@@ -42,6 +42,24 @@ enum NgDestination {
   settings,
 }
 
+/// Keeps a locally cached row when it is newer than the row coming from the
+/// gateway. A listing can lag behind a chat just updated on this device;
+/// overwriting the fresher cached row makes the sidebar jump backwards.
+List<Session> ngMergeIncomingSessions(
+  List<Session> incoming,
+  List<Session> local,
+) {
+  if (local.isEmpty) return incoming;
+  final byId = <String, Session>{for (final s in local) s.id: s};
+  double recency(Session s) => s.lastActive > 0 ? s.lastActive : s.startedAt;
+  final merged = <Session>[];
+  for (final row in incoming) {
+    final cached = byId[row.id];
+    merged.add(cached != null && recency(cached) > recency(row) ? cached : row);
+  }
+  return merged;
+}
+
 /// Holds the sidebar's session list so it survives the drawer closing.
 class NgSessionsModel extends ChangeNotifier {
   NgSessionsModel(NgScope scope) : _scope = scope {
@@ -103,9 +121,7 @@ class NgSessionsModel extends ChangeNotifier {
             s.toJson(),
         ],
       };
-      unawaited(
-        _scope.prefs.setString(_cacheKey(_scope), jsonEncode(data)),
-      );
+      unawaited(_scope.prefs.setString(_cacheKey(_scope), jsonEncode(data)));
     } catch (_) {
       // Persisting is best effort; the network list is authoritative.
     }
@@ -508,8 +524,7 @@ class NgSessionsModel extends ChangeNotifier {
                   ? session.withProfile(page.profile)
                   : session,
       ];
-      sessions = collected;
-      sessions = collected;
+      sessions = ngMergeIncomingSessions(collected, sessions);
       _aggregated = true;
       _serverOffset = 0;
       hasMore = false;
@@ -527,7 +542,10 @@ class NgSessionsModel extends ChangeNotifier {
       excludeSources: browsingCrons ? null : kChatListingExcludedSources,
     );
     if (generation != _generation) return;
-    sessions = page.sessions.where((s) => !s.isUntitledCronShell).toList();
+    sessions = ngMergeIncomingSessions(
+      page.sessions.where((s) => !s.isUntitledCronShell).toList(),
+      sessions,
+    );
     _aggregated = true;
     _serverOffset = page.sessions.length;
     hasMore = page.hasMore;
@@ -555,11 +573,7 @@ class NgSessionsModel extends ChangeNotifier {
           return (profile: profile, sessions: page.sessions, ok: true);
         } catch (_) {
           // One profile being unavailable must not hide the others.
-          return (
-            profile: profile,
-            sessions: const <Session>[],
-            ok: false,
-          );
+          return (profile: profile, sessions: const <Session>[], ok: false);
         }
       }),
     );
@@ -568,14 +582,17 @@ class NgSessionsModel extends ChangeNotifier {
       throw StateError('No profile listing was readable');
     }
     final seenIds = <String>{};
-    sessions = [
-      for (final page in pages)
-        for (final session in page.sessions)
-          if (!session.isUntitledCronShell && seenIds.add(session.id))
-            session.profile == null
-                ? session.withProfile(page.profile)
-                : session,
-    ]..sort((a, b) => _recency(b).compareTo(_recency(a)));
+    sessions = ngMergeIncomingSessions(
+      [
+        for (final page in pages)
+          for (final session in page.sessions)
+            if (!session.isUntitledCronShell && seenIds.add(session.id))
+              session.profile == null
+                  ? session.withProfile(page.profile)
+                  : session,
+      ]..sort((a, b) => _recency(b).compareTo(_recency(a))),
+      sessions,
+    );
     _aggregated = true;
     _serverOffset = 0;
     hasMore = false;
@@ -591,7 +608,10 @@ class NgSessionsModel extends ChangeNotifier {
       // Search is one server-side read; it does not page.
       final page = await api.getSessionsPage(limit: _pageSize, title: query);
       if (generation != _generation) return;
-      sessions = page.sessions.where((s) => !s.isUntitledCronShell).toList();
+      sessions = ngMergeIncomingSessions(
+        page.sessions.where((s) => !s.isUntitledCronShell).toList(),
+        sessions,
+      );
       _serverOffset = 0;
       hasMore = false;
       return;
@@ -632,7 +652,7 @@ class NgSessionsModel extends ChangeNotifier {
       if (visible >= _targetChats) break;
     }
     if (generation != _generation) return;
-    sessions = collected;
+    sessions = ngMergeIncomingSessions(collected, sessions);
     _serverOffset = offset;
     hasMore = more;
   }
@@ -1247,7 +1267,8 @@ class _NgSessionsSidebarState extends State<NgSessionsSidebar> {
                                         padding: const EdgeInsets.all(24),
                                         child: Text(
                                           switch (_filter) {
-                                            _ when widget
+                                            _
+                                                when widget
                                                     .model
                                                     .query
                                                     .isNotEmpty =>
@@ -1270,8 +1291,7 @@ class _NgSessionsSidebarState extends State<NgSessionsSidebar> {
                                           ),
                                         ),
                                       ),
-                                    for (final s in rest)
-                                      _tile(c, s, needsYou),
+                                    for (final s in rest) _tile(c, s, needsYou),
                                     // A short list has no scroll extent, so
                                     // scroll-only paging cannot grow it; offer
                                     // an explicit read on. Ten rows show first;
@@ -1787,7 +1807,6 @@ class _NgSessionsSidebarState extends State<NgSessionsSidebar> {
       ),
     );
   }
-
 }
 
 /// The right sidebar: destination shortcuts that used to sit above the chat
@@ -1959,9 +1978,7 @@ class _GatewaySelector extends StatelessWidget {
                         key: Key('ng-gateway-${saved.id}'),
                         leading: Icon(
                           Icons.dns_outlined,
-                          color: saved.id == current.id
-                              ? c.accent
-                              : c.text3,
+                          color: saved.id == current.id ? c.accent : c.text3,
                         ),
                         title: Text(
                           saved.label,
@@ -2033,11 +2050,7 @@ class _GatewaySelector extends StatelessWidget {
                   color: c.well,
                   borderRadius: BorderRadius.circular(NgRadii.sm),
                 ),
-                child: Icon(
-                  Icons.dns_outlined,
-                  size: 17,
-                  color: c.accentText,
-                ),
+                child: Icon(Icons.dns_outlined, size: 17, color: c.accentText),
               ),
               const SizedBox(width: 10),
               Expanded(

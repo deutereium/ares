@@ -19,8 +19,12 @@ class MemoryScreen extends StatefulWidget {
   const MemoryScreen({
     required this.connection,
     this.testHttpClient,
+    this.header,
     super.key,
   });
+
+  /// Optional profile selector strip, supplied by More's agent card pages.
+  final Widget? header;
 
   @override
   State<MemoryScreen> createState() => _MemoryScreenState();
@@ -113,6 +117,7 @@ class _MemoryScreenState extends State<MemoryScreen> {
       length: 2,
       child: NgPage(
         title: context.l10n.memory,
+        header: widget.header,
         actions: [
           IconButton(
             tooltip: context.l10n.refresh,

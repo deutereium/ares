@@ -57,7 +57,9 @@ class _NgMorePageState extends State<NgMorePage> {
     }
     final own = _ownProfile();
     for (final key in const ['memory', 'skills', 'config', 'models']) {
-      _profiles.putIfAbsent(key, () => own);
+      // The selector now lives inside each destination page; honour the last
+      // choice persisted there instead of always starting on the own store.
+      _profiles[key] = cachedNgSurfaceProfile(scope, key) ?? own;
     }
   }
 
@@ -72,10 +74,6 @@ class _NgMorePageState extends State<NgMorePage> {
   String _ownProfile() => NgScope.of(context).gateway.profile ?? 'default';
 
   String _profileOf(String key) => _profiles[key] ?? _ownProfile();
-
-  void _setProfile(String key, String profile) {
-    setState(() => _profiles[key] = profile);
-  }
 
   /// A copy of the connection scoped to [profile]; `default` omits the
   /// override so the gateway uses its server-default store.
@@ -101,9 +99,16 @@ class _NgMorePageState extends State<NgMorePage> {
     void push(Widget page) => Navigator.of(
       context,
     ).push(MaterialPageRoute<void>(builder: (_) => page));
-    Widget selector(String key) => NgProfileSelector(
-      value: _profileOf(key),
-      onChanged: (profile) => _setProfile(key, profile),
+    // The four agent pages host their own selector above their content, the
+    // way Capabilities does, and remember the choice per surface.
+    Widget scoped({
+      required String surface,
+      required Widget Function(String profile, Widget header) builder,
+    }) => NgProfileHostPage(
+      surface: surface,
+      initialProfile:
+          cachedNgSurfaceProfile(scope, surface) ?? _profileOf(surface),
+      builder: builder,
     );
     return NgPage(
       title: ngL.ng_more,
@@ -150,10 +155,13 @@ class _NgMorePageState extends State<NgMorePage> {
                   icon: Icons.memory,
                   title: ngL.ng_memory,
                   subtitle: ngL.ng_what_hermes_remembers_about_you,
-                  trailing: selector('memory'),
                   onTap: () => push(
-                    MemoryScreen(
-                      connection: _connectionFor(_profileOf('memory')),
+                    scoped(
+                      surface: 'memory',
+                      builder: (profile, header) => MemoryScreen(
+                        connection: _connectionFor(profile),
+                        header: header,
+                      ),
                     ),
                   ),
                 ),
@@ -161,10 +169,13 @@ class _NgMorePageState extends State<NgMorePage> {
                   icon: Icons.auto_fix_high_outlined,
                   title: ngL.ng_skills_library,
                   subtitle: ngL.ng_browse_and_read_installed_skills,
-                  trailing: selector('skills'),
                   onTap: () => push(
-                    SkillsScreen(
-                      connection: _connectionFor(_profileOf('skills')),
+                    scoped(
+                      surface: 'skills',
+                      builder: (profile, header) => SkillsScreen(
+                        connection: _connectionFor(profile),
+                        header: header,
+                      ),
                     ),
                   ),
                 ),
@@ -172,24 +183,28 @@ class _NgMorePageState extends State<NgMorePage> {
                   icon: Icons.code,
                   title: ngL.ng_config_file,
                   subtitle: ngL.ng_edit_config_yaml_on_the_gateway,
-                  trailing: selector('config'),
-                  onTap: () =>
-                      push(NgConfigPage(profile: _profileOf('config'))),
+                  onTap: () => push(
+                    scoped(
+                      surface: 'config',
+                      builder: (profile, header) =>
+                          NgConfigPage(profile: profile, header: header),
+                    ),
+                  ),
                 ),
                 NgRow(
                   icon: Icons.tune,
                   title: ngL.ng_model_management,
                   subtitle: ngL.ng_default_fallback_and_auxiliary_models,
-                  trailing: selector('models'),
-                  onTap: () {
-                    final profile = _profileOf('models');
-                    push(
-                      NgModelsPage(
+                  onTap: () => push(
+                    scoped(
+                      surface: 'models',
+                      builder: (profile, header) => NgModelsPage(
                         connection: _connectionFor(profile),
                         client: _clientFor(profile),
+                        header: header,
                       ),
-                    );
-                  },
+                    ),
+                  ),
                 ),
               ],
             ),
@@ -291,10 +306,13 @@ class _NgArchivedPageState extends State<NgArchivedPage> {
 }
 
 class NgConfigPage extends StatefulWidget {
-  const NgConfigPage({super.key, this.profile});
+  const NgConfigPage({super.key, this.profile, this.header});
 
   /// The profile whose config is opened. Null uses the connection's own.
   final String? profile;
+
+  /// Optional profile selector strip, supplied by the agent card page.
+  final Widget? header;
 
   @override
   State<NgConfigPage> createState() => _NgConfigPageState();
@@ -378,6 +396,7 @@ class _NgConfigPageState extends State<NgConfigPage> {
     final c = NgColors.of(context);
     return NgPage(
       title: ngL.ng_config_file,
+      header: widget.header,
       actions: [
         TextButton(
           onPressed: _loading || _saving || _error != null ? null : _save,

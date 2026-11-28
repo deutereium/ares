@@ -31,6 +31,23 @@ import 'slash_suggestions.dart';
 import 'widgets.dart';
 import '../nextgen_l10n.dart';
 
+/// Whether a New Chat request is a no-op: a blank chat on the target store is
+/// already open. A blank chat on another profile is a real switch, so going
+/// back to the server default must still open a fresh chat there.
+bool ngIsRedundantBlankNewChat({
+  required String? targetProfile,
+  required String? currentProfile,
+  required bool isNew,
+  required bool empty,
+  required bool noWorkingDirectory,
+  required String? ownProfile,
+}) =>
+    targetProfile == null &&
+    isNew &&
+    empty &&
+    noWorkingDirectory &&
+    (currentProfile == null || currentProfile == ownProfile);
+
 class NgMainPage extends StatelessWidget {
   const NgMainPage({super.key});
 
@@ -675,10 +692,18 @@ class _NgMainPageState extends State<_NgMainContent>
     _scaffold.currentState?.closeDrawer();
     final own = NgScope.of(context).connection.gatewayProfile;
     final target = (profile == null || profile == own) ? null : profile;
-    if (target == null &&
-        _chat?.isNew == true &&
-        _chat!.items.isEmpty &&
-        _chat!.workingDirectory == null) {
+    // After picking profile A, returning to the server default is a real
+    // switch: the blank chat on A must not swallow it.
+    final active = _chat;
+    if (active != null &&
+        ngIsRedundantBlankNewChat(
+          targetProfile: target,
+          currentProfile: active.sessionProfile,
+          isNew: active.isNew,
+          empty: active.items.isEmpty,
+          noWorkingDirectory: active.workingDirectory == null,
+          ownProfile: own,
+        )) {
       return;
     }
     _openId(null, '', sessionProfile: target);

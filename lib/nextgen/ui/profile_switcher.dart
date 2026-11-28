@@ -32,6 +32,31 @@ String _profileCacheKey(NgScope scope) =>
 String _profilePrefsKey(NgScope scope) =>
     'nextgen_profiles_cache.${scope.connection.id}.${scope.gateway.url.display}';
 
+/// The same listing carries each profile's description and alias. Persist it
+/// alongside the names so a picker can label profiles on the first frame of a
+/// cold start instead of showing raw names while the network responds.
+String _profileMetaPrefsKey(NgScope scope) =>
+    'nextgen_profile_meta_cache.${scope.connection.id}.${scope.gateway.url.display}';
+
+/// Per-surface profile choice (More's memory/skills/config/models pages).
+/// Keyed by gateway and active profile so switching stores resets the choices,
+/// while a restart of the same store returns to what the user picked.
+String _surfaceProfilePrefsKey(NgScope scope, String surface) =>
+    'nextgen_surface_profile.${scope.connection.id}.'
+    '${scope.gateway.profile ?? ''}.'
+    '${scope.gateway.url.display}.$surface';
+
+String? cachedNgSurfaceProfile(NgScope scope, String surface) {
+  final value = scope.prefs.getString(_surfaceProfilePrefsKey(scope, surface));
+  return (value == null || value.isEmpty) ? null : value;
+}
+
+Future<void> cacheNgSurfaceProfile(
+  NgScope scope,
+  String surface,
+  String profile,
+) => scope.prefs.setString(_surfaceProfilePrefsKey(scope, surface), profile);
+
 /// The last profile list read for [scope], including a stale entry. Chat lists
 /// use this to decide whether they can aggregate across profiles without
 /// spending a round trip every refresh.
@@ -86,7 +111,9 @@ Future<List<String>> ngProfiles(NgScope scope) async {
     _profileCache[key] = _CachedProfiles(profiles, DateTime.now());
     // The same request carries each profile's alias, so keep it for the
     // labels that cannot afford a round trip of their own.
-    _profileDescriptionCache[key] = _metaFromRows(rows);
+    final meta = _metaFromRows(rows);
+    _profileDescriptionCache[key] = meta;
+    unawaited(_persistProfileMeta(scope, meta));
     unawaited(
       scope.prefs.setString(_profilePrefsKey(scope), jsonEncode(profiles)),
     );
@@ -104,11 +131,7 @@ Future<void> warmNgProfiles(NgScope scope) async {
 const _profileDescriptionTtl = Duration(minutes: 5);
 
 class _CachedProfileDescriptions {
-  _CachedProfileDescriptions(
-    this.descriptions,
-    this.aliases,
-    this.fetchedAt,
-  );
+  _CachedProfileDescriptions(this.descriptions, this.aliases, this.fetchedAt);
   final Map<String, String> descriptions;
   final Map<String, String> aliases;
   final DateTime fetchedAt;
@@ -120,17 +143,62 @@ _CachedProfileDescriptions _metaFromRows(List<ProfileSummary> rows) {
   return _CachedProfileDescriptions(
     {
       for (final row in rows)
-        if (row.description.trim().isNotEmpty)
-          row.name: row.description.trim(),
+        if (row.description.trim().isNotEmpty) row.name: row.description.trim(),
     },
     {for (final row in rows) row.name: row.alias},
     DateTime.now(),
   );
 }
 
-Future<_CachedProfileDescriptions> _ngProfileMeta(NgScope scope) async {
+/// Writes the descriptions/aliases from a profile listing to disk. A cold
+/// start can then label profiles before the first `GET /api/profiles` returns.
+Future<void> _persistProfileMeta(
+  NgScope scope,
+  _CachedProfileDescriptions meta,
+) async {
+  try {
+    await scope.prefs.setString(
+      _profileMetaPrefsKey(scope),
+      jsonEncode({'descriptions': meta.descriptions, 'aliases': meta.aliases}),
+    );
+  } catch (_) {
+    // A cache miss is cheaper than a broken picker.
+  }
+}
+
+/// Last persisted descriptions/aliases, hydrating the in-memory cache on a
+/// cold start. The zero timestamp marks the entry stale so it is refreshed in
+/// the background rather than living forever.
+_CachedProfileDescriptions? _cachedNgProfileMeta(NgScope scope) {
   final key = _profileCacheKey(scope);
   final hit = _profileDescriptionCache[key];
+  if (hit != null) return hit;
+  final raw = scope.prefs.getString(_profileMetaPrefsKey(scope));
+  if (raw == null || raw.isEmpty) return null;
+  try {
+    final decoded = jsonDecode(raw);
+    if (decoded is! Map) return null;
+    final meta = _CachedProfileDescriptions(
+      (decoded['descriptions'] as Map?)?.map(
+            (k, v) => MapEntry(k.toString(), v.toString()),
+          ) ??
+          const <String, String>{},
+      (decoded['aliases'] as Map?)?.map(
+            (k, v) => MapEntry(k.toString(), v.toString()),
+          ) ??
+          const <String, String>{},
+      DateTime.fromMillisecondsSinceEpoch(0),
+    );
+    _profileDescriptionCache[key] = meta;
+    return meta;
+  } catch (_) {
+    return null;
+  }
+}
+
+Future<_CachedProfileDescriptions> _ngProfileMeta(NgScope scope) async {
+  final key = _profileCacheKey(scope);
+  final hit = _cachedNgProfileMeta(scope);
   if (hit != null &&
       DateTime.now().difference(hit.fetchedAt) < _profileDescriptionTtl) {
     return hit;
@@ -138,7 +206,10 @@ Future<_CachedProfileDescriptions> _ngProfileMeta(NgScope scope) async {
   try {
     final rows = await scope.gateway.api.listProfileSummaries();
     final meta = _metaFromRows(rows);
-    if (rows.isNotEmpty) _profileDescriptionCache[key] = meta;
+    if (rows.isNotEmpty) {
+      _profileDescriptionCache[key] = meta;
+      unawaited(_persistProfileMeta(scope, meta));
+    }
     return meta;
   } catch (_) {
     return hit ??
@@ -160,7 +231,7 @@ Future<Map<String, String>> ngProfileAliases(NgScope scope) async =>
 /// The cached alias for [profile], or null when the listing is not loaded or
 /// the profile has no alias. A null [profile] means the `default` store.
 String? ngCachedProfileAlias(NgScope scope, String? profile) {
-  final aliases = _profileDescriptionCache[_profileCacheKey(scope)]?.aliases;
+  final aliases = _cachedNgProfileMeta(scope)?.aliases;
   if (aliases == null) return null;
   final name = (profile == null || profile.trim().isEmpty)
       ? 'default'
@@ -222,6 +293,9 @@ Future<({String? profile})?> showNgNewChatProfilePicker(
   if (others.isEmpty) return (profile: null);
 
   final meta = _ngProfileMeta(scope);
+  // Paint the last known descriptions/aliases immediately; the future above
+  // refreshes them without leaving the first frame label-less.
+  final cachedMeta = _cachedNgProfileMeta(scope);
   final chosen = await showNgSheet<String>(
     context,
     builder: (ctx) {
@@ -373,9 +447,10 @@ Future<({String? profile})?> showNgNewChatProfilePicker(
             Flexible(
               child: FutureBuilder<_CachedProfileDescriptions>(
                 future: meta,
+                initialData: cachedMeta,
                 builder: (ctx, snapshot) {
-                  final found = snapshot.data?.descriptions ??
-                      const <String, String>{};
+                  final found =
+                      snapshot.data?.descriptions ?? const <String, String>{};
                   final aliases =
                       snapshot.data?.aliases ?? const <String, String>{};
                   final ownDescription = found[current] ?? found[ownName] ?? '';
@@ -541,7 +616,7 @@ class NgProfileSelector extends StatelessWidget {
         if (name.trim().isNotEmpty) name.trim(),
       value,
     }.toList(growable: false);
-    final meta = _profileDescriptionCache[_profileCacheKey(scope)];
+    final meta = _cachedNgProfileMeta(scope);
     final aliases = meta?.aliases ?? const <String, String>{};
     final descriptions = meta?.descriptions ?? const <String, String>{};
     String labelFor(String name) {
@@ -591,9 +666,7 @@ class NgProfileSelector extends StatelessWidget {
                                 descriptions[name]!,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: NgType.caption.copyWith(
-                                  color: c.text3,
-                                ),
+                                style: NgType.caption.copyWith(color: c.text3),
                               ),
                         selected: name == value,
                         trailing: name == value
@@ -659,5 +732,79 @@ class NgProfileSelector extends StatelessWidget {
     final alias = ngCachedProfileAlias(scope, value);
     if (alias != null) return alias;
     return value == 'default' ? ngL.ng_server_default : value;
+  }
+}
+
+/// A page that keeps [NgProfileSelector] above its own content, the way the
+/// Capabilities page does, and rebuilds the child on the chosen store. The
+/// choice is persisted per gateway/active-profile/surface, so reopening the
+/// page (or the app) returns to the same profile.
+///
+/// The host is deliberately not a page itself: [builder] supplies the actual
+/// `NgPage`, so there is only one app bar and one Scaffold on the route.
+class NgProfileHostPage extends StatefulWidget {
+  const NgProfileHostPage({
+    super.key,
+    required this.surface,
+    required this.initialProfile,
+    required this.builder,
+  });
+
+  /// Short name identifying the surface, e.g. `memory` or `models`.
+  final String surface;
+  final String initialProfile;
+
+  /// Builds the real page for [profile]. [header] is the selector to place at
+  /// the top of that page's body, ahead of its own content.
+  final Widget Function(String profile, Widget header) builder;
+
+  @override
+  State<NgProfileHostPage> createState() => _NgProfileHostPageState();
+}
+
+class _NgProfileHostPageState extends State<NgProfileHostPage> {
+  late String _profile = widget.initialProfile;
+  String? _scopeKey;
+
+  String _keyOf(NgScope scope) =>
+      '${scope.connection.id}|${scope.gateway.profile ?? ''}|'
+      '${scope.gateway.url.display}';
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final scope = NgScope.of(context);
+    final key = _keyOf(scope);
+    if (_scopeKey == key) return;
+    _scopeKey = key;
+    final cached = cachedNgSurfaceProfile(scope, widget.surface);
+    if (cached != null && cached != _profile) {
+      setState(() => _profile = cached);
+    }
+  }
+
+  void _setProfile(String profile) {
+    if (profile == _profile) return;
+    setState(() => _profile = profile);
+    unawaited(
+      cacheNgSurfaceProfile(NgScope.of(context), widget.surface, profile),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final header = Padding(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+      child: Align(
+        alignment: Alignment.centerLeft,
+        child: NgProfileSelector(value: _profile, onChanged: _setProfile),
+      ),
+    );
+    // A new key forces the destination page to rebuild and reload its data
+    // from the newly selected store, just like the Capabilities page does.
+    return KeyedSubtree(
+      key: ValueKey(_profile),
+      child: widget.builder(_profile, header),
+    );
   }
 }
