@@ -2,16 +2,15 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_tts/flutter_tts.dart';
-import 'package:hermes_android/core/controllers/hands_free_conversation_controller.dart';
 import 'package:hermes_android/core/parked_automotive.dart';
 import 'package:hermes_android/core/services/apk_update_installer.dart';
 import 'package:hermes_android/core/services/app_update_service.dart';
 import 'package:hermes_android/core/services/attachment_video_service.dart';
-import 'package:hermes_android/core/services/hands_free_speech.dart';
-import 'package:hermes_android/core/services/hands_free_voice_platform.dart';
 import 'package:hermes_android/core/services/mobile_push_service.dart';
 import 'package:hermes_android/core/services/turn_notification_service.dart';
 import 'package:hermes_android/core/services/voice_composer_adapter.dart';
+import 'package:hermes_android/core/services/voice_input_platform.dart';
+import 'package:hermes_android/core/services/voice_reply_speaker.dart';
 import 'package:hermes_android/nextgen/data/read_aloud.dart';
 import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -33,29 +32,23 @@ void main() {
   }
 
   test(
-    'wake, dictation and capture never reach a permission prompt or recognizer',
+    'dictation and capture never reach a permission prompt or recognizer',
     () async {
       const channel = 'com.hermesagent.hermes_android/voice';
       final calls = watch(channel);
       final eventCalls = watch('$channel/events');
-      final platform = MethodChannelHandsFreeVoicePlatform();
+      final platform = MethodChannelVoiceInputPlatform();
       expect(await platform.events.isEmpty, isTrue);
       expect(await platform.requestRecordPermission(), isFalse);
       await expectLater(platform.capabilities(), throwsUnsupportedError);
-      await expectLater(
-        platform.armWake(ownerId: 'chat', generation: 1, armId: 'arm'),
-        throwsUnsupportedError,
-      );
       await expectLater(
         platform.recognizeOnce(
           ownerId: 'chat',
           generation: 1,
           requestId: 'manual',
-          purpose: VoiceRecognitionPurpose.manual,
           localeId: null,
           listenForMs: 1000,
           pauseForMs: 100,
-          noSpeechTimeoutMs: null,
         ),
         throwsUnsupportedError,
       );
@@ -85,7 +78,7 @@ void main() {
       expect(await speaker.prepare(), isFalse);
       expect(
         await speaker.speak('reply', isCurrent: () => true),
-        HandsFreeSpeechOutcome.unavailable,
+        VoiceSpeechOutcome.unavailable,
       );
       await speaker.stop();
       for (final android in [true, false]) {

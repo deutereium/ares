@@ -86,7 +86,7 @@ class NativeCiConfigurationTest(unittest.TestCase):
             workflow,
         )
         self.assertIn(
-            "python3 -m unittest scripts.test_prepare_voice_inputs scripts.test_native_ci_config",
+            "python3 -m unittest scripts.test_native_ci_config",
             workflow,
         )
         for module in ("app", "flutter_tts"):

@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:hermes_android/core/services/hands_free_voice_platform.dart';
+import 'package:hermes_android/core/services/voice_input_platform.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -14,8 +14,6 @@ void main() {
     'recordPermissionGranted': true,
     'sttAvailable': true,
     'onDeviceSttAvailable': true,
-    'wakeAssetsPresent': true,
-    'wakeSupportedAbi': true,
   };
   tearDown(() => messenger.setMockMethodCallHandler(methods, null));
 
@@ -31,19 +29,16 @@ void main() {
           _ => null,
         };
       });
-      final platform = MethodChannelHandsFreeVoicePlatform();
-      expect((await platform.capabilities()).wakeAssetsPresent, isTrue);
+      final platform = MethodChannelVoiceInputPlatform();
+      expect((await platform.capabilities()).sttAvailable, isTrue);
       expect(await platform.requestRecordPermission(), isTrue);
-      await platform.armWake(ownerId: 'o', generation: 2, armId: 'a');
       await platform.recognizeOnce(
         ownerId: 'o',
         generation: 2,
         requestId: 'r',
-        purpose: VoiceRecognitionPurpose.handsFreeFollowup,
         localeId: null,
-        listenForMs: 30000,
+        listenForMs: 60000,
         pauseForMs: 3000,
-        noSpeechTimeoutMs: null,
       );
       await platform.finishRecognition(
         ownerId: 'o',
@@ -59,21 +54,18 @@ void main() {
       expect(calls.map((call) => call.method), [
         'capabilities',
         'requestRecordPermission',
-        'armWake',
         'recognizeOnce',
         'finishRecognition',
         'cancelRecognition',
         'stop',
       ]);
-      expect(calls[3].arguments, {
+      expect(calls[2].arguments, {
         'ownerId': 'o',
         'generation': 2,
         'requestId': 'r',
-        'purpose': 'handsFreeFollowup',
         'localeId': null,
-        'listenForMs': 30000,
+        'listenForMs': 60000,
         'pauseForMs': 3000,
-        'noSpeechTimeoutMs': null,
       });
     },
   );
@@ -81,7 +73,7 @@ void main() {
     'method parsers reject malformed permission/capabilities/ack, never coerce',
     () async {
       messenger.setMockMethodCallHandler(methods, (_) async => 1);
-      final platform = MethodChannelHandsFreeVoicePlatform();
+      final platform = MethodChannelVoiceInputPlatform();
       await expectLater(platform.capabilities(), throwsFormatException);
       await expectLater(
         platform.requestRecordPermission(),
@@ -112,9 +104,7 @@ void main() {
         'operationId': 'r',
       };
       final events = <String, Map<String, Object?>>{
-        'wakeArmed': {'keywordId': 'hey_hermes'},
-        'wakeDetected': {'keywordId': 'hey_hermes', 'keyword': 'Hey_Hermes'},
-        'recognitionReady': {'purpose': 'handsFreeInitial'},
+        'recognitionReady': {},
         'speechStarted': {},
         'speechResult': {'transcript': 'words', 'isFinal': true},
         'recognitionEnded': {'reason': 'final', 'hadNativeFinal': true},
@@ -145,6 +135,7 @@ void main() {
         {'ownerId': ''},
         {'isFinal': 'true'},
         {'type': 'unknown'},
+        {'type': 'wakeDetected'},
       ]) {
         expect(
           () => VoicePlatformEvent.parse({
@@ -174,7 +165,7 @@ void main() {
       const eventName = 'com.hermesagent.hermes_android/voice/events';
       const control = MethodChannel(eventName);
       messenger.setMockMethodCallHandler(control, (_) async => null);
-      final platform = MethodChannelHandsFreeVoicePlatform();
+      final platform = MethodChannelVoiceInputPlatform();
       final received = <VoicePlatformEvent>[];
       final errors = <Object>[];
       final subscription = platform.events.listen(

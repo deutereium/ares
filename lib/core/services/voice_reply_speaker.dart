@@ -4,13 +4,23 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_tts/flutter_tts.dart';
 
 import '../parked_automotive.dart';
-import '../controllers/hands_free_conversation_controller.dart';
+
+enum VoiceSpeechOutcome {
+  completed,
+  canceled,
+  unavailable,
+  failed,
+  deadline,
+}
+
+typedef VoiceTimerFactory =
+    Timer Function(Duration duration, void Function() fire);
 
 /// Injectable playback boundary; production uses ChatScreen's existing instance
 /// with its selected voice/rate, not another plugin channel-handler owner.
 abstract interface class VoiceReplySpeaker {
   Future<bool> prepare();
-  Future<HandsFreeSpeechOutcome> speak(
+  Future<VoiceSpeechOutcome> speak(
     String text, {
     required bool Function() isCurrent,
   });
@@ -23,8 +33,8 @@ class FlutterVoiceReplySpeaker implements VoiceReplySpeaker {
           timerFactory ?? ((duration, fire) => Timer(duration, fire)) {
     if (!isParkedAutomotive &&
         (kIsWeb || defaultTargetPlatform != TargetPlatform.android)) {
-      tts.setCancelHandler(() => _end(HandsFreeSpeechOutcome.canceled));
-      tts.setErrorHandler((_) => _end(HandsFreeSpeechOutcome.failed));
+      tts.setCancelHandler(() => _end(VoiceSpeechOutcome.canceled));
+      tts.setErrorHandler((_) => _end(VoiceSpeechOutcome.failed));
     }
     // Android's pinned native patch correlates the awaitSpeakCompletion reply
     // with its utterance/epoch/result identity. The upstream 4.2.5 Future alone
@@ -34,11 +44,11 @@ class FlutterVoiceReplySpeaker implements VoiceReplySpeaker {
   }
   final FlutterTts tts;
   final VoiceTimerFactory _timerFactory;
-  Completer<HandsFreeSpeechOutcome>? _interrupted;
+  Completer<VoiceSpeechOutcome>? _interrupted;
   Future<void>? _flight;
   Future<void>? _stopping;
   int _generation = 0;
-  void _end(HandsFreeSpeechOutcome outcome) {
+  void _end(VoiceSpeechOutcome outcome) {
     final interrupted = _interrupted;
     if (interrupted != null && !interrupted.isCompleted) {
       interrupted.complete(outcome);
@@ -59,7 +69,7 @@ class FlutterVoiceReplySpeaker implements VoiceReplySpeaker {
   }
 
   @override
-  Future<HandsFreeSpeechOutcome> speak(
+  Future<VoiceSpeechOutcome> speak(
     String text, {
     required bool Function() isCurrent,
   }) async {
@@ -67,38 +77,38 @@ class FlutterVoiceReplySpeaker implements VoiceReplySpeaker {
         _flight != null ||
         !isCurrent() ||
         text.trim().isEmpty) {
-      return HandsFreeSpeechOutcome.unavailable;
+      return VoiceSpeechOutcome.unavailable;
     }
     final generation = ++_generation;
-    final interrupted = _interrupted = Completer<HandsFreeSpeechOutcome>();
+    final interrupted = _interrupted = Completer<VoiceSpeechOutcome>();
     final deadline = _timerFactory(
       const Duration(minutes: 5),
-      () => _end(HandsFreeSpeechOutcome.deadline),
+      () => _end(VoiceSpeechOutcome.deadline),
     );
     bool current() =>
         generation == _generation && isCurrent() && !interrupted.isCompleted;
     final done = Completer<void>();
     _flight = done.future;
-    Future<HandsFreeSpeechOutcome?> step(
+    Future<VoiceSpeechOutcome?> step(
       Future<dynamic> operation, {
       bool successCode = true,
     }) async {
       final result = await Future.any<Object?>([
         operation.then<Object?>(
           (value) => value,
-          onError: (Object _) => HandsFreeSpeechOutcome.failed,
+          onError: (Object _) => VoiceSpeechOutcome.failed,
         ),
         interrupted.future,
       ]);
-      if (result is HandsFreeSpeechOutcome) return result;
-      if (!current()) return HandsFreeSpeechOutcome.canceled;
-      return successCode && result != 1 ? HandsFreeSpeechOutcome.failed : null;
+      if (result is VoiceSpeechOutcome) return result;
+      if (!current()) return VoiceSpeechOutcome.canceled;
+      return successCode && result != 1 ? VoiceSpeechOutcome.failed : null;
     }
 
-    HandsFreeSpeechOutcome result = HandsFreeSpeechOutcome.failed;
+    VoiceSpeechOutcome result = VoiceSpeechOutcome.failed;
     try {
       await _stopping;
-      if (!current()) return HandsFreeSpeechOutcome.canceled;
+      if (!current()) return VoiceSpeechOutcome.canceled;
       var failure = await step(tts.awaitSpeakCompletion(true));
       if (failure != null) return result = failure;
       failure = await step(tts.setQueueMode(0));
@@ -107,23 +117,23 @@ class FlutterVoiceReplySpeaker implements VoiceReplySpeaker {
         tts.getMaxSpeechInputLength,
         interrupted.future,
       ]);
-      if (maximum is HandsFreeSpeechOutcome) return result = maximum;
-      if (!current()) return result = HandsFreeSpeechOutcome.canceled;
+      if (maximum is VoiceSpeechOutcome) return result = maximum;
+      if (!current()) return result = VoiceSpeechOutcome.canceled;
       if (maximum is! int || maximum < 2) {
-        return result = HandsFreeSpeechOutcome.unavailable;
+        return result = VoiceSpeechOutcome.unavailable;
       }
       for (final chunk in splitSpeechInput(text.trim(), maximum)) {
-        if (!current()) return result = HandsFreeSpeechOutcome.canceled;
+        if (!current()) return result = VoiceSpeechOutcome.canceled;
         failure = await step(tts.speak(chunk, focus: true));
         if (failure != null) return result = failure;
       }
-      return result = HandsFreeSpeechOutcome.completed;
+      return result = VoiceSpeechOutcome.completed;
     } catch (_) {
-      return result = HandsFreeSpeechOutcome.failed;
+      return result = VoiceSpeechOutcome.failed;
     } finally {
       deadline.cancel();
       try {
-        if (result != HandsFreeSpeechOutcome.completed) {
+        if (result != VoiceSpeechOutcome.completed) {
           // stop is a native playback barrier, not evidence of successful speech.
           await _stopNative();
         }
@@ -151,7 +161,7 @@ class FlutterVoiceReplySpeaker implements VoiceReplySpeaker {
   Future<void> stop() async {
     if (isParkedAutomotive) return;
     ++_generation;
-    _end(HandsFreeSpeechOutcome.canceled);
+    _end(VoiceSpeechOutcome.canceled);
     final flight = _flight;
     await _stopNative();
     await flight;

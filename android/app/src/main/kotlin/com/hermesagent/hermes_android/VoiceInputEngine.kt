@@ -4,22 +4,17 @@ import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
 import android.speech.SpeechRecognizer
-import java.util.concurrent.ExecutorService
-import java.util.concurrent.Executors
 
-/** Main-looper admission + one joinable native capture owner. Construction is inert. */
-internal class HandsFreeVoiceEngine(
+/** Main-looper admission + one joinable native speech owner. Construction is inert. */
+internal class VoiceInputEngine(
     private val context: Context,
     private val eventSink: (Map<String, Any?>) -> Unit,
     private val main: VoiceScheduler = AndroidVoiceScheduler(),
-    private val detectorFactory: () -> WakeDetector = { SherpaWakeDetector(context.assets) },
-    private val captureFactory: () -> WakeCapture = { AndroidWakeCapture(context) },
     private val recognizerFactory: (Context) -> SpeechRecognizer = SpeechRecognizer::createSpeechRecognizer,
     private val permissionGranted: () -> Boolean = {
         context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
     },
     private val sttAvailable: () -> Boolean = { SpeechRecognizer.isRecognitionAvailable(context) },
-    private val control: ExecutorService = Executors.newSingleThreadExecutor { task -> Thread(task, "hermes-voice-join") },
 ) {
     private class Session(val key: VoiceSessionKey) {
         var seq = 0L
@@ -28,10 +23,9 @@ internal class HandsFreeVoiceEngine(
         val usedOperations = mutableSetOf<String>()
     }
 
-    private class Capture(val session: Session, val operationId: String, val kind: String, var start: VoiceCompletion?) {
+    private class Capture(val session: Session, val operationId: String, var start: VoiceCompletion?) {
         val key get() = session.key
         var revoked = false
-        var wake: JoinableWakeJob? = null
         var speech: JoinableSpeechRecognizer? = null
         val waiters = mutableListOf<VoiceCompletion>()
         var stopReason: String? = null
@@ -43,7 +37,7 @@ internal class HandsFreeVoiceEngine(
     private var capture: Capture? = null
     private var foreground = false
     private var closed = false
-    internal val audioOwner: String get() = capture?.kind ?: "none"
+    internal val audioOwner: String get() = if (capture != null) "speech" else "none"
 
     fun setForeground(visible: Boolean) {
         main.requireMainThread()
@@ -57,31 +51,15 @@ internal class HandsFreeVoiceEngine(
         closed = true
         foreground = false
         revokeAll("nativeDetached")
-        if (capture == null) control.shutdown()
     }
 
     private fun revokeAll(reason: String) {
         sessions.values.filter { !it.revoked }.map { it.key }.forEach { stop(it, reason) {} }
     }
 
-    fun armWake(key: VoiceSessionKey, armId: String, completion: VoiceCompletion) {
-        main.requireMainThread()
-        val owned = claim(key, armId, "wake", completion) ?: return
-        val worker = VoiceWakeWorker(detectorFactory, captureFactory) {
-            main.post {
-                if (eligible(owned)) {
-                    emit(owned.session, armId, "wakeArmed", mapOf("keywordId" to "hey_hermes"))
-                    acknowledgeStart(owned, null)
-                }
-            }
-        }
-        owned.wake = JoinableWakeJob(worker, control, main)
-        owned.wake!!.start { outcome -> wakeEnded(owned, outcome) }
-    }
-
     fun recognizeOnce(request: VoiceRecognitionRequest, completion: VoiceCompletion) {
         main.requireMainThread()
-        val owned = claim(request.key, request.requestId, "speech", completion) ?: return
+        val owned = claim(request.key, request.requestId, completion) ?: return
         owned.speech = JoinableSpeechRecognizer(
             context, request, main,
             event = { type, payload ->
@@ -94,13 +72,13 @@ internal class HandsFreeVoiceEngine(
         if (capture === owned) acknowledgeStart(owned, null)
     }
 
-    private fun claim(key: VoiceSessionKey, operationId: String, kind: String, completion: VoiceCompletion): Capture? {
+    private fun claim(key: VoiceSessionKey, operationId: String, completion: VoiceCompletion): Capture? {
         val failure = when {
             closed || !foreground -> VoiceFailure("notForeground", "Voice capture requires the visible app.")
             isStale(key) -> staleFailure()
             !permissionGranted() -> VoiceFailure("permissionDenied", "Microphone permission is required.")
             capture != null -> VoiceFailure("audioBusy", "Another voice operation is still releasing the microphone.")
-            kind == "speech" && !sttAvailable() -> VoiceFailure("recognizerUnavailable", "Android speech recognition is unavailable.")
+            !sttAvailable() -> VoiceFailure("recognizerUnavailable", "Android speech recognition is unavailable.")
             else -> null
         }
         if (failure != null) { completion(failure); return null }
@@ -109,13 +87,13 @@ internal class HandsFreeVoiceEngine(
             completion(staleFailure())
             return null
         }
-        val owned = Capture(session, operationId, kind, completion)
+        val owned = Capture(session, operationId, completion)
         if (!NativeVoiceLease.acquire(owned)) {
             completion(VoiceFailure("audioBusy", "Another native voice owner is still releasing the microphone."))
             return null
         }
         latestGeneration[key.ownerId] = key.generation
-        capture = owned // Reserve before any asynchronous loading or native start.
+        capture = owned // Reserve before any asynchronous native start.
         return owned
     }
 
@@ -123,7 +101,7 @@ internal class HandsFreeVoiceEngine(
         main.requireMainThread()
         if (isStale(key)) { completion(staleFailure()); return }
         val owned = capture
-        if (owned == null || owned.key != key || owned.operationId != requestId || owned.kind != "speech") {
+        if (owned == null || owned.key != key || owned.operationId != requestId) {
             completion(null) // Already ended; never finish a replacement request.
             return
         }
@@ -135,7 +113,7 @@ internal class HandsFreeVoiceEngine(
         main.requireMainThread()
         if (isStale(key)) { completion(staleFailure()); return }
         val owned = capture
-        if (owned == null || owned.key != key || owned.operationId != requestId || owned.kind != "speech") {
+        if (owned == null || owned.key != key || owned.operationId != requestId) {
             completion(null)
             return
         }
@@ -162,22 +140,8 @@ internal class HandsFreeVoiceEngine(
         owned.revoked = true
         if (owned.stopReason == null) owned.stopReason = reason
         owned.waiters.add(completion)
-        owned.wake?.cancel()
         owned.speech?.cancel()
-        // Wake completion is delivered only after close + actual thread join. No main-thread wait.
-    }
-
-    private fun wakeEnded(owned: Capture, outcome: WakeOutcome) {
-        main.requireMainThread()
-        check(capture === owned)
-        val deliver = eligible(owned)
-        release(owned)
-        acknowledgeStart(owned, if (deliver) outcome.failure else staleFailure())
-        if (deliver && outcome.failure != null) fail(owned, outcome.failure)
-        else if (deliver && outcome.detected) {
-            emit(owned.session, owned.operationId, "wakeDetected", mapOf("keywordId" to "hey_hermes", "keyword" to "Hey_Hermes"))
-        }
-        settle(owned)
+        // Speech completion is delivered only after destroy. No main-thread wait.
     }
 
     private fun speechEnded(owned: Capture, outcome: VoiceRecognitionOutcome) {
@@ -204,7 +168,6 @@ internal class HandsFreeVoiceEngine(
     private fun release(owned: Capture) {
         capture = null
         NativeVoiceLease.release(owned)
-        if (closed) control.shutdown()
     }
 
     private fun acknowledgeStart(owned: Capture, failure: VoiceFailure?) {

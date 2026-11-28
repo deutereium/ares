@@ -25,12 +25,12 @@ class JoinableSpeechRecognizerTest {
     private val events = mutableListOf<Pair<String, Map<String, Any?>>>()
     private val outcomes = mutableListOf<VoiceRecognitionOutcome>()
     private val sessions = mutableListOf<JoinableSpeechRecognizer>()
-    private val engines = mutableListOf<HandsFreeVoiceEngine>()
+    private val engines = mutableListOf<VoiceInputEngine>()
     private val main = shadowOf(Looper.getMainLooper())
-    private val key = VoiceSessionKey("manual-and-handsfree", 1)
+    private val key = VoiceSessionKey("manual", 1)
 
-    private fun request(purpose: String = "handsFreeInitial", timeout: Long? = null, listen: Long = 30000, locale: String? = "en_AU") =
-        VoiceRecognitionRequest(key, "request", purpose, locale, listen, 3000, timeout)
+    private fun request(listen: Long = 30000, locale: String? = "en_AU") =
+        VoiceRecognitionRequest(key, "request", locale, listen, 3000)
 
     private fun start(request: VoiceRecognitionRequest = request()): JoinableSpeechRecognizer {
         val session = JoinableSpeechRecognizer(context, request, AndroidVoiceScheduler(),
@@ -61,7 +61,7 @@ class JoinableSpeechRecognizerTest {
     }
 
     @Test fun defaultFactoryUsesNormalProviderFreeFormSelectedLocaleAndNoOfflineInjection() {
-        start(request(purpose = "manual", listen = 60000))
+        start(request(listen = 60000))
         val intent = provider().lastRecognizerIntent
         assertEquals(RecognizerIntent.ACTION_RECOGNIZE_SPEECH, intent.action)
         assertEquals(RecognizerIntent.LANGUAGE_MODEL_FREE_FORM, intent.getStringExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL))
@@ -107,7 +107,7 @@ class JoinableSpeechRecognizerTest {
     }
 
     @Test fun finishWaitsForNativeTerminalAndDoesNotPromotePartialAtGraceDeadline() {
-        val session = start(request(purpose = "manual", listen = 60000))
+        val session = start(request(listen = 60000))
         ready()
         provider().triggerOnPartialResults(text("never submit this preview"))
         main.idle()
@@ -150,21 +150,8 @@ class JoinableSpeechRecognizerTest {
         assertTrue(events.none { it.first == "speechResult" })
     }
 
-    @Test fun followupNoSpeechClockStartsAtReadyAndTerminatesWithoutFinal() {
-        start(request(purpose = "handsFreeFollowup", timeout = 10000))
-        tick(4000)
-        assertTrue(outcomes.isEmpty())
-        ready()
-        tick(9999)
-        assertTrue(outcomes.isEmpty())
-        tick(1)
-        assertEquals(VoiceRecognitionOutcome("noSpeech", false), outcomes.single())
-        assertTrue(provider().isDestroyed)
-        assertTrue(events.none { it.second["isFinal"] == true })
-    }
-
-    @Test fun speechBeginningCancelsFollowupTimerAndSetsSeparateUtteranceCap() {
-        val session = start(request(purpose = "handsFreeFollowup", timeout = 1000))
+    @Test fun speechBeginningSetsUtteranceCap() {
+        val session = start(request(listen = 1000))
         ready()
         tick(999)
         session.onBeginningOfSpeech() // Genuine listener entry; ShadowSpeechRecognizer has no trigger for this callback.
@@ -179,8 +166,8 @@ class JoinableSpeechRecognizerTest {
         assertFalse(outcomes.single().hadNativeFinal)
     }
 
-    @Test fun genuineFinalCanEndFollowupWithoutBeginningOrPartials() {
-        start(request(purpose = "handsFreeFollowup", timeout = 10000))
+    @Test fun genuineFinalWithoutBeginningOrPartials() {
+        start(request())
         ready()
         provider().triggerOnResults(text("provider omitted beginning"))
         main.idle()
@@ -197,7 +184,7 @@ class JoinableSpeechRecognizerTest {
     }
 
     @Test fun earlyNoSpeechOrEmptyNativeFinalIsNotAnErrorOrRetryLoop() {
-        start(request(purpose = "handsFreeFollowup", timeout = 30000))
+        start(request())
         ready()
         provider().triggerOnError(SpeechRecognizer.ERROR_SPEECH_TIMEOUT)
         main.idle()
@@ -226,10 +213,10 @@ class JoinableSpeechRecognizerTest {
         }
     }
 
-    @Test fun manualAndHandsfreeShareTheOwnerAndOldCancelCannotTouchReplacementRequest() {
+    @Test fun oldCancelCannotTouchReplacementRequest() {
         val nativeEvents = mutableListOf<Map<String, Any?>>()
-        lateinit var engine: HandsFreeVoiceEngine
-        engine = HandsFreeVoiceEngine(context, { event ->
+        lateinit var engine: VoiceInputEngine
+        engine = VoiceInputEngine(context, { event ->
             if (event["type"] == "recognitionEnded") {
                 assertTrue(provider().isDestroyed)
                 assertEquals("none", engine.audioOwner)
@@ -237,9 +224,8 @@ class JoinableSpeechRecognizerTest {
             nativeEvents.add(event)
         }, permissionGranted = { true }, sttAvailable = { true }).also { engines.add(it) }
         engine.setForeground(true)
-        engine.recognizeOnce(request(purpose = "manual", listen = 60000)) { assertNull(it) }
+        engine.recognizeOnce(request(listen = 60000)) { assertNull(it) }
         main.idle()
-        engine.armWake(key, "cannot-overlap") { assertEquals("audioBusy", it?.code) }
         var finished = false
         engine.finishRecognition(key, "request") { assertNull(it); finished = true }
         assertFalse(finished)
@@ -261,15 +247,10 @@ class JoinableSpeechRecognizerTest {
         assertEquals(true, nativeEvents[1]["hadNativeFinal"])
     }
 
-    @Test fun timeoutBoundsZeroFollowupAndEndOfSpeechAreBoundedWithoutPromotion() {
-        assertThrows(IllegalArgumentException::class.java) { request(purpose = "handsFreeFollowup", timeout = -1) }
-        assertThrows(IllegalArgumentException::class.java) { request(purpose = "handsFreeFollowup", timeout = 30001) }
-        assertThrows(IllegalArgumentException::class.java) { request(listen = 30001) }
-        start(request(purpose = "handsFreeFollowup", timeout = 0))
-        ready()
-        tick(0)
-        assertEquals(VoiceRecognitionOutcome("noSpeech", false), outcomes.single())
-        start()
+    @Test fun listenBoundAndEndOfSpeechAreBoundedWithoutPromotion() {
+        assertThrows(IllegalArgumentException::class.java) { request(listen = 0) }
+        assertThrows(IllegalArgumentException::class.java) { request(listen = 60001) }
+        start(request())
         ready()
         provider().triggerOnEndOfSpeech()
         main.idle()
@@ -283,7 +264,7 @@ class JoinableSpeechRecognizerTest {
 
     @Test fun stopDuringReadinessDestroysAndLatePlatformCallbacksCannotResume() {
         val nativeEvents = mutableListOf<Map<String, Any?>>()
-        val engine = HandsFreeVoiceEngine(context, { nativeEvents.add(it) },
+        val engine = VoiceInputEngine(context, { nativeEvents.add(it) },
             permissionGranted = { true }, sttAvailable = { true }).also { engines.add(it) }
         engine.setForeground(true)
         engine.recognizeOnce(request()) { assertNull(it) }

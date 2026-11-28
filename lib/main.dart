@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
-import 'core/services/hands_free_route_observer.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'core/services/android_launch_intent_service.dart';
 import 'core/services/android_share_intent_service.dart';
@@ -16,7 +15,6 @@ import 'core/services/gateway_turn_application_controller.dart';
 import 'core/services/mobile_push_service.dart';
 import 'core/services/connection_mutation_barrier.dart';
 import 'core/services/notification_prefs.dart';
-import 'core/services/hands_free_preference.dart';
 import 'core/services/hermes_sign_in.dart';
 import 'core/services/locale_preference.dart';
 import 'core/services/text_size_preference.dart';
@@ -385,7 +383,6 @@ class HermesAppState extends State<HermesApp> with WidgetsBindingObserver {
       _rootFrameReady = true;
       unawaited(_loadBackgroundPolicy());
       unawaited(NotificationPrefsStore.load());
-      unawaited(HandsFreePreferenceStore.load());
       _restoreNormalSessions();
       // The singleton is process-owned, not disposed with a replaceable root.
       unawaited(
@@ -778,7 +775,6 @@ class HermesAppState extends State<HermesApp> with WidgetsBindingObserver {
     final look = NextGenLook.instance;
     return MaterialApp(
       navigatorKey: _navigatorKey,
-      navigatorObservers: [handsFreeRouteObserver],
       onGenerateTitle: (context) => context.l10n.hermes_agent,
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: preferredSupportedLocales(),

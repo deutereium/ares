@@ -28,7 +28,7 @@ class MainActivity : FlutterActivity() {
     private var attachmentPdfPreview: AttachmentPdfPreview? = null
     private var apkUpdateInstaller: ApkUpdateInstaller? = null
     private var attachmentFileSaver: AttachmentFileSaver? = null
-    private var handsFreeVoice: HandsFreeVoicePlugin? = null
+    private var voiceInput: VoiceInputPlugin? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         initialShareIntent = intent.takeIf(::isShareIntent)
@@ -73,7 +73,7 @@ class MainActivity : FlutterActivity() {
         MobilePushPlugin.install(flutterEngine)
         if (!BuildConfig.PARKED_AUTOMOTIVE) {
             AutoMessagingPlugin.install(flutterEngine)
-            handsFreeVoice = HandsFreeVoicePlugin.install(flutterEngine)
+            voiceInput = VoiceInputPlugin.install(flutterEngine)
         }
         shareChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, shareChannelName).apply {
             setMethodCallHandler { call, result ->
@@ -129,24 +129,24 @@ class MainActivity : FlutterActivity() {
     override fun onResume() {
         super.onResume()
         WindowViewport.refresh(window.decorView)
-        handsFreeVoice?.setForeground(true)
+        voiceInput?.setForeground(true)
     }
 
     override fun onPause() {
-        handsFreeVoice?.setForeground(false)
+        voiceInput?.setForeground(false)
         super.onPause()
     }
 
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
-        handsFreeVoice?.setForeground(false)
-        handsFreeVoice = null
+        voiceInput?.setForeground(false)
+        voiceInput = null
         super.cleanUpFlutterEngine(flutterEngine)
     }
 
     override fun onDestroy() {
         recordingScreenOwners.clear()
         window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        handsFreeVoice?.setForeground(false)
+        voiceInput?.setForeground(false)
         attachmentPdfPreview?.close()
         attachmentPdfPreview = null
         apkUpdateInstaller?.close()

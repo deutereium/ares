@@ -5,7 +5,7 @@
 // whichever reply was being read, and the reading reply's action row shows
 // Stop. Voice selection mirrors Classic (`voice_name`/`voice_locale` prefs,
 // rate 0.48). Android playback uses the same completion-correlated speaker
-// as Classic hands-free, so long replies are chunked to the engine's input
+// as Classic read-aloud, so long replies are chunked to the engine's input
 // limit and Stop is a real playback barrier; other platforms use the
 // engine's completion/cancel side channels, guarded by generation so a
 // stop's late cancel cannot clear the reply that replaced it.
@@ -16,9 +16,7 @@ import 'package:flutter_tts/flutter_tts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/parked_automotive.dart';
-import '../../core/controllers/hands_free_conversation_controller.dart'
-    show HandsFreeSpeechOutcome;
-import '../../core/services/hands_free_speech.dart';
+import '../../core/services/voice_reply_speaker.dart';
 
 class NgReadAloud extends ChangeNotifier {
   NgReadAloud({
@@ -35,10 +33,10 @@ class NgReadAloud extends ChangeNotifier {
     _speaker = speaker ?? (_android ? FlutterVoiceReplySpeaker(_tts) : null);
     if (_speaker == null) {
       _tts.setCompletionHandler(
-        () => _terminal(HandsFreeSpeechOutcome.completed),
+        () => _terminal(VoiceSpeechOutcome.completed),
       );
-      _tts.setCancelHandler(() => _terminal(HandsFreeSpeechOutcome.canceled));
-      _tts.setErrorHandler((_) => _terminal(HandsFreeSpeechOutcome.failed));
+      _tts.setCancelHandler(() => _terminal(VoiceSpeechOutcome.canceled));
+      _tts.setErrorHandler((_) => _terminal(VoiceSpeechOutcome.failed));
     }
   }
 
@@ -74,20 +72,20 @@ class NgReadAloud extends ChangeNotifier {
     if (isParkedAutomotive || spoken.isEmpty || _disposed) return;
     final intent = await _claim(key);
     if (intent == null || _disposed) return;
-    HandsFreeSpeechOutcome? outcome;
+    VoiceSpeechOutcome? outcome;
     try {
       await _configureVoice();
       if (_disposed || intent != _generation) return;
       outcome = await _speak(spoken, intent);
     } catch (_) {
-      outcome = HandsFreeSpeechOutcome.failed;
+      outcome = VoiceSpeechOutcome.failed;
     }
     // A null outcome means the side-channel handlers own the terminal state.
     if (outcome == null || _disposed || intent != _generation) return;
     _readingKey = null;
     notifyListeners();
-    if (outcome != HandsFreeSpeechOutcome.completed &&
-        outcome != HandsFreeSpeechOutcome.canceled) {
+    if (outcome != VoiceSpeechOutcome.completed &&
+        outcome != VoiceSpeechOutcome.canceled) {
       onUnavailable?.call();
     }
   }
@@ -133,12 +131,12 @@ class NgReadAloud extends ChangeNotifier {
     }
   }
 
-  Future<HandsFreeSpeechOutcome?> _speak(String text, int intent) async {
+  Future<VoiceSpeechOutcome?> _speak(String text, int intent) async {
     final speaker = _speaker;
     if (speaker != null) {
       if (!_prepared) {
         _prepared = await speaker.prepare();
-        if (!_prepared) return HandsFreeSpeechOutcome.unavailable;
+        if (!_prepared) return VoiceSpeechOutcome.unavailable;
       }
       return speaker.speak(
         text,
@@ -147,18 +145,18 @@ class NgReadAloud extends ChangeNotifier {
     }
     await _tts.stop();
     if (_disposed || intent != _generation) {
-      return HandsFreeSpeechOutcome.canceled;
+      return VoiceSpeechOutcome.canceled;
     }
     _speakingGeneration = intent;
     final result = await _tts.speak(text);
-    if (result != 1) return HandsFreeSpeechOutcome.failed;
+    if (result != 1) return VoiceSpeechOutcome.failed;
     return null;
   }
 
-  void _terminal(HandsFreeSpeechOutcome outcome) {
+  void _terminal(VoiceSpeechOutcome outcome) {
     if (_disposed || _readingKey == null) return;
     if (_speakingGeneration != _generation) return;
-    if (outcome == HandsFreeSpeechOutcome.canceled && _swallowNextCancel) {
+    if (outcome == VoiceSpeechOutcome.canceled && _swallowNextCancel) {
       _swallowNextCancel = false;
       return;
     }
@@ -166,7 +164,7 @@ class NgReadAloud extends ChangeNotifier {
     _generation++;
     _readingKey = null;
     notifyListeners();
-    if (outcome == HandsFreeSpeechOutcome.failed) onUnavailable?.call();
+    if (outcome == VoiceSpeechOutcome.failed) onUnavailable?.call();
   }
 
   /// Applies Classic's selected reply voice; best effort, so a missing voice

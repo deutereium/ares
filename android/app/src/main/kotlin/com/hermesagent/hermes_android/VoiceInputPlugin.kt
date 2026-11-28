@@ -15,11 +15,11 @@ import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 import io.flutter.plugin.common.PluginRegistry
 
-/** Frozen #142 application channels. Neither installation nor capabilities initializes inference. */
-class HandsFreeVoicePlugin : FlutterPlugin, ActivityAware, EventChannel.StreamHandler,
+/** Frozen manual-dictation channels. Neither installation nor capabilities initializes recognition. */
+class VoiceInputPlugin : FlutterPlugin, ActivityAware, EventChannel.StreamHandler,
     PluginRegistry.RequestPermissionsResultListener {
     private lateinit var context: Context
-    private lateinit var engine: HandsFreeVoiceEngine
+    private lateinit var engine: VoiceInputEngine
     private var methodChannel: MethodChannel? = null
     private var eventChannel: EventChannel? = null
     private var sink: EventChannel.EventSink? = null
@@ -29,7 +29,7 @@ class HandsFreeVoicePlugin : FlutterPlugin, ActivityAware, EventChannel.StreamHa
 
     override fun onAttachedToEngine(binding: FlutterPlugin.FlutterPluginBinding) {
         context = binding.applicationContext
-        engine = HandsFreeVoiceEngine(context, { event -> sink?.success(event) })
+        engine = VoiceInputEngine(context, { event -> sink?.success(event) })
         methodChannel = MethodChannel(binding.binaryMessenger, METHOD_CHANNEL).also { channel ->
             channel.setMethodCallHandler(::command)
         }
@@ -85,17 +85,12 @@ class HandsFreeVoicePlugin : FlutterPlugin, ActivityAware, EventChannel.StreamHa
             when (call.method) {
                 "capabilities" -> result.success(capabilities())
                 "requestRecordPermission" -> requestPermission(result)
-                "armWake" -> {
-                    requireEventConsumer()
-                    engine.armWake(key(call), string(call, "armId"), completion(result))
-                }
                 "recognizeOnce" -> {
                     requireEventConsumer()
-                    require(call.hasArgument("localeId") && call.hasArgument("noSpeechTimeoutMs"))
+                    require(call.hasArgument("localeId"))
                     val request = VoiceRecognitionRequest(
-                        key(call), string(call, "requestId"), string(call, "purpose"),
+                        key(call), string(call, "requestId"),
                         nullableString(call, "localeId"), integer(call, "listenForMs"), integer(call, "pauseForMs"),
-                        nullableInteger(call, "noSpeechTimeoutMs"),
                     )
                     engine.recognizeOnce(request, completion(result))
                 }
@@ -124,8 +119,6 @@ class HandsFreeVoicePlugin : FlutterPlugin, ActivityAware, EventChannel.StreamHa
         "recordPermissionGranted" to permissionGranted(),
         "sttAvailable" to SpeechRecognizer.isRecognitionAvailable(context),
         "onDeviceSttAvailable" to if (Build.VERSION.SDK_INT >= 31) SpeechRecognizer.isOnDeviceRecognitionAvailable(context) else null,
-        "wakeAssetsPresent" to VoiceWakeAssets.present(context.assets),
-        "wakeSupportedAbi" to VoiceWakeAssets.supportedAbi(),
     )
 
     private fun permissionGranted(): Boolean =
@@ -183,9 +176,6 @@ class HandsFreeVoicePlugin : FlutterPlugin, ActivityAware, EventChannel.StreamHa
         return (value as Number).toLong()
     }
 
-    private fun nullableInteger(call: MethodCall, name: String): Long? =
-        if (call.argument<Any?>(name) == null) null else integer(call, name)
-
     companion object {
         const val METHOD_CHANNEL = "com.hermesagent.hermes_android/voice"
         const val EVENT_CHANNEL = "com.hermesagent.hermes_android/voice/events"
@@ -196,10 +186,10 @@ class HandsFreeVoicePlugin : FlutterPlugin, ActivityAware, EventChannel.StreamHa
             "manualSend", "voiceReplyDisabled", "disposed", "nativeDetached",
         )
 
-        fun install(flutterEngine: FlutterEngine): HandsFreeVoicePlugin {
-            val existing = flutterEngine.plugins.get(HandsFreeVoicePlugin::class.java)
-            if (existing is HandsFreeVoicePlugin) return existing
-            return HandsFreeVoicePlugin().also { flutterEngine.plugins.add(it) }
+        fun install(flutterEngine: FlutterEngine): VoiceInputPlugin {
+            val existing = flutterEngine.plugins.get(VoiceInputPlugin::class.java)
+            if (existing is VoiceInputPlugin) return existing
+            return VoiceInputPlugin().also { flutterEngine.plugins.add(it) }
         }
     }
 }

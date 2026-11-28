@@ -6,10 +6,8 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:hermes_android/core/controllers/hands_free_conversation_controller.dart'
-    show HandsFreeSpeechOutcome;
 import 'package:hermes_android/core/services/connection_manager.dart';
-import 'package:hermes_android/core/services/hands_free_speech.dart';
+import 'package:hermes_android/core/services/voice_reply_speaker.dart';
 import 'package:hermes_android/core/services/ws_client.dart' show StreamEvent;
 import 'package:hermes_android/core/widgets/markdown_code_block.dart';
 import 'package:hermes_android/l10n/app_localizations.dart';
@@ -30,8 +28,8 @@ class _FakeSpeaker implements VoiceReplySpeaker {
   int prepares = 0;
   bool prepareResult = true;
   bool gated = false;
-  Completer<HandsFreeSpeechOutcome>? gate;
-  HandsFreeSpeechOutcome outcome = HandsFreeSpeechOutcome.completed;
+  Completer<VoiceSpeechOutcome>? gate;
+  VoiceSpeechOutcome outcome = VoiceSpeechOutcome.completed;
 
   @override
   Future<bool> prepare() async {
@@ -40,14 +38,14 @@ class _FakeSpeaker implements VoiceReplySpeaker {
   }
 
   @override
-  Future<HandsFreeSpeechOutcome> speak(
+  Future<VoiceSpeechOutcome> speak(
     String text, {
     required bool Function() isCurrent,
   }) {
     spoken.add(text);
-    if (!isCurrent()) return Future.value(HandsFreeSpeechOutcome.canceled);
+    if (!isCurrent()) return Future.value(VoiceSpeechOutcome.canceled);
     if (gated) {
-      final c = gate = Completer<HandsFreeSpeechOutcome>();
+      final c = gate = Completer<VoiceSpeechOutcome>();
       return c.future;
     }
     return Future.value(outcome);
@@ -59,7 +57,7 @@ class _FakeSpeaker implements VoiceReplySpeaker {
     final c = gate;
     gate = null;
     if (c != null && !c.isCompleted) {
-      c.complete(HandsFreeSpeechOutcome.canceled);
+      c.complete(VoiceSpeechOutcome.canceled);
     }
   }
 }
@@ -106,7 +104,7 @@ void main() {
       expect(controller.isReading('b'), isFalse);
       expect(fake.spoken, ['Hello world']);
 
-      fake.gate!.complete(HandsFreeSpeechOutcome.completed);
+      fake.gate!.complete(VoiceSpeechOutcome.completed);
       await reading;
       expect(controller.readingKey, isNull);
       expect(unavailable, 0);
@@ -144,14 +142,14 @@ void main() {
       expect(fake.spoken, ['one', 'two']);
       await first; // canceled by the switch, not a failure
       expect(unavailable, 0);
-      fake.gate!.complete(HandsFreeSpeechOutcome.completed);
+      fake.gate!.complete(VoiceSpeechOutcome.completed);
       await second;
       expect(controller.readingKey, isNull);
     });
 
     test('failed playback surfaces unavailable and clears state', () async {
       final fake = _FakeSpeaker()
-        ..outcome = HandsFreeSpeechOutcome.failed;
+        ..outcome = VoiceSpeechOutcome.failed;
       final controller = NgReadAloud(speaker: fake);
       addTearDown(controller.dispose);
       var unavailable = 0;
@@ -465,7 +463,7 @@ void main() {
       expect(find.byTooltip('Stop'), findsOneWidget);
       expect(find.byTooltip('Read aloud'), findsOneWidget);
 
-      fake.gate!.complete(HandsFreeSpeechOutcome.completed);
+      fake.gate!.complete(VoiceSpeechOutcome.completed);
       await tester.pump();
       await tester.pump();
       expect(controller.readingKey, isNull);

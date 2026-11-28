@@ -28,7 +28,6 @@ internal class JoinableSpeechRecognizer(
     private var speechBegan = false
     private var finishing = false
     private var readinessTimer: (() -> Unit)? = null
-    private var noSpeechTimer: (() -> Unit)? = null
     private var utteranceTimer: (() -> Unit)? = null
     private var finalTimer: (() -> Unit)? = null
 
@@ -86,11 +85,8 @@ internal class JoinableSpeechRecognizer(
         readinessTimer = null
         if (!speechBegan) {
             utteranceTimer = main.after(request.listenForMs) { finish() }
-            request.noSpeechTimeoutMs?.let { timeout ->
-                noSpeechTimer = main.after(timeout) { complete("noSpeech", false, cancel = true) }
-            }
         }
-        event("recognitionReady", mapOf("purpose" to request.purpose))
+        event("recognitionReady", emptyMap())
     }
 
     override fun onBeginningOfSpeech() {
@@ -165,10 +161,8 @@ internal class JoinableSpeechRecognizer(
 
     private fun cancelCaptureTimers() {
         readinessTimer?.invoke()
-        noSpeechTimer?.invoke()
         utteranceTimer?.invoke()
         readinessTimer = null
-        noSpeechTimer = null
         utteranceTimer = null
     }
 

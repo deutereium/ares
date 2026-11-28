@@ -12,19 +12,13 @@ internal class VoiceFailure(val code: String, override val message: String) : Ru
 internal data class VoiceRecognitionRequest(
     val key: VoiceSessionKey,
     val requestId: String,
-    val purpose: String,
     val localeId: String?,
     val listenForMs: Long,
     val pauseForMs: Long,
-    val noSpeechTimeoutMs: Long?,
 ) {
     init {
-        require(purpose in setOf("manual", "handsFreeInitial", "handsFreeFollowup"))
-        require(listenForMs in 1..if (purpose == "manual") 60000L else 30000L)
+        require(listenForMs in 1..60000L)
         require(pauseForMs in 0..60000L)
-        require(noSpeechTimeoutMs == null || noSpeechTimeoutMs in 0..30000L)
-        require(purpose == "handsFreeFollowup" || noSpeechTimeoutMs == null)
-        require(purpose != "handsFreeFollowup" || noSpeechTimeoutMs != null)
     }
 }
 

@@ -11,7 +11,6 @@ import 'provider_oauth_screen.dart';
 import '../services/config_backup_io.dart';
 import '../services/config_backup_service.dart';
 import '../services/connection_manager.dart';
-import '../services/hands_free_preference.dart';
 import '../services/notification_prefs.dart';
 import '../widgets/background_work_settings.dart';
 import '../services/turn_notification_service.dart';
@@ -139,8 +138,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
         if (!isParkedAutomotive) ...[
           _buildSectionHeader(context.l10n.voice),
           _VoicePicker(),
-          const SizedBox(height: 8),
-          const _HandsFreeToggle(),
           const SizedBox(height: 16),
         ],
 
@@ -388,26 +385,6 @@ class _AboutCardState extends State<_AboutCard> {
             ),
           ],
         ],
-      ),
-    );
-  }
-}
-
-class _HandsFreeToggle extends StatelessWidget {
-  const _HandsFreeToggle();
-
-  @override
-  Widget build(BuildContext context) {
-    return ValueListenableBuilder<bool>(
-      valueListenable: handsFreeEnabled,
-      builder: (context, enabled, _) => NgCard(
-        child: SwitchListTile(
-          secondary: const Icon(Icons.record_voice_over_outlined),
-          title: Text(context.l10n.hands_free_settings_title),
-          subtitle: Text(context.l10n.hands_free_settings_subtitle),
-          value: enabled,
-          onChanged: (on) => unawaited(HandsFreePreferenceStore.setEnabled(on)),
-        ),
       ),
     );
   }

@@ -3,18 +3,18 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:uuid/uuid.dart';
 
-import 'hands_free_voice_platform.dart';
+import 'voice_input_platform.dart';
 import 'voice_composer_adapter.dart';
 
 VoiceComposerAdapter createVoiceComposerAdapter({
-  HandsFreeVoicePlatform? platform,
+  VoiceInputPlatform? platform,
 }) => !kIsWeb && defaultTargetPlatform == TargetPlatform.android
     ? AndroidVoiceComposerAdapter(
-        platform: platform ?? MethodChannelHandsFreeVoicePlatform.shared,
+        platform: platform ?? MethodChannelVoiceInputPlatform.shared,
       )
     : SpeechToTextVoiceComposerAdapter();
 
-/// Manual dictation uses the same native mutex/release barriers as wake/STT.
+/// Manual dictation uses the same native mutex/release barriers as speech.
 /// It intentionally has no submit callback or access to conversation turns.
 class AndroidVoiceComposerAdapter implements VoiceComposerAdapter {
   AndroidVoiceComposerAdapter({required this.platform, String? ownerId})
@@ -31,7 +31,7 @@ class AndroidVoiceComposerAdapter implements VoiceComposerAdapter {
     );
   }
 
-  final HandsFreeVoicePlatform platform;
+  final VoiceInputPlatform platform;
   final String ownerId;
   StreamSubscription<VoicePlatformEvent>? _subscription;
   VoiceStatusCallback? _onStatus;
@@ -110,11 +110,9 @@ class AndroidVoiceComposerAdapter implements VoiceComposerAdapter {
       ownerId: ownerId,
       generation: generation,
       requestId: request,
-      purpose: VoiceRecognitionPurpose.manual,
       localeId: locale,
       listenForMs: 60000,
       pauseForMs: 3000,
-      noSpeechTimeoutMs: null,
     );
   }
 
@@ -130,9 +128,7 @@ class AndroidVoiceComposerAdapter implements VoiceComposerAdapter {
     _seq = event.seq;
     switch (event.type) {
       case VoicePlatformEventType.recognitionReady:
-        if (event.purpose == VoiceRecognitionPurpose.manual) {
-          _onStatus?.call('listening');
-        }
+        _onStatus?.call('listening');
       case VoicePlatformEventType.speechResult:
         _onResult?.call(transcript: event.transcript!, isFinal: event.isFinal!);
       case VoicePlatformEventType.recognitionEnded:

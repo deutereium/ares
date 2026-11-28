@@ -4,11 +4,7 @@ import 'package:flutter/services.dart';
 
 import '../parked_automotive.dart';
 
-enum VoiceRecognitionPurpose { manual, handsFreeInitial, handsFreeFollowup }
-
 enum VoicePlatformEventType {
-  wakeArmed,
-  wakeDetected,
   recognitionReady,
   speechStarted,
   speechResult,
@@ -23,23 +19,11 @@ const voiceErrorCodes = {
   'staleOwner',
   'audioBusy',
   'captureSilenced',
-  'unsupportedAbi',
-  'assetMissing',
-  'assetHashMismatch',
-  'engineLoadFailed',
   'recognizerUnavailable',
   'recognizerNetwork',
   'recognizerAudio',
   'recognizerBusy',
   'recognizerDeadline',
-  'ttsUnavailable',
-  'ttsCanceled',
-  'ttsError',
-  'ttsDeadline',
-  'submissionRejected',
-  'turnFailed',
-  'turnUnknown',
-  'turnNeedsInput',
 };
 
 Map<String, Object?> _map(Object? value) {
@@ -67,15 +51,11 @@ class VoiceCapabilities {
     required this.recordPermissionGranted,
     required this.sttAvailable,
     required this.onDeviceSttAvailable,
-    required this.wakeAssetsPresent,
-    required this.wakeSupportedAbi,
   });
   final int androidApi;
   final bool recordPermissionGranted;
   final bool sttAvailable;
   final bool? onDeviceSttAvailable;
-  final bool wakeAssetsPresent;
-  final bool wakeSupportedAbi;
 
   factory VoiceCapabilities.parse(Object? value) {
     final map = _map(value);
@@ -93,8 +73,6 @@ class VoiceCapabilities {
       recordPermissionGranted: _field<bool>(map, 'recordPermissionGranted'),
       sttAvailable: _field<bool>(map, 'sttAvailable'),
       onDeviceSttAvailable: map['onDeviceSttAvailable'] as bool?,
-      wakeAssetsPresent: _field<bool>(map, 'wakeAssetsPresent'),
-      wakeSupportedAbi: _field<bool>(map, 'wakeSupportedAbi'),
     );
   }
 }
@@ -108,7 +86,6 @@ class VoicePlatformEvent {
     required this.seq,
     required this.operationId,
     required this.type,
-    this.purpose,
     this.transcript,
     this.isFinal,
     this.reason,
@@ -120,7 +97,6 @@ class VoicePlatformEvent {
   final int seq;
   final String operationId;
   final VoicePlatformEventType type;
-  final VoiceRecognitionPurpose? purpose;
   final String? transcript;
   final bool? isFinal;
   final String? reason;
@@ -144,25 +120,12 @@ class VoicePlatformEvent {
         .where((v) => v.name == typeName)
         .firstOrNull;
     if (type == null) throw const FormatException('Unknown voice event');
-    VoiceRecognitionPurpose? purpose;
     String? transcript, reason, code;
     bool? isFinal, hadNativeFinal;
     switch (type) {
-      case VoicePlatformEventType.wakeArmed:
-      case VoicePlatformEventType.wakeDetected:
-        if (_field<String>(map, 'keywordId') != 'hey_hermes' ||
-            (type == VoicePlatformEventType.wakeDetected &&
-                _field<String>(map, 'keyword') != 'Hey_Hermes')) {
-          throw const FormatException('Unknown wake keyword');
-        }
       case VoicePlatformEventType.recognitionReady:
-        final name = _field<String>(map, 'purpose');
-        purpose = VoiceRecognitionPurpose.values
-            .where((v) => v.name == name)
-            .firstOrNull;
-        if (purpose == null) {
-          throw const FormatException('Invalid speech purpose');
-        }
+      case VoicePlatformEventType.speechStarted:
+        break;
       case VoicePlatformEventType.speechResult:
         transcript = _field<String>(map, 'transcript');
         isFinal = _field<bool>(map, 'isFinal');
@@ -189,8 +152,6 @@ class VoicePlatformEvent {
             _field<bool>(map, 'fatal') != true) {
           throw const FormatException('Invalid voice error');
         }
-      case VoicePlatformEventType.speechStarted:
-        break;
     }
     return VoicePlatformEvent(
       ownerId: owner,
@@ -198,7 +159,6 @@ class VoicePlatformEvent {
       seq: seq,
       operationId: operation,
       type: type,
-      purpose: purpose,
       transcript: transcript,
       isFinal: isFinal,
       reason: reason,
@@ -208,24 +168,17 @@ class VoicePlatformEvent {
   }
 }
 
-abstract interface class HandsFreeVoicePlatform {
+abstract interface class VoiceInputPlatform {
   Stream<VoicePlatformEvent> get events;
   Future<VoiceCapabilities> capabilities();
   Future<bool> requestRecordPermission();
-  Future<void> armWake({
-    required String ownerId,
-    required int generation,
-    required String armId,
-  });
   Future<void> recognizeOnce({
     required String ownerId,
     required int generation,
     required String requestId,
-    required VoiceRecognitionPurpose purpose,
     required String? localeId,
     required int listenForMs,
     required int pauseForMs,
-    required int? noSpeechTimeoutMs,
   });
   Future<void> finishRecognition({
     required String ownerId,
@@ -244,8 +197,8 @@ abstract interface class HandsFreeVoicePlatform {
   });
 }
 
-class MethodChannelHandsFreeVoicePlatform implements HandsFreeVoicePlatform {
-  MethodChannelHandsFreeVoicePlatform({
+class MethodChannelVoiceInputPlatform implements VoiceInputPlatform {
+  MethodChannelVoiceInputPlatform({
     MethodChannel? methods,
     EventChannel? events,
   }) : _methods =
@@ -254,7 +207,7 @@ class MethodChannelHandsFreeVoicePlatform implements HandsFreeVoicePlatform {
        _events =
            events ??
            const EventChannel('com.hermesagent.hermes_android/voice/events');
-  static final shared = MethodChannelHandsFreeVoicePlatform();
+  static final shared = MethodChannelVoiceInputPlatform();
   final MethodChannel _methods;
   final EventChannel _events;
   Stream<VoicePlatformEvent>? _stream;
@@ -294,34 +247,20 @@ class MethodChannelHandsFreeVoicePlatform implements HandsFreeVoicePlatform {
   }
 
   @override
-  Future<void> armWake({
-    required String ownerId,
-    required int generation,
-    required String armId,
-  }) => _invoke('armWake', {
-    'ownerId': ownerId,
-    'generation': generation,
-    'armId': armId,
-  });
-  @override
   Future<void> recognizeOnce({
     required String ownerId,
     required int generation,
     required String requestId,
-    required VoiceRecognitionPurpose purpose,
     required String? localeId,
     required int listenForMs,
     required int pauseForMs,
-    required int? noSpeechTimeoutMs,
   }) => _invoke('recognizeOnce', {
     'ownerId': ownerId,
     'generation': generation,
     'requestId': requestId,
-    'purpose': purpose.name,
     'localeId': localeId,
     'listenForMs': listenForMs,
     'pauseForMs': pauseForMs,
-    'noSpeechTimeoutMs': noSpeechTimeoutMs,
   });
   @override
   Future<void> finishRecognition({

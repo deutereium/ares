@@ -73,13 +73,8 @@ jobs:
             ~/.gradle/wrapper/dists
           key: gradle-${{ runner.os }}-java17-${{ hashFiles('android/**/*.gradle*', 'android/gradle.properties', 'android/gradle/wrapper/gradle-wrapper.properties', 'pubspec.lock') }}
           restore-keys: gradle-${{ runner.os }}-java17-
-      - name: Verify voice preparation and native CI configuration
-        run: python3 -m unittest scripts.test_prepare_voice_inputs scripts.test_native_ci_config
-      - name: Cache hash-verified build-time voice artifacts
-        uses: actions/cache@v6
-        with:
-          path: ~/.cache/hermes-voice
-          key: voice-inputs-${{ hashFiles('third_party/voice/manifest.json') }}
+      - name: Verify native CI configuration
+        run: python3 -m unittest scripts.test_native_ci_config
       # Robolectric's Maven resolver writes outside Gradle's dependency cache.
       # Include SDK annotations in the key so newly required runtimes are saved.
       - name: Cache Robolectric runtimes
