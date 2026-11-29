@@ -1664,18 +1664,30 @@ class _NgSessionsSidebarState extends State<NgSessionsSidebar> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Text(
-                              ngSessionTitle(s),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: NgType.label.copyWith(
-                                color: selected || marked ? c.text : c.text2,
-                                fontWeight: marked
-                                    ? FontWeight.w700
-                                    : selected
-                                    ? FontWeight.w600
-                                    : FontWeight.w500,
-                              ),
+                            Row(
+                              children: [
+                                if (s.source.trim().isNotEmpty) ...[
+                                  NgSessionSourceBadge(source: s.source),
+                                  const SizedBox(width: 6),
+                                ],
+                                Expanded(
+                                  child: Text(
+                                    ngSessionTitle(s),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: NgType.label.copyWith(
+                                      color: selected || marked
+                                          ? c.text
+                                          : c.text2,
+                                      fontWeight: marked
+                                          ? FontWeight.w700
+                                          : selected
+                                          ? FontWeight.w600
+                                          : FontWeight.w500,
+                                    ),
+                                  ),
+                                ),
+                              ],
                             ),
                             const SizedBox(height: 1),
                             Text(
@@ -1690,10 +1702,6 @@ class _NgSessionsSidebarState extends State<NgSessionsSidebar> {
                           ],
                         ),
                       ),
-                      if (s.source.trim().isNotEmpty) ...[
-                        const SizedBox(width: 4),
-                        NgSessionSourceBadge(source: s.source),
-                      ],
                       const SizedBox(width: 8),
                       // The ⋯ button takes the time's place rather than
                       // adding width, so the title never moves.

@@ -333,6 +333,41 @@ void main() {
     },
   );
 
+  testWidgets('platform icons sit immediately before session titles', (
+    tester,
+  ) async {
+    final f = await _fixture();
+    f.pages[0] = [
+      _row('desktop'),
+      _row('telegram', source: 'telegram'),
+      _row('unknown', source: ''),
+    ];
+    f.total = f.pages[0]!.length;
+    await f.model.refresh();
+    addTearDown(() => tester.view.resetPhysicalSize());
+    addTearDown(() => tester.view.resetDevicePixelRatio());
+    tester.view.devicePixelRatio = 1;
+
+    for (final width in [320.0, 800.0]) {
+      tester.view.physicalSize = Size(width, 800);
+      await tester.pumpWidget(f.widget);
+      await tester.pumpAndSettle();
+
+      for (final source in ['desktop', 'telegram']) {
+        final icon = tester.getRect(
+          find.byKey(Key('ng-session-source-$source')),
+        );
+        final title = tester.getRect(find.text('Row $source'));
+        expect(icon.right, lessThan(title.left));
+        expect(icon.center.dy, closeTo(title.center.dy, 0.1));
+      }
+      expect(find.text('Row unknown'), findsOneWidget);
+      expect(find.byKey(const Key('ng-session-source-')), findsNothing);
+      expect(tester.takeException(), isNull);
+    }
+    await tester.pumpWidget(const SizedBox());
+  });
+
   for (final show in [false, true, 'yes']) {
     testWidgets(
       'mounted sidebar respects profile Show subagents=$show without showing other workers',
