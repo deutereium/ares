@@ -107,6 +107,7 @@ class NgPets extends ChangeNotifier {
   Future<void> _load(int token) async {
     if (_closed) return;
     loading = true;
+    var metaLoaded = false;
     _hydrate();
     notifyListeners();
     try {
@@ -114,6 +115,7 @@ class NgPets extends ChangeNotifier {
       if (_closed || token != _loadToken) return;
       _applyMeta(live);
       supported = true;
+      metaLoaded = true;
       error = null;
       unawaited(_json.write('meta', live.toJson()));
       _ensureActiveGallery();
@@ -158,7 +160,7 @@ class NgPets extends ChangeNotifier {
         if (!_closed) notifyListeners();
       }
     }
-    if (!_closed && token == _loadToken) {
+    if (metaLoaded && !_closed && token == _loadToken) {
       unawaited(loadGallery());
     }
   }

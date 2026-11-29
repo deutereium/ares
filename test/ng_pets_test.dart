@@ -250,6 +250,8 @@ void main() {
 
     gate.complete();
     await adopting;
+    // Drain the 200ms debounce that reconciles the active pet.
+    await tester.pump(const Duration(milliseconds: 250));
     await tester.pumpAndSettle();
   });
 
@@ -280,6 +282,8 @@ void main() {
 
     gate.complete();
     await hiding;
+    // Drain the 200ms debounce that reconciles the active pet.
+    await tester.pump(const Duration(milliseconds: 250));
     await tester.pumpAndSettle();
   });
 
@@ -313,6 +317,8 @@ void main() {
 
     gate.complete();
     await removing;
+    // Drain the 200ms debounce that reconciles the active pet.
+    await tester.pump(const Duration(milliseconds: 250));
     await tester.pumpAndSettle();
   });
 }
