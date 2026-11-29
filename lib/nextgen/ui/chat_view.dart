@@ -6,7 +6,6 @@ import 'dart:convert';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart' show ScrollDirection;
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:flutter_markdown/flutter_markdown.dart';
@@ -132,13 +131,7 @@ class _NgChatViewState extends State<NgChatView> {
       }
     };
     _input.addListener(() => setState(() {}));
-    _scroll.addListener(() {
-      if (_scroll.hasClients &&
-          _scroll.position.userScrollDirection != ScrollDirection.idle) {
-        _autoPages = 0;
-      }
-      _maybeLoadOlder();
-    });
+    _scroll.addListener(_maybeLoadOlder);
     _ticker = Timer.periodic(const Duration(seconds: 1), (_) {
       if (chat.running && mounted) setState(() {});
     });
@@ -193,20 +186,11 @@ class _NgChatViewState extends State<NgChatView> {
 
   /// The transcript is reversed, so its top is the scroll's far end: fetch
   /// the page before when the reader gets near it.
-  void _maybeLoadOlder({bool auto = false}) {
+  void _maybeLoadOlder() {
     if (!_scroll.hasClients || !chat.hasOlder || chat.loadingOlder) return;
     if (_scroll.position.extentAfter >= 800) return;
-    if (auto) {
-      // Pages of tool rows can add little to show: fetch a few on our own
-      // to fill the screen, then wait for the reader to scroll.
-      if (_autoPages >= 3) return;
-      _autoPages++;
-    }
     unawaited(chat.loadOlder());
   }
-
-  /// Older pages fetched since the reader last scrolled.
-  int _autoPages = 0;
 
   @override
   void dispose() {
@@ -929,12 +913,6 @@ class _NgChatViewState extends State<NgChatView> {
       for (var i = 0; i < items.length; i++)
         ValueKey(items[i].key): items.length - 1 - i + lead,
     };
-    if (older == 1 && chat.hasOlder && !chat.loadingOlder) {
-      // A short first page may not fill the screen to scroll.
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _maybeLoadOlder(auto: true);
-      });
-    }
     return ListView.builder(
       key: const ValueKey('ng-transcript'),
       controller: _scroll,
@@ -945,17 +923,7 @@ class _NgChatViewState extends State<NgChatView> {
       itemBuilder: (context, index) {
         if (chat.running && index == 0) return _statusLine(c);
         if (older == 1 && index == items.length + lead) {
-          return const Padding(
-            key: ValueKey('ng-loading-older'),
-            padding: EdgeInsets.symmetric(vertical: 16),
-            child: Center(
-              child: SizedBox(
-                width: 18,
-                height: 18,
-                child: CircularProgressIndicator(strokeWidth: 2),
-              ),
-            ),
-          );
+          return _olderRow();
         }
         final i = items.length - 1 - (index - lead);
         final item = items[i];
@@ -964,6 +932,35 @@ class _NgChatViewState extends State<NgChatView> {
           child: _row(c, item, i, lastUserIndex),
         );
       },
+    );
+  }
+
+  /// The top of the reversed transcript: an explicit page-back control, so a
+  /// short first page that cannot scroll still reaches older messages.
+  Widget _olderRow() {
+    if (chat.loadingOlder) {
+      return const Padding(
+        key: ValueKey('ng-loading-older'),
+        padding: EdgeInsets.symmetric(vertical: 16),
+        child: Center(
+          child: SizedBox(
+            width: 18,
+            height: 18,
+            child: CircularProgressIndicator(strokeWidth: 2),
+          ),
+        ),
+      );
+    }
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Center(
+        child: TextButton.icon(
+          key: const ValueKey('ng-load-older'),
+          onPressed: () => unawaited(chat.loadOlder()),
+          icon: const Icon(Icons.expand_less, size: 18),
+          label: Text(ngL.load_more),
+        ),
+      ),
     );
   }
 

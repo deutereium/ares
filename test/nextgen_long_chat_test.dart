@@ -429,6 +429,62 @@ void main() {
       }
       await tester.pumpWidget(const SizedBox());
     });
+
+    testWidgets('a short transcript offers Load more and pages back on tap', (
+      tester,
+    ) async {
+      api.rows
+        ..clear()
+        ..addAll([
+          {'id': 'u1', 'role': 'user', 'content': 'First'},
+          {'id': 'a1', 'role': 'assistant', 'content': 'Reply 1'},
+          {'id': 'u2', 'role': 'user', 'content': 'Second'},
+          {'id': 'a2', 'role': 'assistant', 'content': 'Reply 2'},
+        ]);
+      chat.debugApplyHistory(api.rows.sublist(2), pageLimit: 1);
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          theme: nextGenTheme(Brightness.light, NextGenLook.instance),
+          home: NgScope(
+            connManager: ConnectionManager(prefs),
+            gateway: gateway,
+            connections: [gateway.connection],
+            switchTo: (_) async {},
+            addGateway: () async {},
+            signOut: (_) async {},
+            reload: () async {},
+            signInAgain: () async {},
+            child: Scaffold(
+              body: NgChatView(
+                chat: chat,
+                onOpenSidebar: () {},
+                onNewChat: () {},
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 300));
+      final more = find.byKey(const ValueKey('ng-load-older'));
+      expect(more, findsOneWidget);
+      expect(chat.hasOlder, isTrue);
+
+      await tester.tap(more);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(api.calls.last.$2, 2);
+      expect(
+        chat.items.whereType<NgUserItem>().map((i) => i.text),
+        ['First', 'Second'],
+      );
+      expect(find.byKey(const ValueKey('ng-load-older')), findsNothing);
+
+      await tester.pumpWidget(const SizedBox());
+    });
   });
 
   group('Paging across live growth', () {
