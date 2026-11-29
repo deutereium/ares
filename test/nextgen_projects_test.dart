@@ -19,6 +19,7 @@ import 'package:hermes_android/nextgen/ui/chat_view.dart';
 import 'package:hermes_android/nextgen/ui/main_page.dart';
 import 'package:hermes_android/nextgen/ui/more_page.dart';
 import 'package:hermes_android/nextgen/ui/nextgen_scope.dart';
+import 'package:hermes_android/nextgen/ui/sessions_sidebar.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -235,6 +236,17 @@ Future<void> _browse(WidgetTester tester, {bool main = false}) async {
     // right-hand Destinations drawer.
     final chat = tester.widget<NgChatView>(find.byType(NgChatView));
     chat.onOpenDestinations?.call();
+    await _frames(tester);
+    // Artifacts and Pets push the App section below the fold on the test
+    // viewport, and the drawer builds its rows lazily.
+    await tester.scrollUntilVisible(
+      find.text('More'),
+      160,
+      scrollable: find.descendant(
+        of: find.byType(NgDestinationsSidebar),
+        matching: find.byType(Scrollable),
+      ),
+    );
     await _frames(tester);
     await tester.tap(find.text('More'));
     await _frames(tester);

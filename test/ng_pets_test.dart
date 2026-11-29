@@ -139,10 +139,13 @@ void main() {
     gateway.debugEmit(
       StreamEvent(type: 'tool.start', data: const {'name': 'read_file'}),
     );
+    // Gateway events fan out through an async broadcast controller.
+    await tester.pump();
     expect(pets.state, HermesPetState.run);
     gateway.debugEmit(
       StreamEvent(type: 'message.complete', data: const {}),
     );
+    await tester.pump();
     expect(pets.state, HermesPetState.wave);
   });
 

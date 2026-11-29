@@ -13,19 +13,19 @@ _SourceStyle _style(IconData icon, Color color, String label) =>
 _SourceStyle _ngSessionSourceStyle(String source, NgColors c) {
   final s = source.trim().toLowerCase();
   if (s.contains('telegram')) {
-    return _style(Icons.telegram, const Color(0xFF2AABEE), 'Telegram');
+    return _style(Icons.telegram, c.accentText, 'Telegram');
   }
   if (s.contains('discord')) {
-    return _style(Icons.discord, const Color(0xFF5865F2), 'Discord');
+    return _style(Icons.discord, c.accentText, 'Discord');
   }
   if (s.contains('slack')) {
-    return _style(Icons.chat_bubble, const Color(0xFF611F69), 'Slack');
+    return _style(Icons.chat_bubble, c.accentText, 'Slack');
   }
   if (s.contains('whatsapp')) {
-    return _style(Icons.chat, const Color(0xFF25D366), 'WhatsApp');
+    return _style(Icons.chat, c.accentText, 'WhatsApp');
   }
   if (s.contains('signal')) {
-    return _style(Icons.message, const Color(0xFF3A76F0), 'Signal');
+    return _style(Icons.message, c.accentText, 'Signal');
   }
   if (s.contains('webhook')) {
     return _style(Icons.webhook, c.accentText, 'Webhook');
