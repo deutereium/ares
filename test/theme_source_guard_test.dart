@@ -15,6 +15,20 @@ void main() {
       'final foreground = image ? Colors.white : scheme.onSurface;',
       'backgroundColor: image ? Colors.black : scheme.surface,',
     };
+    // Data colours with a documented reason, by exact file and line. Stale
+    // entries fail below, so an exception cannot outlive its code.
+    const dataExceptions = {
+      'lib/nextgen/ui/brand.dart': {
+        // Approved logo artwork and silver/graphite ink are invariant brand
+        // data, not application surfaces. The surround uses active tokens.
+        'const ngBrandSilver = [Color(0xFFFFFFFF), Color(0xFFC3C7CE)];',
+        'const ngBrandGraphite = [Color(0xFF3A3D44), Color(0xFF7D828C)];',
+        'color: Colors.white,',
+        ': Border.all(color: const Color(0x2E0A0A1E), width: 1),',
+        'color: Colors.black.withValues(alpha: 0.07),',
+      },
+    };
+    final dataSeen = <String>{};
     final literalColor = RegExp(
       r'\b(?:Color|MaterialColor|MaterialAccentColor)\s*\('
       r'|\bColor\.(?:fromARGB|fromRGBO)\s*\('
@@ -47,6 +61,10 @@ void main() {
       for (var index = 0; index < lines.length; index++) {
         final line = lines[index].trim();
         if (line.startsWith('//')) continue;
+        if (dataExceptions[path]?.contains(line) == true) {
+          dataSeen.add('$path|$line');
+          continue;
+        }
         if (path == mediaViewer && mediaExceptions.contains(line)) {
           exceptionsSeen.update(line, (count) => count + 1, ifAbsent: () => 1);
           continue;
@@ -66,5 +84,9 @@ void main() {
           'keep media-only exceptions narrow and documented.\n${violations.join('\n')}',
     );
     expect(exceptionsSeen, {for (final line in mediaExceptions) line: 1});
+    expect(dataSeen, {
+      for (final entry in dataExceptions.entries)
+        for (final line in entry.value) '${entry.key}|$line',
+    });
   });
 }

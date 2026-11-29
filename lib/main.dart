@@ -30,6 +30,7 @@ import 'nextgen/nextgen_home.dart';
 import 'nextgen/nextgen_l10n.dart';
 import 'nextgen/nextgen_preferences.dart';
 import 'nextgen/theme/nextgen_theme.dart';
+import 'nextgen/ui/brand.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -127,11 +128,13 @@ class _StartupAppState extends State<StartupApp> {
         },
       );
     }
+    final look = NextGenLook.instance;
     return MaterialApp(
       debugShowCheckedModeBanner: false,
-      theme: hermesTheme(Brightness.light),
-      darkTheme: hermesTheme(Brightness.dark),
-      home: const Scaffold(body: Center(child: CircularProgressIndicator())),
+      themeMode: look.themeMode,
+      theme: nextGenTheme(Brightness.light, look),
+      darkTheme: nextGenTheme(Brightness.dark, look),
+      home: const NgLaunchScreen(),
     );
   }
 }

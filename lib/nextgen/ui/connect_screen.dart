@@ -2,8 +2,8 @@
 //
 // Step 1 tests the address (`/api/status`) and shows what the gateway offers;
 // it can find dashboards on the local network and store a Cloudflare Access
-// service token. Step 2 signs in with a username/password or in the browser,
-// picks a profile when the dashboard hosts several, and saves the connection.
+// service token. Step 2 signs in with a username/password or in the browser
+// and saves the connection. Profiles are chosen per chat, not here.
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -786,10 +786,6 @@ class _NgConnectScreenState extends State<NgConnectScreen> {
         Text(ngL.ng_sign_in_2, style: NgType.display.copyWith(color: c.text)),
         const SizedBox(height: 10),
         Text(detail, style: NgType.body.copyWith(color: c.text2)),
-        if (status.profiles.length > 1) ...[
-          const SizedBox(height: 22),
-          _profileChooser(c),
-        ],
         const SizedBox(height: 22),
         if (!status.authRequired)
           NgPrimaryButton(
