@@ -65,6 +65,7 @@ internal object HermesAutoNotifications {
         while (rows.length() >= 64) rows.remove(rows.keys().next())
         rows.put(token, JSONObject().put("connectionId", connection).put("sessionId", session)
             .put("binding", binding).put("metadata", JSONObject(metadata)).put("id", id)
+            .put("sessionProfile", (args["sessionProfile"] as? String)?.trim().orEmpty())
             .put("expires", now() + 1800).put("status", "issued"))
         MobilePushStore.write(c, state) // write authority BEFORE exposing PendingIntents
         val mutable = if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0
@@ -138,7 +139,8 @@ internal object HermesAutoNotifications {
             if (row.optString("status") != "pending" || !valid(c, row)) continue
             val result = mapOf("token" to token, "connectionId" to row.getString("connectionId"),
                 "sessionId" to row.getString("sessionId"), "binding" to row.getString("binding"),
-                "kind" to row.getString("kind"), "text" to row.optString("text"))
+                "kind" to row.getString("kind"), "text" to row.optString("text"),
+                "sessionProfile" to row.optString("sessionProfile"))
             // Lost acknowledgement is intentionally not retried: delivery is uncertain.
             row.put("status", "claimed").remove("text")
             MobilePushStore.write(c, state)

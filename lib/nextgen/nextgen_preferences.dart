@@ -6,7 +6,11 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// A chat a notification tap asked NextGen to open.
-typedef NgOpenRequest = ({String connectionId, String sessionId});
+typedef NgOpenRequest = ({
+  String connectionId,
+  String sessionId,
+  String? sessionProfile,
+});
 
 /// Set by the app root when a notification is tapped while NextGen runs.
 /// NextGen switches to the connection, opens the chat and clears it.
@@ -14,10 +18,23 @@ final ValueNotifier<NgOpenRequest?> nextGenOpenRequest = ValueNotifier(null);
 
 /// Routes a notification tap to NextGen. Returns false when the payload names
 /// no chat.
-bool routeNotificationToNextGen(String? connectionId, String? sessionId) {
+bool routeNotificationToNextGen(
+  String? connectionId,
+  String? sessionId, {
+  String? sessionProfile,
+}) {
   if (connectionId == null || connectionId.isEmpty) return false;
   if (sessionId == null || sessionId.isEmpty) return false;
-  nextGenOpenRequest.value = (connectionId: connectionId, sessionId: sessionId);
+  final profile = sessionProfile?.trim();
+  // `default` is the gateway's own profile; NextGen treats it as no override.
+  final scoped = profile == null || profile.isEmpty || profile == 'default'
+      ? null
+      : profile;
+  nextGenOpenRequest.value = (
+    connectionId: connectionId,
+    sessionId: sessionId,
+    sessionProfile: scoped,
+  );
   return true;
 }
 

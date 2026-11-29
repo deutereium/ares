@@ -115,21 +115,34 @@ class _NgMainPageState extends State<_NgMainContent>
 
   /// The chat a notification tap asked for, when it belongs to this
   /// connection. Consumed so it opens once.
-  String? _takeOpenRequest(String connectionId) {
+  ({String sessionId, String? sessionProfile})? _takeOpenRequest(
+    String connectionId,
+  ) {
     final request = nextGenOpenRequest.value;
     if (request == null || request.connectionId != connectionId) return null;
     nextGenOpenRequest.value = null;
-    return request.sessionId;
+    return (
+      sessionId: request.sessionId,
+      sessionProfile: request.sessionProfile,
+    );
   }
 
   void _onOpenRequest() {
     if (!mounted) return;
     final scope = NgScope.of(context);
-    final id = _takeOpenRequest(scope.connection.id);
-    if (id == null) return;
+    final request = _takeOpenRequest(scope.connection.id);
+    if (request == null) return;
     _scaffold.currentState?.closeDrawer();
-    if (id == _chat?.storedId) return;
-    _openId(id, '');
+    if (request.sessionId == _chat?.storedId &&
+        request.sessionProfile == _chat?.sessionProfile) {
+      return;
+    }
+    _openId(
+      request.sessionId,
+      '',
+      sessionProfile: request.sessionProfile,
+      identity: _identityForProfile(request.sessionProfile),
+    );
   }
 
   @override
@@ -151,10 +164,17 @@ class _NgMainPageState extends State<_NgMainContent>
       _bots = NgBotsModel(scope)..isKnownRunning = _knownRunning;
       _bots!.startPolling();
       unawaited(_sessions!.refresh());
+      final request = _takeOpenRequest(scope.connection.id);
       final last =
-          _takeOpenRequest(scope.connection.id) ??
+          request?.sessionId ??
           NextGenPreferences.lastSession(scope.prefs, scope.connection.id);
-      _openId(last, '', initial: true);
+      _openId(
+        last,
+        '',
+        initial: true,
+        sessionProfile: request?.sessionProfile,
+        identity: _identityForProfile(request?.sessionProfile),
+      );
       _listenForRequests(scope);
     } else {
       sessions.scope = scope;
@@ -399,6 +419,39 @@ class _NgMainPageState extends State<_NgMainContent>
       ? _chat?.storedId
       : scope.gateway.storedIdFor(runtime) ?? runtime;
 
+  /// The profile a stored chat lives on, when this app has it loaded. An
+  /// approval tap must reopen the same profile's chat, not the default one.
+  String? _profileForStored(String? stored) {
+    if (stored == null) return null;
+    final active = _chat;
+    if (active != null && active.storedId == stored) {
+      return active.sessionProfile;
+    }
+    for (final chat in _cache.values) {
+      if (chat.storedId == stored) return chat.sessionProfile;
+    }
+    // The request may belong to a chat that was never opened here; its row
+    // still names the profile that owns it.
+    for (final session in _sessions?.sessions ?? const <Session>[]) {
+      if (session.id == stored) return _profileOf(session);
+    }
+    return null;
+  }
+
+  /// The bot identity a profile-named chat shows in its header, when the bot
+  /// list is already loaded. Opening still works without it.
+  NgChatIdentity? _identityForProfile(String? profile) {
+    if (profile == null) return null;
+    final bot = _bots?.bots.where((b) => b.name == profile).firstOrNull;
+    if (bot == null) return null;
+    return NgChatIdentity(
+      profileName: profile,
+      botName: bot.title.isNotEmpty ? bot.title : bot.name,
+      botDescription: bot.description,
+      avatarBytes: _bots?.avatarBytes(profile),
+    );
+  }
+
   Future<void> _notifyRequest(NgScope scope, NgServerRequest raw) async {
     if (_foreground || !mounted) return;
     if (_postedRequests.containsKey(raw.id)) return;
@@ -412,6 +465,7 @@ class _NgMainPageState extends State<_NgMainContent>
       _notifiedRequests.remove(_notifiedRequests.first);
     }
     final stored = _storedFor(scope, raw.sessionId);
+    final storedProfile = _profileForStored(stored);
     final approval = input.kind == NgRequestKind.approval;
     final kind = approval
         ? HermesNotificationKind.approval
@@ -435,6 +489,7 @@ class _NgMainPageState extends State<_NgMainContent>
         'connectionId': scope.connection.id,
         'sessionId': stored,
         'requestId': raw.id,
+        'sessionProfile': ?storedProfile,
       }),
     );
     if (!posted) return;
@@ -594,6 +649,7 @@ class _NgMainPageState extends State<_NgMainContent>
             scope.connManager,
             chat.gateway.connection,
             stored,
+            sessionProfile: chat.sessionProfile,
           )
         : null;
     final notifications = TurnNotificationService.shared;
@@ -605,6 +661,7 @@ class _NgMainPageState extends State<_NgMainContent>
               turnId: _replyTurnId,
               sessionId: stored,
               connectionId: connectionId,
+              sessionProfile: chat.sessionProfile,
             )
           : notifications.showTurnCompleted(
               title: title,
@@ -612,6 +669,7 @@ class _NgMainPageState extends State<_NgMainContent>
               turnId: _replyTurnId,
               sessionId: stored,
               connectionId: connectionId,
+              sessionProfile: chat.sessionProfile,
               conversation: conversation,
               channel: botChannel,
               senderName: botName.isEmpty ? null : botName,

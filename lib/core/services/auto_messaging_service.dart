@@ -52,7 +52,7 @@ class AutoMessagingService {
   bool get _ownsPlatform => identical(channel, platform);
   final ConnectionManager manager;
   final GatewayTurnApplicationController turns;
-  final Future<void> Function(SavedConnection, String)? onOpen;
+  final Future<void> Function(SavedConnection, String, String?)? onOpen;
   final MethodChannel channel;
   final bool supported;
   final NormalGatewayApplicationSession Function(SavedConnection) _sessionFor;
@@ -124,6 +124,8 @@ class AutoMessagingService {
     final token = action['token'] as String?;
     final id = action['connectionId'] as String?;
     final sessionId = action['sessionId'] as String?;
+    final profile = (action['sessionProfile'] as String?)?.trim();
+    final sessionProfile = profile == null || profile.isEmpty ? null : profile;
     if (token == null ||
         id == null ||
         sessionId == null ||
@@ -154,7 +156,12 @@ class AutoMessagingService {
       await manager.refreshConnectionCredentials(id);
       if (!await allowed()) return;
       final c = connection()!;
-      final session = await _lookup(c, sessionId, allowed, current);
+      // A chat on another profile only resolves when the lookup asks for that
+      // profile; the connection itself always talks to the default store.
+      final scoped = sessionProfile == null
+          ? c
+          : c.copyWith(gatewayProfile: sessionProfile);
+      final session = await _lookup(scoped, sessionId, allowed, current);
       if (!await allowed() ||
           session == null ||
           session.id != sessionId ||
@@ -169,7 +176,7 @@ class AutoMessagingService {
         return;
       }
       if (action['kind'] == 'open') {
-        await onOpen?.call(c, sessionId);
+        await onOpen?.call(c, sessionId, sessionProfile);
         return;
       }
       if (action['kind'] != 'reply') return;

@@ -571,6 +571,7 @@ class TurnNotificationService {
     required String connectionId,
     required String localSessionId,
     String? storedSessionId,
+    String? sessionProfile,
     required String title,
     required String turnId,
     required String status,
@@ -605,6 +606,8 @@ class TurnNotificationService {
               : localSessionId,
           'localSessionId': localSessionId,
           'turnId': turnId,
+          if (sessionProfile != null && sessionProfile.trim().isNotEmpty)
+            'sessionProfile': sessionProfile.trim(),
         }),
         channel: ongoingChannel,
         importance: TurnNotificationImportance.low,
@@ -819,6 +822,7 @@ class TurnNotificationService {
     required String turnId,
     String? sessionId,
     String? connectionId,
+    String? sessionProfile,
     ConversationNotificationTarget? conversation,
     TurnNotificationChannel? channel,
     String? senderName,
@@ -846,6 +850,7 @@ class TurnNotificationService {
         turnId: turnId,
         sessionId: sessionId,
         connectionId: connectionId,
+        sessionProfile: sessionProfile,
       ),
       channel: channel ?? turnChannel,
       senderName: senderName,
@@ -969,8 +974,9 @@ class TurnNotificationService {
   static ConversationNotificationTarget? conversationTarget(
     ConnectionManager manager,
     SavedConnection connection,
-    String? sessionId,
-  ) {
+    String? sessionId, {
+    String? sessionProfile,
+  }) {
     // Car conversations are an Android notification feature only; other
     // platforms keep their existing ordinary alerts.
     if (defaultTargetPlatform != TargetPlatform.android ||
@@ -988,6 +994,8 @@ class TurnNotificationService {
     return ConversationNotificationTarget(manager, connection, {
       'connectionId': connection.id,
       'sessionId': sessionId,
+      if (sessionProfile != null && sessionProfile.trim().isNotEmpty)
+        'sessionProfile': sessionProfile.trim(),
       'binding': MobilePushService.binding(connection),
       'metadata': metadata,
     });
@@ -1019,6 +1027,7 @@ class TurnNotificationService {
     required String turnId,
     String? sessionId,
     String? connectionId,
+    String? sessionProfile,
   }) async {
     if (!notificationKindEnabled(HermesNotificationKind.turnError)) {
       recordAttempt('failure', title, 'skipped', 'failures are off');
@@ -1044,6 +1053,7 @@ class TurnNotificationService {
           turnId: turnId,
           sessionId: sessionId,
           connectionId: connectionId,
+          sessionProfile: sessionProfile,
         ),
         channel: turnChannel,
       ),
@@ -1056,11 +1066,14 @@ class TurnNotificationService {
     required String turnId,
     String? sessionId,
     String? connectionId,
+    String? sessionProfile,
   }) => jsonEncode({
     'turnId': turnId,
     if (sessionId != null && sessionId.isNotEmpty) 'sessionId': sessionId,
     if (connectionId != null && connectionId.isNotEmpty)
       'connectionId': connectionId,
+    if (sessionProfile != null && sessionProfile.isNotEmpty)
+      'sessionProfile': sessionProfile,
   });
 
   static String _turnIdentity({
@@ -1244,6 +1257,7 @@ class NotificationRoute {
   final String? actionId;
   final String? localSessionId;
   final String? turnId;
+  final String? sessionProfile;
   final String? approvalAccount;
   final String? approvalMutation;
 
@@ -1254,6 +1268,7 @@ class NotificationRoute {
     this.actionId,
     this.localSessionId,
     this.turnId,
+    this.sessionProfile,
     this.approvalAccount,
     this.approvalMutation,
   });
@@ -1264,6 +1279,7 @@ class NotificationRoute {
     String? requestId;
     String? localSessionId;
     String? turnId;
+    String? sessionProfile;
     String? approvalAccount;
     String? approvalMutation;
     final raw = response.payload;
@@ -1276,6 +1292,7 @@ class NotificationRoute {
           requestId = decoded['requestId']?.toString();
           localSessionId = decoded['localSessionId']?.toString();
           turnId = decoded['turnId']?.toString();
+          sessionProfile = decoded['sessionProfile']?.toString();
           approvalAccount = decoded['approvalAccount'] as String?;
           approvalMutation = decoded['approvalMutation'] as String?;
         }
@@ -1290,6 +1307,7 @@ class NotificationRoute {
       actionId: response.actionId,
       localSessionId: localSessionId,
       turnId: turnId,
+      sessionProfile: sessionProfile,
       approvalAccount: approvalAccount,
       approvalMutation: approvalMutation,
     );

@@ -517,7 +517,7 @@ void main() {
 
   group('routing', () {
     test(
-      'turn payloads carry session and connection for tap routing',
+      'turn payloads carry session, connection and profile for tap routing',
       () async {
         await service.ensureInitialized();
         await service.showTurnCompleted(
@@ -526,6 +526,7 @@ void main() {
           turnId: 'turn-7',
           sessionId: 'notif-session',
           connectionId: 'conn-1',
+          sessionProfile: 'researcher',
         );
 
         final payload =
@@ -534,6 +535,7 @@ void main() {
           'turnId': 'turn-7',
           'sessionId': 'notif-session',
           'connectionId': 'conn-1',
+          'sessionProfile': 'researcher',
         });
       },
     );
@@ -558,7 +560,9 @@ void main() {
         const NotificationResponse(
           id: 1,
           actionId: 'reject',
-          payload: '{"sessionId":"s1","connectionId":"c1","requestId":"r1"}',
+          payload:
+              '{"sessionId":"s1","connectionId":"c1","requestId":"r1",'
+              '"sessionProfile":"researcher"}',
           notificationResponseType:
               NotificationResponseType.selectedNotification,
         ),
@@ -567,6 +571,7 @@ void main() {
       expect(route.sessionId, 's1');
       expect(route.connectionId, 'c1');
       expect(route.requestId, 'r1');
+      expect(route.sessionProfile, 'researcher');
       expect(route.actionId, 'reject');
       expect(route.approvalChoice, 'deny');
     });

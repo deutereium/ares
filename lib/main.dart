@@ -369,11 +369,17 @@ class HermesAppState extends State<HermesApp> with WidgetsBindingObserver {
     notificationPrefs.addListener(_syncOngoingChats);
     _mobilePush.addListener(_onMobilePushChanged);
     _turnApplicationController.conversationTarget = (c, id) =>
-        TurnNotificationService.conversationTarget(widget.connManager, c, id);
+        TurnNotificationService.conversationTarget(
+          widget.connManager,
+          c,
+          id,
+          sessionProfile: c.gatewayProfile,
+        );
     _autoMessaging = AutoMessagingService(
       manager: widget.connManager,
       turns: _turnApplicationController,
-      onOpen: (c, id) => _openNotificationSession(c, id),
+      onOpen: (c, id, profile) =>
+          _openNotificationSession(c, id, sessionProfile: profile),
     );
     _autoMessaging.initialize();
     notificationResponseHandler = _notificationHandler;
@@ -523,6 +529,7 @@ class HermesAppState extends State<HermesApp> with WidgetsBindingObserver {
           activity.connectionId,
           activity.localSessionId,
           activity.storedSessionId,
+          activity.sessionProfile,
           activity.title,
           activity.turnId,
           activity.status,
@@ -558,6 +565,7 @@ class HermesAppState extends State<HermesApp> with WidgetsBindingObserver {
                 connectionId: activity.connectionId,
                 localSessionId: activity.localSessionId,
                 storedSessionId: activity.storedSessionId,
+                sessionProfile: activity.sessionProfile,
                 title: activity.title,
                 turnId: activity.turnId,
                 status: activity.status,
@@ -701,10 +709,18 @@ class HermesAppState extends State<HermesApp> with WidgetsBindingObserver {
       requestId: route.requestId,
       choice: route.approvalChoice,
     )) {
-      routeNotificationToNextGen(connection.id, route.sessionId);
+      routeNotificationToNextGen(
+        connection.id,
+        route.sessionId,
+        sessionProfile: route.sessionProfile,
+      );
       return;
     }
-    routeNotificationToNextGen(connection.id, route.sessionId);
+    routeNotificationToNextGen(
+      connection.id,
+      route.sessionId,
+      sessionProfile: route.sessionProfile,
+    );
   }
 
   /// The connection a payload names, or null when it no longer exists.
@@ -720,6 +736,7 @@ class HermesAppState extends State<HermesApp> with WidgetsBindingObserver {
   Future<void> _openNotificationSession(
     SavedConnection connection,
     String? sessionId, {
+    String? sessionProfile,
     MobilePushRoute? pushRoute,
   }) async {
     if (!mounted ||
@@ -732,7 +749,11 @@ class HermesAppState extends State<HermesApp> with WidgetsBindingObserver {
       final valid = await _mobilePush.isRouteCurrent(pushRoute);
       if (!valid || !mounted || _closingTurnOwner) return;
     }
-    routeNotificationToNextGen(connection.id, sessionId);
+    routeNotificationToNextGen(
+      connection.id,
+      sessionId,
+      sessionProfile: sessionProfile,
+    );
   }
 
   Future<void> setTextSizePreference(TextSizePreference preference) async {

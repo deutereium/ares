@@ -164,6 +164,22 @@ void main() {
       expect(f.finished, 1);
     },
   );
+
+  test(
+    'an open tap on another profile routes there and looks it up scoped',
+    () async {
+      final f = await Fixture.create(
+        kind: 'open',
+        sessionProfile: 'researcher',
+      );
+      addTearDown(f.close);
+      await f.service.drain();
+      expect(f.lookups, ['c:researcher:stored']);
+      expect(f.opened, ['c:researcher:stored']);
+      expect(f.sent, isEmpty);
+      expect(f.finished, 1);
+    },
+  );
   test('revocation during real owner baseline prevents submission', () async {
     final f = await Fixture.create();
     addTearDown(f.close);
@@ -434,6 +450,17 @@ void main() {
       );
     });
 
+    test('a bot chat target carries its profile for the tap', () {
+      final scoped = TurnNotificationService.conversationTarget(
+        f.manager,
+        f.manager.getConnections().single,
+        'stored',
+        sessionProfile: 'researcher',
+      )!;
+      expect(scoped.data['sessionProfile'], 'researcher');
+      expect(target.data.containsKey('sessionProfile'), isFalse);
+    });
+
     test(
       'absent owner: ordinary alert only, without touching the car path',
       () async {
@@ -692,13 +719,17 @@ class Fixture {
   late NormalGatewayApplicationSession session;
   final sent = <String>[];
   final lookups = <String>[];
+  final opened = <String>[];
   bool nativeCurrent = true;
   bool missing = false;
   int finished = 0;
   Future<bool> Function()? nativeGate;
   Future<void> Function()? lookupGate;
   Future<List<Map<String, dynamic>>> Function(String) history = (_) async => [];
-  static Future<Fixture> create({String kind = 'reply'}) async {
+  static Future<Fixture> create({
+    String kind = 'reply',
+    String? sessionProfile,
+  }) async {
     final f = Fixture();
     final c = SavedConnection(
       id: 'c',
@@ -728,6 +759,7 @@ class Fixture {
               ),
               'kind': kind,
               'text': 'dictated',
+              'sessionProfile': ?sessionProfile,
             };
           }
           if (call.method == 'current') {
@@ -760,6 +792,9 @@ class Fixture {
       channel: channel,
       supported: true,
       sessionFor: (_) => f.session,
+      onOpen: (c, id, profile) async {
+        f.opened.add('${c.id}:$profile:$id');
+      },
       lookup: (c, id, allowed, current) async {
         f.lookups.add('${c.id}:${c.gatewayProfile}:$id');
         await f.lookupGate?.call();

@@ -27,6 +27,13 @@ import 'notification_approval_authority.dart';
 import 'connection_mutation_barrier.dart';
 import 'ws_client.dart';
 
+/// The profile a saved connection is pinned to, or null for the gateway's
+/// default. Notifications carry it so a tap reopens the same profile's chat.
+String? _profileOf(SavedConnection connection) {
+  final profile = connection.gatewayProfile?.trim();
+  return profile == null || profile.isEmpty ? null : profile;
+}
+
 typedef NormalGatewayPromptSubmit =
     Future<void> Function({
       required String sessionId,
@@ -60,6 +67,7 @@ class NormalGatewayChatActivity {
   final String connectionId;
   final String localSessionId;
   final String? storedSessionId;
+  final String? sessionProfile;
   final String title;
   final String turnId;
   final String status;
@@ -67,6 +75,7 @@ class NormalGatewayChatActivity {
     required this.connectionId,
     required this.localSessionId,
     required this.storedSessionId,
+    this.sessionProfile,
     required this.title,
     required this.turnId,
     required this.status,
@@ -277,6 +286,7 @@ class NormalGatewayApplicationSession {
           connectionId: connection.id,
           localSessionId: chat.localSessionId,
           storedSessionId: chat.storedSessionId,
+          sessionProfile: _profileOf(connection),
           title: chat.title,
           turnId: chat.turnId!,
           status: chat.phase.name,
@@ -2758,6 +2768,7 @@ class NormalGatewayChatOwner {
                 'sessionId': settledSessionId,
                 'connectionId': _session.connection.id,
                 'turnId': settledTurnId,
+                'sessionProfile': ?_profileOf(_session.connection),
               }),
             );
           }
@@ -2804,6 +2815,7 @@ class NormalGatewayChatOwner {
             payload: jsonEncode({
               'sessionId': storedSessionId ?? localSessionId,
               'connectionId': _session.connection.id,
+              'sessionProfile': ?_profileOf(_session.connection),
             }),
           )
           .catchError((Object _) => false),
@@ -2868,6 +2880,7 @@ class NormalGatewayChatOwner {
             'connectionId': _session.connection.id,
             'requestId': requestId,
             ..._session._approvalOrigin,
+            'sessionProfile': ?_profileOf(_session.connection),
           }),
           onlyAlertOnce: identity != null,
         )
