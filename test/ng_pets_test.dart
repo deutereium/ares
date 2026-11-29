@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -15,14 +16,15 @@ class _FakePetsGateway extends NextGenGateway {
   _FakePetsGateway() : super(fixtureConnection());
 
   final List<String> calls = [];
+  final List<({String method, Map<String, dynamic> params})> invocations = [];
   final Map<String, Map<String, dynamic>> results = {};
+  final Map<String, Completer<void>> gates = {};
   final Set<String> failMethods = {};
 
   @override
   Future<WsClient> connected({
     Duration timeout = const Duration(seconds: 20),
-  }) async =>
-      WsClient('http://127.0.0.1:1');
+  }) async => WsClient('http://127.0.0.1:1');
 
   @override
   Future<Map<String, dynamic>> call(
@@ -31,44 +33,61 @@ class _FakePetsGateway extends NextGenGateway {
     Duration timeout = const Duration(seconds: 30),
   }) async {
     calls.add(method);
+    invocations.add((
+      method: method,
+      params: Map<String, dynamic>.from(params),
+    ));
+    final gate = gates[method];
+    if (gate != null) await gate.future;
     if (failMethods.contains(method)) {
       throw JsonRpcError(method, 'Method not found', code: -32601);
+    }
+    if (method == 'pet.gallery' && params['localOnly'] == true) {
+      return results['pet.gallery.local'] ??
+          results[method] ??
+          <String, dynamic>{};
     }
     return results[method] ?? <String, dynamic>{};
   }
 }
 
 Map<String, dynamic> _meta() => {
-      'enabled': true,
-      'slug': 'boba',
-      'displayName': 'Boba',
-      'scale': 0.5,
-      'spritesheetRevision': 'rev-1',
-    };
+  'enabled': true,
+  'slug': 'boba',
+  'displayName': 'Boba',
+  'scale': 0.5,
+  'spritesheetRevision': 'rev-1',
+};
 
 Map<String, dynamic> _info() => {
-      ..._meta(),
-      'mime': 'image/png',
-      'spritesheetBase64': base64.encode(Uint8List.fromList([1, 2, 3])),
-      'frameW': 192,
-      'frameH': 208,
-      'framesPerState': 6,
-      'loopMs': 1100,
-      'stateRows': ['idle', 'wave', 'run', 'failed', 'review', 'jump'],
-    };
+  ..._meta(),
+  'mime': 'image/png',
+  'spritesheetBase64': base64.encode(Uint8List.fromList([1, 2, 3])),
+  'frameW': 192,
+  'frameH': 208,
+  'framesPerState': 6,
+  'loopMs': 1100,
+  'stateRows': ['idle', 'wave', 'run', 'failed', 'review', 'jump'],
+};
 
 Map<String, dynamic> _gallery() => {
-      'enabled': true,
-      'active': 'boba',
-      'pets': [
-        {
-          'slug': 'boba',
-          'displayName': 'Boba',
-          'installed': true,
-          'spritesheetUrl': '',
-        },
-      ],
-    };
+  'enabled': true,
+  'active': 'boba',
+  'pets': [
+    {
+      'slug': 'boba',
+      'displayName': 'Boba',
+      'installed': true,
+      'spritesheetUrl': '',
+    },
+    {
+      'slug': 'snow-dragon',
+      'displayName': 'Snow Dragon',
+      'installed': false,
+      'spritesheetUrl': 'https://petdex.example/snow-dragon.webp',
+    },
+  ],
+};
 
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
@@ -80,7 +99,7 @@ void main() {
       ..results.addAll({
         'pet.info.meta': _meta(),
         'pet.info': _info(),
-        'pet.gallery': _gallery(),
+        'pet.gallery.local': _gallery(),
       });
     final prefs = await SharedPreferences.getInstance();
     final pets = NgPets(gateway, prefs);
@@ -90,13 +109,15 @@ void main() {
     });
 
     await pets.load();
+    await pets.refreshSheet();
+    await pets.loadGallery();
     await tester.pumpAndSettle();
 
     expect(pets.supported, isTrue);
     expect(pets.error, isNull);
     expect(pets.hasSprite, isTrue);
     expect(pets.info!.scale, 0.5);
-    expect(pets.gallery!.pets.single.slug, 'boba');
+    expect(pets.gallery!.pets.first.slug, 'boba');
     expect(gateway.calls, contains('pet.info.meta'));
     expect(gateway.calls, contains('pet.info'));
     expect(gateway.calls, contains('pet.gallery'));
@@ -126,7 +147,7 @@ void main() {
       ..results.addAll({
         'pet.info.meta': _meta(),
         'pet.info': _info(),
-        'pet.gallery': _gallery(),
+        'pet.gallery.local': _gallery(),
       });
     final prefs = await SharedPreferences.getInstance();
     final pets = NgPets(gateway, prefs);
@@ -142,9 +163,7 @@ void main() {
     // Gateway events fan out through an async broadcast controller.
     await tester.pump();
     expect(pets.state, HermesPetState.run);
-    gateway.debugEmit(
-      StreamEvent(type: 'message.complete', data: const {}),
-    );
+    gateway.debugEmit(StreamEvent(type: 'message.complete', data: const {}));
     await tester.pump();
     expect(pets.state, HermesPetState.wave);
     // The idle window drains the state back to idle and leaves no timer
@@ -153,13 +172,25 @@ void main() {
     expect(pets.state, HermesPetState.idle);
   });
 
-  testWidgets('adopting a pet re-reads the gateway state', (tester) async {
+  testWidgets('the gallery uses the local-only fast path', (tester) async {
     final gateway = _FakePetsGateway()
       ..results.addAll({
-        'pet.info.meta': _meta(),
-        'pet.info': _info(),
-        'pet.gallery': _gallery(),
-        'pet.select': {'ok': true, 'slug': 'boba'},
+        'pet.info.meta': {'enabled': false},
+        'pet.gallery.local': {
+          'enabled': false,
+          'active': 'snow-dragon',
+          'pets': [
+            {
+              'slug': 'snow-dragon',
+              'displayName': 'Snow Dragon',
+              'installed': true,
+              'spritesheetUrl': '',
+            },
+          ],
+        },
+        // The manifest fetch may be slow or return nothing; the local pet must
+        // survive either way.
+        'pet.gallery': {'enabled': false, 'active': '', 'pets': []},
       });
     final prefs = await SharedPreferences.getInstance();
     final pets = NgPets(gateway, prefs);
@@ -167,15 +198,121 @@ void main() {
       pets.dispose();
       gateway.dispose();
     });
-    await pets.load();
 
-    await pets.adopt('boba');
-    await tester.pumpAndSettle();
+    await pets.load();
+    await pets.loadGallery();
+    await tester.pump();
+
+    expect(
+      gateway.invocations.any(
+        (call) =>
+            call.method == 'pet.gallery' && call.params['localOnly'] == true,
+      ),
+      isTrue,
+    );
+    expect(pets.gallery!.active, 'snow-dragon');
+    expect(pets.gallery!.pets.map((pet) => pet.slug), contains('snow-dragon'));
+  });
+
+  testWidgets('adopting a pet updates the picker before the gateway answers', (
+    tester,
+  ) async {
+    final gateway = _FakePetsGateway()
+      ..results.addAll({
+        'pet.info.meta': _meta(),
+        'pet.info': _info(),
+        'pet.gallery.local': _gallery(),
+        'pet.select': {'ok': true, 'slug': 'snow-dragon'},
+      });
+    final gate = Completer<void>();
+    gateway.gates['pet.select'] = gate;
+    final prefs = await SharedPreferences.getInstance();
+    final pets = NgPets(gateway, prefs);
+    addTearDown(() {
+      pets.dispose();
+      gateway.dispose();
+    });
+    await pets.load();
+    await pets.loadGallery();
+
+    final adopting = pets.adopt('snow-dragon');
+    await tester.pump();
 
     expect(gateway.calls, contains('pet.select'));
+    expect(pets.gallery!.active, 'snow-dragon');
     expect(
-      gateway.calls.where((method) => method == 'pet.info.meta').length,
-      greaterThanOrEqualTo(2),
+      pets.gallery!.pets
+          .firstWhere((pet) => pet.slug == 'snow-dragon')
+          .installed,
+      isTrue,
     );
+    expect(pets.enabled, isTrue);
+
+    gate.complete();
+    await adopting;
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('hiding the pet is optimistic', (tester) async {
+    final gateway = _FakePetsGateway()
+      ..results.addAll({
+        'pet.info.meta': _meta(),
+        'pet.info': _info(),
+        'pet.gallery.local': _gallery(),
+        'pet.disable': {'ok': true},
+      });
+    final gate = Completer<void>();
+    gateway.gates['pet.disable'] = gate;
+    final prefs = await SharedPreferences.getInstance();
+    final pets = NgPets(gateway, prefs);
+    addTearDown(() {
+      pets.dispose();
+      gateway.dispose();
+    });
+    await pets.load();
+    await pets.refreshSheet();
+
+    final hiding = pets.hide();
+    await tester.pump();
+
+    expect(pets.enabled, isFalse);
+    expect(pets.hasSprite, isFalse);
+
+    gate.complete();
+    await hiding;
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('removing a pet drops it from the picker immediately', (
+    tester,
+  ) async {
+    final gateway = _FakePetsGateway()
+      ..results.addAll({
+        'pet.info.meta': _meta(),
+        'pet.info': _info(),
+        'pet.gallery.local': _gallery(),
+        'pet.remove': {'ok': true, 'slug': 'boba'},
+      });
+    final gate = Completer<void>();
+    gateway.gates['pet.remove'] = gate;
+    final prefs = await SharedPreferences.getInstance();
+    final pets = NgPets(gateway, prefs);
+    addTearDown(() {
+      pets.dispose();
+      gateway.dispose();
+    });
+    await pets.load();
+    await pets.loadGallery();
+
+    final removing = pets.remove('boba');
+    await tester.pump();
+
+    expect(pets.gallery!.active, isEmpty);
+    expect(pets.gallery!.pets.map((pet) => pet.slug), isNot(contains('boba')));
+    expect(pets.enabled, isFalse);
+
+    gate.complete();
+    await removing;
+    await tester.pumpAndSettle();
   });
 }

@@ -22,7 +22,9 @@ class NgPetsPage extends StatefulWidget {
 
 class _NgPetsPageState extends State<NgPetsPage> {
   late final NgPets _pets;
+  final TextEditingController _search = TextEditingController();
   double? _localScale;
+  String _query = '';
 
   @override
   void initState() {
@@ -34,6 +36,7 @@ class _NgPetsPageState extends State<NgPetsPage> {
 
   @override
   void dispose() {
+    _search.dispose();
     _pets.dispose();
     super.dispose();
   }
@@ -43,9 +46,9 @@ class _NgPetsPageState extends State<NgPetsPage> {
       await action();
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('$e')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('$e')));
       }
     }
   }
@@ -111,12 +114,9 @@ class _NgPetsPageState extends State<NgPetsPage> {
                     state: _pets.state,
                   ),
                 )
-              : _pets.loading
-                  ? const CircularProgressIndicator()
-                  : NgEmpty(
-                      icon: Icons.pets_outlined,
-                      title: ngL.ng_pets_subtitle,
-                    ),
+              : _pets.loading || _pets.sheetLoading
+              ? const CircularProgressIndicator()
+              : NgEmpty(icon: Icons.pets_outlined, title: ngL.ng_pets_subtitle),
         ),
       ),
     );
@@ -124,10 +124,13 @@ class _NgPetsPageState extends State<NgPetsPage> {
 
   Widget _controls(NgColors c) {
     final enabled = _pets.enabled;
-    final scale = (_localScale ?? _pets.info?.scale ?? _pets.meta?.scale ??
-            HermesPetInfo.defaultScale)
-        .clamp(0.1, 3.0)
-        .toDouble();
+    final scale =
+        (_localScale ??
+                _pets.info?.scale ??
+                _pets.meta?.scale ??
+                HermesPetInfo.defaultScale)
+            .clamp(0.1, 3.0)
+            .toDouble();
     return NgCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -137,19 +140,7 @@ class _NgPetsPageState extends State<NgPetsPage> {
             value: enabled,
             onChanged: enabled
                 ? (_) => _act(_pets.hide)
-                : (_) {
-                    final entry = _pets.gallery?.pets.firstWhere(
-                      (pet) => pet.installed,
-                      orElse: () => const HermesPetGalleryEntry(
-                        slug: '',
-                        displayName: '',
-                        installed: false,
-                      ),
-                    );
-                    if (entry != null && entry.slug.isNotEmpty) {
-                      _act(() => _pets.adopt(entry.slug));
-                    }
-                  },
+                : (_) => _act(_showActive),
             title: Text(ngL.ng_pets_show, style: NgType.body),
             subtitle: Text(
               enabled ? ngL.ng_pets_active : ngL.ng_pets_subtitle,
@@ -166,8 +157,7 @@ class _NgPetsPageState extends State<NgPetsPage> {
                   min: 0.1,
                   max: 3.0,
                   value: scale,
-                  onChanged: (value) =>
-                      setState(() => _localScale = value),
+                  onChanged: (value) => setState(() => _localScale = value),
                   onChangeEnd: (value) {
                     _localScale = null;
                     _act(() => _pets.setScale(value));
@@ -185,28 +175,84 @@ class _NgPetsPageState extends State<NgPetsPage> {
     );
   }
 
+  Future<void> _showActive() async {
+    final gallery = _pets.gallery;
+    var slug = gallery?.active ?? '';
+    if (slug.isEmpty) {
+      for (final entry in gallery?.pets ?? const <HermesPetGalleryEntry>[]) {
+        if (entry.installed) {
+          slug = entry.slug;
+          break;
+        }
+      }
+    }
+    if (slug.isNotEmpty) await _pets.adopt(slug);
+  }
+
   Widget _gallery() {
-    final pets = _pets.gallery?.pets ?? const <HermesPetGalleryEntry>[];
-    if (pets.isEmpty) {
+    final all = _pets.gallery?.pets ?? const <HermesPetGalleryEntry>[];
+    if (all.isEmpty) {
       return NgEmpty(
         icon: Icons.pets_outlined,
         title: ngL.ng_pets_no_pets,
-        body: _pets.loading ? ngL.ng_pets_loading : null,
+        body: _pets.galleryLoading || _pets.loading
+            ? ngL.ng_pets_loading
+            : null,
       );
     }
+    final query = _query.trim().toLowerCase();
+    final pets = query.isEmpty
+        ? all
+        : [
+            for (final entry in all)
+              if (entry.slug.toLowerCase().contains(query) ||
+                  entry.displayName.toLowerCase().contains(query))
+                entry,
+          ];
+    final c = NgColors.of(context);
     return Column(
       children: [
-        for (final entry in pets)
-          _PetTile(
-            entry: entry,
-            active: entry.slug == _pets.gallery?.active,
-            thumb: _pets.thumbFor(entry),
-            onPreview: () => _pets.loadThumb(entry),
-            onAdopt: () => _act(() => _pets.adopt(entry.slug)),
-            onRemove: entry.installed
-                ? () => _act(() => _pets.remove(entry.slug))
-                : null,
+        Padding(
+          padding: const EdgeInsets.only(bottom: 8),
+          child: TextField(
+            controller: _search,
+            onChanged: (value) => setState(() => _query = value),
+            decoration: InputDecoration(
+              isDense: true,
+              filled: true,
+              fillColor: c.input,
+              prefixIcon: const Icon(Icons.search, size: 20),
+              suffixIcon: _query.isEmpty
+                  ? null
+                  : IconButton(
+                      onPressed: () {
+                        _search.clear();
+                        setState(() => _query = '');
+                      },
+                      icon: const Icon(Icons.close, size: 18),
+                    ),
+              hintText: ngL.ng_search,
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(NgRadii.full),
+                borderSide: BorderSide.none,
+              ),
+            ),
           ),
+        ),
+        if (pets.isEmpty)
+          NgEmpty(icon: Icons.search_off, title: ngL.no_matches)
+        else
+          for (final entry in pets)
+            _PetTile(
+              entry: entry,
+              active: entry.slug == _pets.gallery?.active,
+              thumb: _pets.thumbFor(entry),
+              onPreview: () => _pets.loadThumb(entry),
+              onAdopt: () => _act(() => _pets.adopt(entry.slug)),
+              onRemove: entry.installed
+                  ? () => _act(() => _pets.remove(entry.slug))
+                  : null,
+            ),
       ],
     );
   }

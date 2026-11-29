@@ -34,8 +34,15 @@ class NgPets extends ChangeNotifier {
     _json = NgJsonCache(preferences, 'ng-pets.$connectionId');
     client = PetsGatewayClient(_call);
     _eventSub = gateway.events.listen(_onEvent);
-    _requestSub = gateway.serverRequests.listen((_) => _setState(HermesPetState.waiting));
+    _requestSub = gateway.serverRequests.listen(
+      (_) => _setState(HermesPetState.waiting),
+    );
   }
+
+  /// The petdex manifest lives on the network and the gateway fetches it
+  /// inline for a plain `pet.gallery`, so the background catalog refresh must
+  /// never hold the page open. Local-only gallery calls are cheap.
+  static const Duration _catalogTimeout = Duration(seconds: 12);
 
   final NextGenGateway gateway;
   late final String connectionId;
@@ -45,14 +52,25 @@ class NgPets extends ChangeNotifier {
   StreamSubscription<StreamEvent>? _eventSub;
   StreamSubscription<NgServerRequest>? _requestSub;
   Timer? _idleTimer;
+  Timer? _eventTimer;
   bool _closed = false;
   Future<void>? _loading;
   Future<void>? _sheetLoading;
   Future<void>? _galleryLoading;
+  Future<void>? _catalogLoading;
   final Set<String> _thumbInFlight = {};
+  int _loadToken = 0;
+  int _sheetToken = 0;
+  int _mutating = 0;
 
   bool supported = false;
   bool loading = false;
+
+  /// True while the installed-only gallery is being read from the gateway.
+  bool galleryLoading = false;
+
+  /// True while `pet.info` is building or downloading the active sheet.
+  bool sheetLoading = false;
 
   /// True while the UI is showing bytes/metadata loaded from the local cache
   /// ahead of the live refresh.
@@ -72,22 +90,33 @@ class NgPets extends ChangeNotifier {
   bool get hasSprite => enabled && info != null && sheetBytes != null;
 
   /// Cheap first load: cached metadata paints immediately, then a metadata
-  /// probe decides whether the cached sheet is still current.
-  Future<void> load() =>
-      _loading ??= _load().whenComplete(() => _loading = null);
+  /// probe decides whether the cached sheet is still current. The sheet and
+  /// the gallery are refreshed in the background so the page never waits on
+  /// multi-MB bytes or the petdex manifest.
+  Future<void> load() {
+    final existing = _loading;
+    if (existing != null) return existing;
+    final token = ++_loadToken;
+    final future = _load(token).whenComplete(() {
+      if (token == _loadToken) _loading = null;
+    });
+    _loading = future;
+    return future;
+  }
 
-  Future<void> _load() async {
+  Future<void> _load(int token) async {
     if (_closed) return;
     loading = true;
     _hydrate();
     notifyListeners();
     try {
       final live = await client.meta();
-      if (_closed) return;
+      if (_closed || token != _loadToken) return;
       _applyMeta(live);
       supported = true;
       error = null;
-      await _json.write('meta', live.toJson());
+      unawaited(_json.write('meta', live.toJson()));
+      _ensureActiveGallery();
 
       if (!live.enabled || live.slug == null || live.slug!.isEmpty) {
         info = null;
@@ -102,6 +131,7 @@ class NgPets extends ChangeNotifier {
             live.slug!,
             live.spritesheetRevision ?? '',
           );
+          if (_closed || token != _loadToken) return;
           if (sheetBytes != null) {
             info = cached;
             // Keep the server's scale even when geometry comes from cache.
@@ -112,18 +142,24 @@ class NgPets extends ChangeNotifier {
         }
         if (sheetBytes == null) {
           // No bytes on disk, so do not ask the gateway to omit them.
-          await refreshSheet();
+          unawaited(refreshSheet());
         }
       }
-      unawaited(loadGallery());
     } on PetsUnsupportedException catch (e) {
+      if (token != _loadToken) return;
       supported = false;
       error = e;
     } catch (e) {
+      if (token != _loadToken) return;
       error = e;
     } finally {
-      loading = false;
-      notifyListeners();
+      if (token == _loadToken) {
+        loading = false;
+        if (!_closed) notifyListeners();
+      }
+    }
+    if (!_closed && token == _loadToken) {
+      unawaited(loadGallery());
     }
   }
 
@@ -201,15 +237,24 @@ class NgPets extends ChangeNotifier {
 
   /// Fetches renderer geometry and, when the revision moved, the sheet bytes.
   /// [knownRevision] makes the gateway omit unchanged bytes.
-  Future<void> refreshSheet({String? knownRevision}) =>
-      _sheetLoading ??= _refreshSheet(knownRevision).whenComplete(
-            () => _sheetLoading = null,
-          );
+  Future<void> refreshSheet({String? knownRevision}) {
+    final existing = _sheetLoading;
+    if (existing != null) return existing;
+    final token = ++_sheetToken;
+    final future = _refreshSheet(knownRevision, token).whenComplete(() {
+      if (token == _sheetToken) _sheetLoading = null;
+    });
+    _sheetLoading = future;
+    return future;
+  }
 
-  Future<void> _refreshSheet(String? knownRevision) async {
+  Future<void> _refreshSheet(String? knownRevision, int token) async {
+    if (_closed) return;
+    sheetLoading = true;
+    notifyListeners();
     try {
       final fresh = await client.info(knownRevision: knownRevision);
-      if (_closed) return;
+      if (_closed || token != _sheetToken) return;
       if (!fresh.enabled) {
         info = null;
         sheetBytes = null;
@@ -233,35 +278,168 @@ class NgPets extends ChangeNotifier {
       }
       usingCache = false;
       error = null;
-      await _json.write('info', fresh.toJson());
-      await _json.write('meta', fresh.meta.toJson());
+      unawaited(_json.write('info', fresh.toJson()));
+      unawaited(_json.write('meta', fresh.meta.toJson()));
     } on PetsUnsupportedException catch (e) {
+      if (token != _sheetToken) return;
       supported = false;
       error = e;
     } catch (e) {
+      if (token != _sheetToken) return;
       error = e;
     } finally {
-      notifyListeners();
+      if (token == _sheetToken) {
+        sheetLoading = false;
+        if (!_closed) notifyListeners();
+      }
     }
   }
 
-  Future<void> loadGallery() =>
-      _galleryLoading ??= _loadGallery().whenComplete(
-            () => _galleryLoading = null,
-          );
+  Future<void> loadGallery() {
+    final existing = _galleryLoading;
+    if (existing != null) return existing;
+    final future = _loadGallery().whenComplete(() => _galleryLoading = null);
+    _galleryLoading = future;
+    return future;
+  }
 
+  /// Installed pets only: this is the fast path that makes the page usable
+  /// without waiting for the petdex manifest. The full catalog follows in the
+  /// background so search can still see the whole gallery.
   Future<void> _loadGallery() async {
+    if (_closed) return;
+    galleryLoading = true;
+    notifyListeners();
     try {
-      final fresh = await client.gallery();
+      final fresh = await client.gallery(localOnly: true);
       if (_closed) return;
-      gallery = fresh;
-      await _json.write('gallery', fresh.toJson());
+      gallery = _mergeGallery(fresh);
+      unawaited(_json.write('gallery', gallery!.toJson()));
       error = null;
     } catch (_) {
       // Keep the cached gallery; a picker that opens offline still works.
+      _ensureActiveGallery();
     } finally {
-      notifyListeners();
+      galleryLoading = false;
+      if (!_closed) notifyListeners();
     }
+    unawaited(_loadCatalog());
+  }
+
+  Future<void> _loadCatalog() {
+    final existing = _catalogLoading;
+    if (existing != null) return existing;
+    final future = _loadCatalogBody().whenComplete(
+      () => _catalogLoading = null,
+    );
+    _catalogLoading = future;
+    return future;
+  }
+
+  Future<void> _loadCatalogBody() async {
+    if (_closed) return;
+    try {
+      final fresh = await client.gallery().timeout(_catalogTimeout);
+      if (_closed) return;
+      gallery = _mergeGallery(fresh);
+      unawaited(_json.write('gallery', gallery!.toJson()));
+      notifyListeners();
+    } catch (_) {
+      // The installed-only gallery is already on screen; a slow or offline
+      // manifest simply leaves it there.
+    }
+  }
+
+  /// Adds the active pet to a gallery payload even when the gateway could not
+  /// fetch the manifest, and keeps locally installed pets the payload omitted.
+  HermesPetGallery _mergeGallery(HermesPetGallery fresh) {
+    final merged = <String, HermesPetGalleryEntry>{
+      for (final entry in fresh.pets) entry.slug: entry,
+    };
+    final current = gallery;
+    if (current != null) {
+      for (final entry in current.pets) {
+        if (entry.installed && !merged.containsKey(entry.slug)) {
+          merged[entry.slug] = entry;
+        }
+      }
+    }
+    final active = fresh.active.isNotEmpty ? fresh.active : _activeSlug();
+    if (active.isNotEmpty && !merged.containsKey(active)) {
+      merged[active] = HermesPetGalleryEntry(
+        slug: active,
+        displayName: _displayNameFor(active) ?? active,
+        installed: true,
+      );
+    }
+    return HermesPetGallery(
+      enabled: fresh.enabled,
+      active: active,
+      pets: List.unmodifiable(merged.values),
+    );
+  }
+
+  HermesPetGallery? _withInstalled(HermesPetGallery? current, String slug) {
+    final base =
+        current ?? const HermesPetGallery(enabled: true, active: '', pets: []);
+    final pets = <HermesPetGalleryEntry>[];
+    var found = false;
+    for (final entry in base.pets) {
+      if (entry.slug != slug) {
+        pets.add(entry);
+        continue;
+      }
+      found = true;
+      pets.add(
+        entry.installed
+            ? entry
+            : HermesPetGalleryEntry(
+                slug: entry.slug,
+                displayName: entry.displayName,
+                installed: true,
+                spritesheetUrl: entry.spritesheetUrl,
+                curated: entry.curated,
+                generated: entry.generated,
+              ),
+      );
+    }
+    if (!found) {
+      pets.insert(
+        0,
+        HermesPetGalleryEntry(
+          slug: slug,
+          displayName: _displayNameFor(slug) ?? slug,
+          installed: true,
+        ),
+      );
+    }
+    return HermesPetGallery(
+      enabled: true,
+      active: slug,
+      pets: List.unmodifiable(pets),
+    );
+  }
+
+  void _ensureActiveGallery() {
+    gallery = _mergeGallery(
+      gallery ?? const HermesPetGallery(enabled: false, active: '', pets: []),
+    );
+  }
+
+  String _activeSlug() {
+    for (final value in [meta?.slug, info?.slug, gallery?.active]) {
+      if (value != null && value.isNotEmpty) return value;
+    }
+    return '';
+  }
+
+  String? _displayNameFor(String slug) {
+    if (meta?.slug == slug) return meta?.displayName;
+    if (info?.slug == slug) return info?.displayName;
+    for (final entry in gallery?.pets ?? const <HermesPetGalleryEntry>[]) {
+      if (entry.slug == slug) return entry.displayName;
+    }
+    return null;
   }
 
   Uint8List? thumbFor(HermesPetGalleryEntry entry) => thumbs[entry.slug];
@@ -313,41 +491,187 @@ class NgPets extends ChangeNotifier {
     }
   }
 
+  /// Adopt/install: patch the picker immediately, then confirm with the
+  /// gateway. `pet.select` can download a pet, so waiting on it before showing
+  /// the active state made the button feel broken.
   Future<void> adopt(String slug) async {
-    await client.select(slug);
-    await reload();
+    if (slug.isEmpty) return;
+    final previousMeta = meta;
+    final previousInfo = info;
+    final previousBytes = sheetBytes;
+    final previousGallery = gallery;
+    _mutating++;
+    meta = HermesPetMeta(
+      enabled: true,
+      slug: slug,
+      displayName: _displayNameFor(slug) ?? meta?.displayName ?? slug,
+      scale: meta?.scale ?? info?.scale,
+      spritesheetRevision: meta?.spritesheetRevision,
+    );
+    if (info?.slug != slug) {
+      info = null;
+      sheetBytes = null;
+      usingCache = false;
+    }
+    gallery = _withInstalled(previousGallery, slug);
+    notifyListeners();
+    try {
+      await client.select(slug);
+      if (_closed) return;
+      // A newly installed pet has a new sheet; fetch it in the background.
+      _sheetLoading = null;
+      _sheetToken++;
+      unawaited(refreshSheet());
+      _scheduleRefresh();
+    } catch (e) {
+      meta = previousMeta;
+      info = previousInfo;
+      sheetBytes = previousBytes;
+      gallery = previousGallery;
+      notifyListeners();
+      rethrow;
+    } finally {
+      _mutating--;
+    }
   }
 
   Future<void> hide() async {
-    await client.disable();
-    await reload();
+    final previousMeta = meta;
+    final previousGallery = gallery;
+    _mutating++;
+    meta = HermesPetMeta(
+      enabled: false,
+      slug: _activeSlug(),
+      displayName: meta?.displayName ?? info?.displayName,
+      scale: meta?.scale ?? info?.scale,
+      spritesheetRevision:
+          meta?.spritesheetRevision ?? info?.spritesheetRevision,
+    );
+    gallery = gallery == null
+        ? null
+        : HermesPetGallery(
+            enabled: false,
+            active: gallery!.active,
+            pets: gallery!.pets,
+          );
+    notifyListeners();
+    try {
+      await client.disable();
+      if (_closed) return;
+      _scheduleRefresh();
+    } catch (e) {
+      meta = previousMeta;
+      gallery = previousGallery;
+      notifyListeners();
+      rethrow;
+    } finally {
+      _mutating--;
+    }
   }
 
   Future<void> remove(String slug) async {
-    await client.remove(slug);
-    await reload();
+    final previousMeta = meta;
+    final previousInfo = info;
+    final previousBytes = sheetBytes;
+    final previousGallery = gallery;
+    final wasActive = _activeSlug() == slug;
+    _mutating++;
+    if (gallery != null) {
+      gallery = HermesPetGallery(
+        enabled: wasActive ? false : gallery!.enabled,
+        active: wasActive ? '' : gallery!.active,
+        pets: List.unmodifiable([
+          for (final entry in gallery!.pets)
+            if (entry.slug != slug) entry,
+        ]),
+      );
+    }
+    if (wasActive) {
+      meta = HermesPetMeta(
+        enabled: false,
+        slug: null,
+        displayName: meta?.displayName,
+        scale: meta?.scale ?? info?.scale,
+        spritesheetRevision:
+            meta?.spritesheetRevision ?? info?.spritesheetRevision,
+      );
+      info = null;
+      sheetBytes = null;
+      usingCache = false;
+    }
+    notifyListeners();
+    try {
+      await client.remove(slug);
+      if (_closed) return;
+      _scheduleRefresh();
+    } catch (e) {
+      meta = previousMeta;
+      info = previousInfo;
+      sheetBytes = previousBytes;
+      gallery = previousGallery;
+      notifyListeners();
+      rethrow;
+    } finally {
+      _mutating--;
+    }
   }
 
   Future<void> setScale(double value) async {
-    await client.scale(value);
-    await refreshSheet(knownRevision: info?.spritesheetRevision);
+    final previousMeta = meta ?? info?.meta;
+    _applyMeta(
+      HermesPetMeta(
+        enabled: meta?.enabled ?? info?.enabled ?? false,
+        slug: meta?.slug ?? info?.slug,
+        displayName: meta?.displayName ?? info?.displayName,
+        scale: value,
+        spritesheetRevision:
+            meta?.spritesheetRevision ?? info?.spritesheetRevision,
+      ),
+    );
+    notifyListeners();
+    try {
+      final applied = await client.scale(value);
+      if (_closed) return;
+      final live = meta;
+      if (live != null && live.scale != applied) {
+        _applyMeta(
+          HermesPetMeta(
+            enabled: live.enabled,
+            slug: live.slug,
+            displayName: live.displayName,
+            scale: applied,
+            spritesheetRevision: live.spritesheetRevision,
+          ),
+        );
+        notifyListeners();
+      }
+      unawaited(refreshSheet(knownRevision: info?.spritesheetRevision));
+    } catch (e) {
+      if (previousMeta != null) _applyMeta(previousMeta);
+      notifyListeners();
+      rethrow;
+    }
   }
 
-  /// Re-reads everything after a mutation, bypassing the cached-sheet short
-  /// circuit only when the gateway reports a new revision.
+  /// Re-reads the active pet after an explicit refresh. The gallery is kept:
+  /// mutations patch it locally instead of re-pulling the network manifest.
   Future<void> reload() async {
     error = null;
-    meta = null;
+    _loadToken++;
+    _loading = null;
     await load();
   }
 
   void _onEvent(StreamEvent event) {
     if (event.type == 'pet.changed') {
+      // Mutations already patched local state; reconcile once afterwards
+      // instead of letting a burst of `pet.changed` frames reload in a loop.
+      if (_mutating > 0) return;
       final changed = HermesPetMeta.fromJson(event.data);
       if (changed.spritesheetRevision != meta?.spritesheetRevision ||
           changed.enabled != meta?.enabled ||
           changed.slug != meta?.slug) {
-        unawaited(reload());
+        _scheduleRefresh();
       }
       return;
     }
@@ -369,6 +693,37 @@ class NgPets extends ChangeNotifier {
         break;
       default:
         break;
+    }
+  }
+
+  void _scheduleRefresh() {
+    _eventTimer?.cancel();
+    _eventTimer = Timer(const Duration(milliseconds: 200), () {
+      unawaited(_refreshActive());
+    });
+  }
+
+  Future<void> _refreshActive() async {
+    if (_closed) return;
+    try {
+      final live = await client.meta();
+      if (_closed) return;
+      final changed =
+          live.spritesheetRevision != meta?.spritesheetRevision ||
+          live.enabled != meta?.enabled ||
+          live.slug != meta?.slug;
+      _applyMeta(live);
+      _ensureActiveGallery();
+      if (live.enabled && live.slug != null && live.slug!.isNotEmpty) {
+        if (changed || sheetBytes == null) unawaited(refreshSheet());
+      } else {
+        info = null;
+        sheetBytes = null;
+        usingCache = false;
+      }
+      notifyListeners();
+    } catch (_) {
+      // Keep the optimistic state; the next load or event will retry.
     }
   }
 
@@ -403,11 +758,7 @@ class NgPets extends ChangeNotifier {
       return {'result': await gateway.call(method, params)};
     } on JsonRpcError catch (e) {
       return {
-        'error': {
-          'code': e.code,
-          'message': e.message,
-          'data': e.data,
-        },
+        'error': {'code': e.code, 'message': e.message, 'data': e.data},
       };
     }
   }
@@ -416,6 +767,7 @@ class NgPets extends ChangeNotifier {
   void dispose() {
     _closed = true;
     _idleTimer?.cancel();
+    _eventTimer?.cancel();
     _eventSub?.cancel();
     _requestSub?.cancel();
     super.dispose();
