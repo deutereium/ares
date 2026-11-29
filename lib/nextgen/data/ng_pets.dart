@@ -58,7 +58,12 @@ class NgPets extends ChangeNotifier {
   Future<void>? _sheetLoading;
   Future<void>? _galleryLoading;
   Future<void>? _catalogLoading;
+  // Thumbnails are a long-handler RPC; a whole catalog's worth at once would
+  // starve the gateway pool and make adopt/enable time out.
+  static const int _maxThumbRequests = 2;
   final Set<String> _thumbInFlight = {};
+  final Set<String> _thumbQueued = {};
+  final List<HermesPetGalleryEntry> _thumbQueue = [];
   int _loadToken = 0;
   int _sheetToken = 0;
   int _mutating = 0;
@@ -108,7 +113,11 @@ class NgPets extends ChangeNotifier {
     if (_closed) return;
     loading = true;
     var metaLoaded = false;
-    _hydrate();
+    try {
+      _hydrate();
+    } catch (_) {
+      // A corrupt cache entry must not block the live refresh.
+    }
     notifyListeners();
     try {
       final live = await client.meta();
@@ -124,6 +133,9 @@ class NgPets extends ChangeNotifier {
         info = null;
         sheetBytes = null;
         usingCache = false;
+        // `pet.info.meta` hides the configured slug while the pet is off, so
+        // the gallery is the only way to discover an installed default pet.
+        unawaited(_loadConfiguredPet());
       } else {
         final cached = _readInfo();
         final reusable = cached != null && _sameSheet(cached, live);
@@ -313,7 +325,9 @@ class NgPets extends ChangeNotifier {
     galleryLoading = true;
     notifyListeners();
     try {
-      final fresh = await client.gallery(localOnly: true);
+      final fresh = await client.gallery(
+        localOnly: true,
+      ).timeout(const Duration(seconds: 10));
       if (_closed) return;
       gallery = _mergeGallery(fresh);
       unawaited(_json.write('gallery', gallery!.toJson()));
@@ -321,6 +335,7 @@ class NgPets extends ChangeNotifier {
     } catch (_) {
       // Keep the cached gallery; a picker that opens offline still works.
       _ensureActiveGallery();
+      unawaited(_loadConfiguredPet());
     } finally {
       galleryLoading = false;
       if (!_closed) notifyListeners();
@@ -442,6 +457,42 @@ class NgPets extends ChangeNotifier {
       if (entry.slug == slug) return entry.displayName;
     }
     return null;
+  }
+
+  /// `config.get full` is cheap and, unlike `pet.gallery`, still names the
+  /// configured slug while the pet is disabled. It lets the page show the
+  /// default gateway pet even when the gallery RPC is slow or unavailable.
+  Future<void> _loadConfiguredPet() async {
+    if (_closed) return;
+    try {
+      final result = await gateway.call('config.get', const {'key': 'full'});
+      if (_closed) return;
+      final config = result['config'];
+      final display = config is Map ? config['display'] : null;
+      final pet = display is Map ? display['pet'] : null;
+      if (pet is! Map) return;
+      final rawSlug = pet['slug'];
+      if (rawSlug is! String || rawSlug.trim().isEmpty) return;
+      final slug = rawSlug.trim();
+      // A real gallery already knows better; only seed an empty one.
+      if (gallery != null && gallery!.pets.isNotEmpty) return;
+      final configured = HermesPetGallery(
+        enabled: pet['enabled'] == true,
+        active: slug,
+        pets: [
+          HermesPetGalleryEntry(
+            slug: slug,
+            displayName: _displayNameFor(slug) ?? meta?.displayName ?? slug,
+            installed: true,
+          ),
+        ],
+      );
+      gallery = _mergeGallery(configured);
+      unawaited(_json.write('gallery', gallery!.toJson()));
+      notifyListeners();
+    } catch (_) {
+      // Older gateways may not expose config.get; the gallery still works.
+    }
   }
 
   Uint8List? thumbFor(HermesPetGalleryEntry entry) => thumbs[entry.slug];
