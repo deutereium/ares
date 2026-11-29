@@ -325,9 +325,9 @@ class NgPets extends ChangeNotifier {
     galleryLoading = true;
     notifyListeners();
     try {
-      final fresh = await client.gallery(
-        localOnly: true,
-      ).timeout(const Duration(seconds: 10));
+      final fresh = await client
+          .gallery(localOnly: true)
+          .timeout(const Duration(seconds: 10));
       if (_closed) return;
       gallery = _mergeGallery(fresh);
       unawaited(_json.write('gallery', gallery!.toJson()));
@@ -500,37 +500,64 @@ class NgPets extends ChangeNotifier {
   void loadThumb(HermesPetGalleryEntry entry) {
     if (thumbs.containsKey(entry.slug) ||
         _thumbInFlight.contains(entry.slug) ||
+        _thumbQueued.contains(entry.slug) ||
         _closed) {
       return;
     }
-    _thumbInFlight.add(entry.slug);
-    unawaited(() async {
-      try {
-        var bytes = await PetSpriteCache.readThumb(connectionId, entry.slug);
-        if (bytes == null) {
-          final uri = await client.thumb(
-            entry.slug,
-            spritesheetUrl: entry.spritesheetUrl.isEmpty
-                ? null
-                : entry.spritesheetUrl,
-          );
-          if (uri != null) {
-            bytes = _decodeDataUri(uri);
-            if (bytes != null) {
-              await PetSpriteCache.writeThumb(connectionId, entry.slug, bytes);
-            }
+    _thumbQueued.add(entry.slug);
+    // Installed sheets are already on disk server-side and are the ones the
+    // user is most likely to adopt; remote previews can hit the network.
+    if (entry.installed) {
+      _thumbQueue.insert(0, entry);
+    } else {
+      _thumbQueue.add(entry);
+    }
+    _drainThumbs();
+  }
+
+  void _drainThumbs() {
+    while (!_closed &&
+        _thumbInFlight.length < _maxThumbRequests &&
+        _thumbQueue.isNotEmpty) {
+      final entry = _thumbQueue.removeAt(0);
+      if (thumbs.containsKey(entry.slug) ||
+          _thumbInFlight.contains(entry.slug)) {
+        _thumbQueued.remove(entry.slug);
+        continue;
+      }
+      _thumbQueued.remove(entry.slug);
+      _thumbInFlight.add(entry.slug);
+      unawaited(_loadThumb(entry));
+    }
+  }
+
+  Future<void> _loadThumb(HermesPetGalleryEntry entry) async {
+    try {
+      var bytes = await PetSpriteCache.readThumb(connectionId, entry.slug);
+      if (bytes == null && !_closed) {
+        final uri = await client.thumb(
+          entry.slug,
+          spritesheetUrl: entry.spritesheetUrl.isEmpty
+              ? null
+              : entry.spritesheetUrl,
+        );
+        if (uri != null) {
+          bytes = _decodeDataUri(uri);
+          if (bytes != null) {
+            await PetSpriteCache.writeThumb(connectionId, entry.slug, bytes);
           }
         }
-        if (!_closed && bytes != null) {
-          thumbs[entry.slug] = bytes;
-          notifyListeners();
-        }
-      } catch (_) {
-        // A missing preview never blocks adopting a pet.
-      } finally {
-        _thumbInFlight.remove(entry.slug);
       }
-    }());
+      if (!_closed && bytes != null) {
+        thumbs[entry.slug] = bytes;
+        notifyListeners();
+      }
+    } catch (_) {
+      // A missing preview never blocks adopting a pet.
+    } finally {
+      _thumbInFlight.remove(entry.slug);
+      _drainThumbs();
+    }
   }
 
   static Uint8List? _decodeDataUri(String uri) {

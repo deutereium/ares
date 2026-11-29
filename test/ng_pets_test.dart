@@ -2,12 +2,20 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hermes_android/core/models/hermes_pet.dart';
+import 'package:hermes_android/core/services/connection_manager.dart';
 import 'package:hermes_android/core/services/pets_gateway_client.dart';
 import 'package:hermes_android/core/services/ws_client.dart';
+import 'package:hermes_android/l10n/app_localizations.dart';
 import 'package:hermes_android/nextgen/data/ng_pets.dart';
 import 'package:hermes_android/nextgen/data/nextgen_gateway.dart';
+import 'package:hermes_android/nextgen/nextgen_l10n.dart';
+import 'package:hermes_android/nextgen/nextgen_preferences.dart';
+import 'package:hermes_android/nextgen/theme/nextgen_theme.dart';
+import 'package:hermes_android/nextgen/ui/nextgen_scope.dart';
+import 'package:hermes_android/nextgen/ui/pets_page.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'support/canonical_replay_fixture.dart';
@@ -320,5 +328,70 @@ void main() {
     // Drain the 200ms debounce that reconciles the active pet.
     await tester.pump(const Duration(milliseconds: 250));
     await tester.pumpAndSettle();
+  });
+
+  testWidgets('the pets page opens on the gateway pet and filters the list', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(800, 1600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final gateway = _FakePetsGateway()
+      ..results.addAll({
+        'pet.info.meta': {'enabled': false},
+        'pet.gallery.local': {
+          'enabled': false,
+          'active': 'snow-dragon',
+          'pets': [
+            {
+              'slug': 'snow-dragon',
+              'displayName': 'Snow Dragon',
+              'installed': true,
+              'spritesheetUrl': '',
+            },
+            {
+              'slug': 'boba',
+              'displayName': 'Boba',
+              'installed': false,
+              'spritesheetUrl': 'https://petdex.example/boba.webp',
+            },
+          ],
+        },
+        'pet.gallery': {'enabled': false, 'active': '', 'pets': []},
+      });
+    final prefs = await SharedPreferences.getInstance();
+    await tester.pumpWidget(
+      NgScope(
+        connManager: ConnectionManager(prefs),
+        gateway: gateway,
+        connections: [gateway.connection],
+        switchTo: (_) async {},
+        addGateway: () async {},
+        signOut: (_) async {},
+        reload: () async {},
+        signInAgain: () async {},
+        child: MaterialApp(
+          locale: const Locale('en'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          theme: nextGenTheme(Brightness.dark, NextGenLook.instance),
+          builder: (context, child) => NgLocalizationScope(child: child!),
+          home: const NgPetsPage(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    expect(find.text('Snow Dragon'), findsOneWidget);
+
+    await tester.enterText(find.byType(TextField), 'boba');
+    await tester.pumpAndSettle();
+
+    expect(find.text('Boba'), findsOneWidget);
+    expect(find.text('Snow Dragon'), findsNothing);
+
+    await tester.pumpWidget(const SizedBox());
+    gateway.dispose();
   });
 }

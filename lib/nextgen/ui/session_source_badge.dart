@@ -87,7 +87,7 @@ class NgSessionSourceBadge extends StatelessWidget {
       child: Container(
         key: Key('ng-session-source-${source.trim().toLowerCase()}'),
         width: 18,
-        height: 18,
+        height: 17,
         decoration: BoxDecoration(
           color: c.well,
           borderRadius: BorderRadius.circular(5),

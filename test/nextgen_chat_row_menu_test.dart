@@ -549,16 +549,16 @@ void main() {
 /// Title, time, unread-dot and spinner rects of the phone fixture, including
 /// the profile subtitle under each title.
 const _kAndroidRects = <String, Rect>{
-  'On screen': Rect.fromLTRB(46.0, 280.0, 281.5, 297.0),
-  'On screen time': Rect.fromLTRB(289.5, 289.0, 312.0, 305.0),
-  'Alpha': Rect.fromLTRB(46.0, 336.0, 281.5, 353.0),
-  'Alpha time': Rect.fromLTRB(289.5, 345.0, 312.0, 361.0),
-  'Beta': Rect.fromLTRB(46.0, 182.0, 281.5, 199.0),
-  'Beta time': Rect.fromLTRB(289.5, 191.0, 312.0, 207.0),
-  'Unread one': Rect.fromLTRB(46.0, 392.0, 265.5, 409.0),
-  'Unread one time': Rect.fromLTRB(273.5, 401.0, 296.0, 417.0),
-  'Running job': Rect.fromLTRB(66.0, 448.0, 281.5, 465.0),
-  'Running job time': Rect.fromLTRB(289.5, 457.0, 312.0, 473.0),
+  'On screen': Rect.fromLTRB(46.0, 280.0, 280.1, 297.0),
+  'On screen time': Rect.fromLTRB(288.1, 289.0, 312.0, 305.0),
+  'Alpha': Rect.fromLTRB(46.0, 336.0, 280.1, 353.0),
+  'Alpha time': Rect.fromLTRB(288.1, 345.0, 312.0, 361.0),
+  'Beta': Rect.fromLTRB(46.0, 182.0, 280.1, 199.0),
+  'Beta time': Rect.fromLTRB(288.1, 191.0, 312.0, 207.0),
+  'Unread one': Rect.fromLTRB(46.0, 392.0, 264.1, 409.0),
+  'Unread one time': Rect.fromLTRB(272.1, 401.0, 296.0, 417.0),
+  'Running job': Rect.fromLTRB(66.0, 448.0, 280.1, 465.0),
+  'Running job time': Rect.fromLTRB(288.1, 457.0, 312.0, 473.0),
   'dot': Rect.fromLTRB(304.0, 405.0, 312.0, 413.0),
   'spinner': Rect.fromLTRB(22.0, 460.0, 32.0, 470.0),
 };
