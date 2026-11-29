@@ -6,7 +6,6 @@
 // when the gateway has to build or fetch a sheet.
 import 'dart:async';
 import 'dart:convert';
-import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';

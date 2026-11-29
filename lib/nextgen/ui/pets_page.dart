@@ -137,7 +137,7 @@ class _NgPetsPageState extends State<NgPetsPage> {
             value: enabled,
             onChanged: enabled
                 ? (_) => _act(_pets.hide)
-                : () {
+                : (_) {
                     final entry = _pets.gallery?.pets.firstWhere(
                       (pet) => pet.installed,
                       orElse: () => const HermesPetGalleryEntry(

@@ -3,7 +3,6 @@
 // socket once and animation costs no further traffic.
 import 'dart:async';
 import 'dart:math' as math;
-import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
@@ -68,7 +67,9 @@ class _HermesPetSpriteState extends State<HermesPetSprite>
       return;
     }
     try {
-      final image = await ui.decodeImageFromList(bytes);
+      // flutter/painting exposes a Future-returning decoder; dart:ui's
+      // decodeImageFromList is the older callback-style API.
+      final image = await decodeImageFromList(bytes);
       _replaceImage(image, bytes);
     } catch (_) {
       _replaceImage(null, bytes);

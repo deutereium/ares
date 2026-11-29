@@ -137,7 +137,7 @@ void main() {
       final rpc = _RecordingRpc([_error(-32601, 'Method not found')]);
       final client = PetsGatewayClient(rpc.call, capabilities: registry);
 
-      await expectLater(client.isSupported(), completes(isFalse));
+      expect(await client.isSupported(), isFalse);
       expect(client.cachedSupport, isFalse);
       expect(registry.isUnsupported('pet.info.meta'), isTrue);
       expect(rpc.calls, hasLength(1));
