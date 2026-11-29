@@ -15,6 +15,7 @@ import '../data/nextgen_bots.dart';
 import '../data/chat_controller.dart';
 import '../data/group_chat_controller.dart';
 import '../nextgen_preferences.dart';
+import 'artifacts_page.dart';
 import 'capabilities_page.dart';
 import 'chat_view.dart';
 import 'group_chat_page.dart';
@@ -747,6 +748,10 @@ class _NgMainPageState extends State<_NgMainContent>
       NgDestination.scheduled => NgScheduledPage(onOpenSession: _open),
       NgDestination.kanban => const NgKanbanPage(),
       NgDestination.insights => const NgInsightsPage(),
+      NgDestination.artifacts => NgArtifactsPage(
+        sessions: _sessions!,
+        onOpenSession: _open,
+      ),
       NgDestination.capabilities => const NgCapabilitiesPage(),
       NgDestination.pets => const NgPetsPage(),
       NgDestination.archived => NgArchivedPage(onOpenSession: _open),

@@ -16,6 +16,7 @@ import '../data/seen_chats.dart';
 import '../theme/nextgen_theme.dart';
 import 'nextgen_scope.dart';
 import 'profile_switcher.dart';
+import 'session_source_badge.dart';
 import 'bots_pane.dart';
 import 'widgets.dart';
 import '../data/nextgen_bots.dart';
@@ -36,6 +37,7 @@ enum NgDestination {
   scheduled,
   kanban,
   insights,
+  artifacts,
   capabilities,
   pets,
   archived,
@@ -1688,6 +1690,10 @@ class _NgSessionsSidebarState extends State<NgSessionsSidebar> {
                           ],
                         ),
                       ),
+                      if (s.source.trim().isNotEmpty) ...[
+                        const SizedBox(width: 4),
+                        NgSessionSourceBadge(source: s.source),
+                      ],
                       const SizedBox(width: 8),
                       // The ⋯ button takes the time's place rather than
                       // adding width, so the title never moves.
@@ -1909,6 +1915,13 @@ class NgDestinationsSidebar extends StatelessWidget {
             _DestinationSection(
               label: 'Library',
               children: [
+                _DestinationRow(
+                  icon: Icons.auto_awesome_outlined,
+                  title: 'Artifacts',
+                  subtitle: 'Generated files from every chat',
+                  destination: NgDestination.artifacts,
+                  onDestination: onDestination,
+                ),
                 _DestinationRow(
                   icon: Icons.archive_outlined,
                   title: ngL.ng_archived,
