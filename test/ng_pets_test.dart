@@ -147,6 +147,10 @@ void main() {
     );
     await tester.pump();
     expect(pets.state, HermesPetState.wave);
+    // The idle window drains the state back to idle and leaves no timer
+    // pending when the widget tree is torn down.
+    await tester.pump(const Duration(seconds: 5));
+    expect(pets.state, HermesPetState.idle);
   });
 
   testWidgets('adopting a pet re-reads the gateway state', (tester) async {
