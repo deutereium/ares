@@ -6,6 +6,7 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 
 import '../../core/models/hermes_pet.dart';
+import '../../core/services/ws_client.dart';
 import '../../core/widgets/hermes_pet_sprite.dart';
 import '../data/ng_pets.dart';
 import '../data/nextgen_gateway.dart';
@@ -54,9 +55,9 @@ class _NgPetsPageState extends State<NgPetsPage> {
       await action();
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('$e')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(e is JsonRpcError ? e.message : '$e')),
+        );
       }
     }
   }

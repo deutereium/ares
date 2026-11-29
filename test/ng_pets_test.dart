@@ -29,6 +29,7 @@ class _FakePetsGateway extends NextGenGateway {
   final Map<String, Completer<void>> gates = {};
   final Set<String> failMethods = {};
   final Set<String> timeoutMethods = {};
+  final Set<String> connectionClosedMethods = {};
 
   @override
   Future<WsClient> connected({
@@ -50,6 +51,13 @@ class _FakePetsGateway extends NextGenGateway {
     if (gate != null) await gate.future;
     if (timeoutMethods.contains(method)) {
       throw JsonRpcError(method, 'Timeout');
+    }
+    if (connectionClosedMethods.remove(method)) {
+      throw JsonRpcError(
+        method,
+        'Desktop gateway connection closed',
+        reason: 'connection_closed',
+      );
     }
     if (failMethods.contains(method)) {
       throw JsonRpcError(method, 'Method not found', code: -32601);
@@ -299,6 +307,39 @@ void main() {
     );
 
     // Drain the delayed reconcile timer so none outlives the test.
+    await tester.pump(const Duration(seconds: 21));
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('a dropped socket mid-adopt retries after reconnecting', (
+    tester,
+  ) async {
+    final gateway = _FakePetsGateway()
+      ..results.addAll({
+        'pet.info.meta': _meta(),
+        'pet.info': _info(),
+        'pet.gallery.local': _gallery(),
+      })
+      ..connectionClosedMethods.add('pet.select');
+    final prefs = await SharedPreferences.getInstance();
+    final pets = NgPets(gateway, prefs);
+    addTearDown(() {
+      pets.dispose();
+      gateway.dispose();
+    });
+    await pets.load();
+    await pets.loadGallery();
+
+    await pets.adopt('snow-dragon');
+    await tester.pump();
+
+    // A stalled gateway can close the socket mid-install; the pick stays and
+    // the adopt is re-sent once the connection is back.
+    expect(pets.enabled, isTrue);
+    expect(pets.gallery!.active, 'snow-dragon');
+    await tester.pump(const Duration(milliseconds: 20));
+    expect(gateway.calls.where((method) => method == 'pet.select').length, 2);
+
     await tester.pump(const Duration(seconds: 21));
     await tester.pumpAndSettle();
   });

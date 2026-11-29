@@ -640,11 +640,13 @@ class NgPets extends ChangeNotifier {
       unawaited(refreshSheet());
       _scheduleRefresh();
     } catch (e) {
-      if (_isTimeout(e)) {
-        // The gateway keeps installing after our client deadline. Keep the
-        // optimistic pick and let `pet.changed` (or a later probe) settle it
-        // instead of snapping the toggle back and showing a raw timeout.
+      if (_isUnknownOutcome(e)) {
+        // The gateway keeps installing after our client deadline, and a
+        // stalled gateway can close the socket mid-install. Keep the
+        // optimistic pick, then retry once the connection is back so a
+        // dropped socket does not silently cancel the adopt.
         _scheduleReconcile(const Duration(seconds: 20));
+        unawaited(_retrySelect(slug));
         return;
       }
       meta = previousMeta;
@@ -684,7 +686,7 @@ class NgPets extends ChangeNotifier {
       if (_closed) return;
       _scheduleRefresh();
     } catch (e) {
-      if (_isTimeout(e)) {
+      if (_isUnknownOutcome(e)) {
         _scheduleReconcile(const Duration(seconds: 20));
         return;
       }
@@ -734,7 +736,7 @@ class NgPets extends ChangeNotifier {
       if (_closed) return;
       _scheduleRefresh();
     } catch (e) {
-      if (_isTimeout(e)) {
+      if (_isUnknownOutcome(e)) {
         _scheduleReconcile(const Duration(seconds: 20));
         return;
       }
@@ -846,8 +848,36 @@ class NgPets extends ChangeNotifier {
     });
   }
 
-  static bool _isTimeout(Object error) =>
-      error is JsonRpcError && error.message.toLowerCase().contains('timeout');
+  /// A mutation whose answer never arrived. The gateway may still be working
+  /// (installing a pet can outlive our deadline) and a stalled event loop can
+  /// drop the socket under us, so the outcome is unknown, not a failure.
+  static bool _isUnknownOutcome(Object error) {
+    if (error is! JsonRpcError) return false;
+    if (error.reason == 'connection_closed') return true;
+    final message = error.message.toLowerCase();
+    return message.contains('timeout') || message.contains('connection closed');
+  }
+
+  /// Re-sends an adopt after a reconnect. `pet.select` is idempotent, so this
+  /// is safe even when the first attempt finished server-side.
+  Future<void> _retrySelect(String slug) async {
+    _mutating++;
+    try {
+      await gateway.connected(timeout: const Duration(seconds: 20));
+      if (_closed) return;
+      await client.select(slug);
+      if (_closed) return;
+      _sheetLoading = null;
+      _sheetToken++;
+      unawaited(refreshSheet());
+      _scheduleRefresh();
+    } catch (_) {
+      // The delayed reconcile probe still settles the real state.
+    } finally {
+      _mutating--;
+      _drainThumbs();
+    }
+  }
 
   Future<void> _refreshActive() async {
     if (_closed) return;
