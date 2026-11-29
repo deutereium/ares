@@ -5,11 +5,14 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
-import '../../core/models/session.dart';
+import '../../core/services/connection_manager.dart';
+import '../../core/services/remote_files_client.dart';
+import '../../core/utils/delivered_files.dart';
+import '../../core/utils/media_tags.dart';
 import '../../core/widgets/markdown_link_handler.dart';
+import '../../core/widgets/media_artifact_card.dart';
 import '../data/artifacts.dart';
-import '../data/artifacts_cache.dart';
-import '../data/history_rows.dart';
+import '../data/artifacts_index.dart';
 import '../theme/nextgen_theme.dart';
 import '../nextgen_l10n.dart';
 import 'nextgen_scope.dart';
@@ -34,98 +37,62 @@ class NgArtifactsPage extends StatefulWidget {
 
 class _NgArtifactsPageState extends State<NgArtifactsPage> {
   final _search = TextEditingController();
-  List<NgArtifact> _artifacts = const [];
+  late final NgArtifactsController _index;
   _NgArtifactFilter _filter = _NgArtifactFilter.all;
-  bool _loading = false;
-  int _done = 0;
-  int _total = 0;
-  String? _error;
-  int _generation = 0;
-  NgArtifactsCache? _cache;
 
   @override
   void initState() {
     super.initState();
-    final scope = NgScope.of(context);
-    _cache = NgArtifactsCache(
-      scope.prefs,
-      NgArtifactsCache.keyFor(
-        connectionId: scope.connection.id,
-        profile: scope.gateway.profile,
-        gateway: scope.gateway.url.display,
-      ),
-    );
-    _artifacts = _cache!.read();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _refresh());
+    _index = widget.sessions.artifactsIndex;
+    _index.addListener(_onIndexChanged);
+    // Indexing is owned by the sessions model, so this run survives the page
+    // being popped and the next visit can join it.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) unawaited(_index.refresh());
+    });
   }
 
   @override
   void dispose() {
+    _index.removeListener(_onIndexChanged);
     _search.dispose();
+    // Deliberately not cancelling the index: it continues in the background.
     super.dispose();
   }
 
-  /// At most 30 recent chats, matching Desktop's artifact index window.
-  static const _sessionLimit = 30;
+  void _onIndexChanged() {
+    if (mounted) setState(() {});
+  }
 
-  Future<void> _refresh() async {
-    final generation = ++_generation;
-    bool current() => mounted && generation == _generation;
-    setState(() {
-      _loading = true;
-      _error = null;
-      _done = 0;
-      _total = 0;
-    });
-    try {
-      // Opening Artifacts before the drawer has ever loaded means there is
-      // nothing to index yet; ask for one session page first.
-      if (widget.sessions.sessions.isEmpty) {
-        await widget.sessions.refresh();
-        if (!current()) return;
-      }
-      final sessions = widget.sessions.sessions
-          .take(_sessionLimit)
-          .toList(growable: false);
-      final artifacts = await ngLoadArtifacts(
-        sessions: sessions,
-        loadPage: (session, {required limit, required offset}) async {
-          final client = widget.sessions.apiFor(session);
-          return ngDecodeHistory(
-            await client.getMessagesBytes(
-              session.id,
-              limit: limit,
-              offset: offset,
-              profile: widget.sessions.profileOf(session),
-            ),
-          );
-        },
-        onProgress: (done, total) {
-          if (current()) {
-            setState(() {
-              _done = done;
-              _total = total;
-            });
-          }
-        },
-      );
-      if (!current()) return;
-      if (mounted) {
-        // ignore: unawaited_futures
-        _cache?.write(artifacts);
-      }
-      if (!mounted) return;
-      setState(() => _artifacts = artifacts);
-    } catch (e) {
-      if (current()) setState(() => _error = '$e');
-    } finally {
-      if (current()) setState(() => _loading = false);
+  /// Gateway files open in the same preview/download sheet as chat
+  /// attachments; only genuine web links leave the app.
+  Future<void> _openArtifact(NgArtifact artifact) async {
+    if (artifact.kind == NgArtifactKind.link) {
+      await openMarkdownWebLink(context, artifact.value);
+      return;
     }
+    final path = deliveredFilePathFromHref(artifact.value) ?? artifact.value;
+    if (path.isEmpty) return;
+    final scope = NgScope.of(context);
+    final session = artifact.session;
+    final profile =
+        widget.sessions.profileOf(session) ?? scope.gateway.profile;
+    await openMediaFilePreview(
+      context: context,
+      filesClient: () => RemoteFilesClient(
+        dashboard: DashboardClient.fromConnection(scope.connection),
+        profile: profile,
+        sessionId: session.id,
+        maxDownloadBytes: maxAttachmentDownloadBytes,
+      ),
+      ref: MediaTagRef(path: path),
+      sourceIdentity: '${scope.connection.id}|${profile ?? ''}|${session.id}',
+    );
   }
 
   List<NgArtifact> get _visible {
     final query = _search.text.trim().toLowerCase();
-    return _artifacts.where((a) {
+    return _index.artifacts.where((a) {
       if (_filter != _NgArtifactFilter.all &&
           a.kind.name != _filter.name) {
         return false;
@@ -147,7 +114,7 @@ class _NgArtifactsPageState extends State<NgArtifactsPage> {
         IconButton(
           key: const Key('ng-artifacts-refresh'),
           tooltip: ngL.ng_try_again,
-          onPressed: _loading ? null : _refresh,
+          onPressed: _index.loading ? null : _index.refresh,
           icon: const Icon(Icons.refresh),
           color: c.text2,
         ),
@@ -195,13 +162,13 @@ class _NgArtifactsPageState extends State<NgArtifactsPage> {
             ),
           ),
           const SizedBox(height: 10),
-          if (_error != null && _artifacts.isEmpty)
+          if (_index.error != null && _index.artifacts.isEmpty)
             NgEmpty(
               icon: Icons.auto_awesome_outlined,
               title: ngL.ng_couldn_t_load_insights,
-              body: _error,
+              body: _index.error,
               action: FilledButton.tonal(
-                onPressed: _refresh,
+                onPressed: _index.refresh,
                 child: Text(ngL.ng_try_again),
               ),
             )
@@ -211,7 +178,7 @@ class _NgArtifactsPageState extends State<NgArtifactsPage> {
                 key: const Key('ng-artifacts-list'),
                 padding: const EdgeInsets.fromLTRB(16, 0, 16, 32),
                 children: [
-                  if (_loading)
+                  if (_index.loading)
                     Padding(
                       padding: const EdgeInsets.only(bottom: 12),
                       child: Row(
@@ -226,15 +193,15 @@ class _NgArtifactsPageState extends State<NgArtifactsPage> {
                           ),
                           const SizedBox(width: 10),
                           Text(
-                            _total > 0
-                                ? 'Indexing chats $_done of $_total…'
+                            _index.total > 0
+                                ? 'Indexing chats $_index.done of $_index.total…'
                                 : 'Indexing recent chats…',
                             style: NgType.caption.copyWith(color: c.text3),
                           ),
                         ],
                       ),
                     ),
-                  if (visible.isEmpty && !_loading)
+                  if (visible.isEmpty && !_index.loading)
                     NgEmpty(
                       icon: Icons.auto_awesome_outlined,
                       title: 'No artifacts yet',
@@ -260,13 +227,10 @@ class _NgArtifactsPageState extends State<NgArtifactsPage> {
       NgArtifactKind.file => (Icons.insert_drive_file_outlined, c.success),
       NgArtifactKind.link => (Icons.link, c.warning),
     };
-    final isLink = artifact.kind == NgArtifactKind.link;
     return NgCard(
       key: ValueKey('ng-artifact-${artifact.id}'),
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-      onTap: () => isLink
-          ? unawaited(openMarkdownWebLink(context, artifact.value))
-          : widget.onOpenSession(artifact.session),
+      onTap: () => unawaited(_openArtifact(artifact)),
       child: Row(
         children: [
           Container(
@@ -319,9 +283,18 @@ class _NgArtifactsPageState extends State<NgArtifactsPage> {
               ),
             ],
           ),
+          IconButton(
+            key: ValueKey('ng-artifact-chat-${artifact.id}'),
+            tooltip: ngL.assets_open_chat(artifact.sessionTitle),
+            onPressed: () => widget.onOpenSession(artifact.session),
+            icon: const Icon(Icons.chat_bubble_outline, size: 16),
+            color: c.text3,
+            visualDensity: VisualDensity.compact,
+            padding: EdgeInsets.zero,
+            constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
+          ),
         ],
       ),
     );
   }
-
 }

@@ -12,6 +12,9 @@ import 'package:hermes_android/core/l10n/l10n.dart';
 import '../../core/models/session.dart';
 import '../../core/services/dashboard_api_client.dart';
 import '../../core/utils/session_sources.dart';
+import '../data/artifacts_cache.dart';
+import '../data/artifacts_index.dart';
+import '../data/history_rows.dart';
 import '../data/seen_chats.dart';
 import '../theme/nextgen_theme.dart';
 import 'nextgen_scope.dart';
@@ -132,6 +135,37 @@ class NgSessionsModel extends ChangeNotifier {
 
   NgScope _scope;
   NgScope get scope => _scope;
+
+  NgArtifactsController? _artifactsIndex;
+
+  /// Cross-chat artifact index, created on first use. It lives here rather than
+  /// on the Artifacts page so a rebuild started there keeps running after the
+  /// page is popped, and the next visit can join it or read its cache.
+  NgArtifactsController get artifactsIndex =>
+      _artifactsIndex ??= NgArtifactsController(
+        cache: () => NgArtifactsCache(
+          scope.prefs,
+          NgArtifactsCache.keyFor(
+            connectionId: scope.connection.id,
+            profile: scope.gateway.profile,
+            gateway: scope.gateway.url.display,
+          ),
+        ),
+        sessionList: () => sessions,
+        sessionRefresher: refresh,
+        loadPage: (session, {required limit, required offset}) async {
+          final client = apiFor(session);
+          return ngDecodeHistory(
+            await client.getMessagesBytes(
+              session.id,
+              limit: limit,
+              offset: offset,
+              profile: profileOf(session),
+            ),
+          );
+        },
+      );
+
   set scope(NgScope value) {
     if (identical(value.gateway, _scope.gateway) &&
         value.connection.id == _scope.connection.id) {
@@ -149,6 +183,9 @@ class NgSessionsModel extends ChangeNotifier {
     _profilesRetryAt = null;
     _serverOffset = 0;
     hasMore = false;
+    // The in-flight index belongs to the old gateway; drop its progress and
+    // restore whatever the new gateway cached.
+    _artifactsIndex?.reset();
     // The in-flight page/refresh belongs to the old scope; its generation
     // guard will discard the result, so clear its spinners here.
     loading = false;
@@ -755,6 +792,7 @@ class NgSessionsModel extends ChangeNotifier {
     _changedDebounce?.cancel();
     _activeExpiry?.cancel();
     _changes?.cancel();
+    _artifactsIndex?.dispose();
     super.dispose();
   }
 }

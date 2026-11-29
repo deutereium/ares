@@ -32,12 +32,13 @@ class NgArtifact {
   final Session session;
   final String sessionTitle;
 
-  /// Unix seconds, from the producing message (falling back to the session).
+  /// Unix milliseconds, from the producing message (falling back to the
+  /// session). The transcript stores seconds; extraction normalises to millis.
   final double timestamp;
 
-  DateTime get time => DateTime.fromMillisecondsSinceEpoch(
-    (timestamp * 1000).round(),
-  );
+  DateTime? get time => timestamp > 0
+      ? DateTime.fromMillisecondsSinceEpoch(timestamp.round())
+      : null;
 }
 
 /// Loads one page of stored messages for [session]. The caller owns profile
@@ -397,18 +398,23 @@ List<NgArtifact> ngCollectArtifactsForSession(
 }
 
 /// One page at a time so a long transcript never sits resident in memory.
+///
+/// [isCancelled] is polled between pages so a caller that has moved on (another
+/// gateway, a disposed model) stops the walk instead of paying for the rest.
 Future<List<NgArtifact>> ngLoadArtifacts({
   required List<Session> sessions,
   required NgArtifactPageLoader loadPage,
   void Function(int done, int total)? onProgress,
+  bool Function()? isCancelled,
 }) async {
   final all = <NgArtifact>[];
   var done = 0;
   for (final session in sessions) {
+    if (isCancelled?.call() ?? false) break;
     final seen = <String, NgArtifact>{};
     try {
       var offset = 0;
-      while (true) {
+      while (!(isCancelled?.call() ?? false)) {
         final messages = await loadPage(
           session,
           limit: ngArtifactMessagePageSize,
@@ -424,10 +430,11 @@ Future<List<NgArtifact>> ngLoadArtifacts({
         }
         offset += messages.length;
       }
-      all.addAll(seen.values);
+      if (!(isCancelled?.call() ?? false)) all.addAll(seen.values);
     } catch (_) {
       // A session whose transcript cannot be read is skipped, like Desktop.
     }
+    if (isCancelled?.call() ?? false) break;
     done++;
     onProgress?.call(done, sessions.length);
   }

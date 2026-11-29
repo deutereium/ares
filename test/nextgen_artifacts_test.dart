@@ -1,9 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:hermes_android/core/models/session.dart';
 import 'package:hermes_android/nextgen/data/artifacts.dart';
 import 'package:hermes_android/nextgen/data/artifacts_cache.dart';
+import 'package:hermes_android/nextgen/data/artifacts_index.dart';
 
 Session _session() => const Session(
   id: 's1',
@@ -89,6 +92,26 @@ void main() {
       '/work/out/old.txt',
     ]);
     expect(artifacts.first.timestamp, 1795925530000);
+    expect(
+      artifacts.first.time,
+      DateTime.fromMillisecondsSinceEpoch(1795925530000),
+    );
+  });
+
+  test('millisecond message timestamps are not scaled twice', () {
+    final artifacts = ngCollectArtifactsForSession(_session(), [
+      {
+        'role': 'assistant',
+        'timestamp': 1795925550000,
+        'content': 'MEDIA:/work/out/report.pdf',
+      },
+    ]);
+
+    expect(artifacts.single.timestamp, 1795925550000);
+    expect(
+      artifacts.single.time,
+      DateTime.fromMillisecondsSinceEpoch(1795925550000),
+    );
   });
 
   test('cache round-trips artifacts and keeps gateways separate', () async {
@@ -128,5 +151,86 @@ void main() {
       ).read(),
       isEmpty,
     );
+  });
+
+  test('indexing continues after the page is gone and writes the cache',
+      () async {
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+    final key = NgArtifactsCache.keyFor(
+      connectionId: 'c1',
+      profile: 'aleph',
+      gateway: 'https://gateway.example',
+    );
+    final release = Completer<void>();
+    var loads = 0;
+    final controller = NgArtifactsController(
+      cache: () => NgArtifactsCache(prefs, key),
+      sessionList: () => [_session()],
+      sessionRefresher: () async {},
+      loadPage: (session, {required limit, required offset}) async {
+        loads++;
+        await release.future;
+        return [
+          {
+            'role': 'assistant',
+            'timestamp': 1795925550,
+            'content': 'MEDIA:/work/out/report.pdf',
+          },
+        ];
+      },
+    );
+
+    final first = controller.refresh();
+    // A reopened page joins the run that is still in flight.
+    expect(identical(first, controller.refresh()), isTrue);
+    expect(controller.loading, isTrue);
+
+    // The Artifacts page is gone by now; the run still finishes and caches.
+    release.complete();
+    await first;
+    await pumpEventQueue();
+
+    expect(loads, 1);
+    expect(controller.artifacts.single.value, '/work/out/report.pdf');
+    final restored = NgArtifactsCache(prefs, key).read();
+    expect(restored.single.value, '/work/out/report.pdf');
+    controller.dispose();
+  });
+
+  test('switching gateways drops the in-flight index', () async {
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+    final key = NgArtifactsCache.keyFor(
+      connectionId: 'c1',
+      profile: 'aleph',
+      gateway: 'https://gateway.example',
+    );
+    final release = Completer<void>();
+    final controller = NgArtifactsController(
+      cache: () => NgArtifactsCache(prefs, key),
+      sessionList: () => [_session()],
+      sessionRefresher: () async {},
+      loadPage: (session, {required limit, required offset}) async {
+        await release.future;
+        return [
+          {
+            'role': 'assistant',
+            'timestamp': 1795925550,
+            'content': 'MEDIA:/work/out/report.pdf',
+          },
+        ];
+      },
+    );
+
+    final run = controller.refresh();
+    controller.reset();
+    release.complete();
+    await run;
+    await pumpEventQueue();
+
+    expect(controller.artifacts, isEmpty);
+    expect(NgArtifactsCache(prefs, key).read(), isEmpty);
+    controller.dispose();
   });
 }
