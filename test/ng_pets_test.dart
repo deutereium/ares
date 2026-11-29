@@ -357,7 +357,24 @@ void main() {
             },
           ],
         },
-        'pet.gallery': {'enabled': false, 'active': '', 'pets': []},
+        'pet.gallery': {
+          'enabled': false,
+          'active': 'snow-dragon',
+          'pets': [
+            {
+              'slug': 'snow-dragon',
+              'displayName': 'Snow Dragon',
+              'installed': true,
+              'spritesheetUrl': '',
+            },
+            {
+              'slug': 'boba',
+              'displayName': 'Boba',
+              'installed': false,
+              'spritesheetUrl': 'https://petdex.example/boba.webp',
+            },
+          ],
+        },
       });
     final prefs = await SharedPreferences.getInstance();
     await tester.pumpWidget(
