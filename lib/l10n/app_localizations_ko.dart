@@ -5978,4 +5978,49 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get ng_destinations => '이동';
+
+  @override
+  String get ng_pets => 'Pets';
+
+  @override
+  String get ng_pets_subtitle => 'A mascot that reacts to your agent';
+
+  @override
+  String get ng_pets_unavailable => 'Pets are not available on this gateway';
+
+  @override
+  String get ng_pets_no_pets => 'No pets in the petdex gallery';
+
+  @override
+  String get ng_pets_active => 'Active';
+
+  @override
+  String get ng_pets_adopt => 'Adopt';
+
+  @override
+  String get ng_pets_remove => 'Remove';
+
+  @override
+  String get ng_pets_hide => 'Hide pet';
+
+  @override
+  String get ng_pets_show => 'Show pet';
+
+  @override
+  String get ng_pets_scale => 'Pet size';
+
+  @override
+  String get ng_pets_loading => 'Loading pets…';
+
+  @override
+  String get ng_pets_cached => 'Showing cached pet';
+
+  @override
+  String get ng_pets_gallery_hint => 'Pets are installed on your gateway';
+
+  @override
+  String get ng_pets_retry => 'Retry';
+
+  @override
+  String get ng_pets_preview_unavailable => 'Preview unavailable';
 }

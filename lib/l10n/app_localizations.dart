@@ -10319,6 +10319,81 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Destinations'**
   String get ng_destinations;
+  /// No description provided for @ng_pets.
+  ///
+  /// In en, this message translates to:
+  /// **'Pets'**
+  String get ng_pets;
+  /// No description provided for @ng_pets_subtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'A mascot that reacts to your agent'**
+  String get ng_pets_subtitle;
+  /// No description provided for @ng_pets_unavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Pets are not available on this gateway'**
+  String get ng_pets_unavailable;
+  /// No description provided for @ng_pets_no_pets.
+  ///
+  /// In en, this message translates to:
+  /// **'No pets in the petdex gallery'**
+  String get ng_pets_no_pets;
+  /// No description provided for @ng_pets_active.
+  ///
+  /// In en, this message translates to:
+  /// **'Active'**
+  String get ng_pets_active;
+  /// No description provided for @ng_pets_adopt.
+  ///
+  /// In en, this message translates to:
+  /// **'Adopt'**
+  String get ng_pets_adopt;
+  /// No description provided for @ng_pets_remove.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove'**
+  String get ng_pets_remove;
+  /// No description provided for @ng_pets_hide.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide pet'**
+  String get ng_pets_hide;
+  /// No description provided for @ng_pets_show.
+  ///
+  /// In en, this message translates to:
+  /// **'Show pet'**
+  String get ng_pets_show;
+  /// No description provided for @ng_pets_scale.
+  ///
+  /// In en, this message translates to:
+  /// **'Pet size'**
+  String get ng_pets_scale;
+  /// No description provided for @ng_pets_loading.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading pets…'**
+  String get ng_pets_loading;
+  /// No description provided for @ng_pets_cached.
+  ///
+  /// In en, this message translates to:
+  /// **'Showing cached pet'**
+  String get ng_pets_cached;
+  /// No description provided for @ng_pets_gallery_hint.
+  ///
+  /// In en, this message translates to:
+  /// **'Pets are installed on your gateway'**
+  String get ng_pets_gallery_hint;
+  /// No description provided for @ng_pets_retry.
+  ///
+  /// In en, this message translates to:
+  /// **'Retry'**
+  String get ng_pets_retry;
+  /// No description provided for @ng_pets_preview_unavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Preview unavailable'**
+  String get ng_pets_preview_unavailable;
 }
 
 class _AppLocalizationsDelegate

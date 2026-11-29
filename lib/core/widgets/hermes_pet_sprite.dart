@@ -1,0 +1,185 @@
+// Animated petdex spritesheet renderer. The gateway sends one sheet plus frame
+// geometry; the client slices frames locally so a multi-MB sheet crosses the
+// socket once and animation costs no further traffic.
+import 'dart:async';
+import 'dart:math' as math;
+import 'dart:typed_data';
+import 'dart:ui' as ui;
+
+import 'package:flutter/material.dart';
+
+import '../models/hermes_pet.dart';
+
+/// Draws one animation state of a petdex spritesheet.
+///
+/// [bytes] must be the decoded sheet from `pet.info` (or the disk cache). The
+/// image is decoded once per byte set and the animation loop is driven by a
+/// controller that is always disposed with the widget.
+class HermesPetSprite extends StatefulWidget {
+  const HermesPetSprite({
+    super.key,
+    required this.info,
+    required this.bytes,
+    this.state = HermesPetState.idle,
+    this.scaleOverride,
+  });
+
+  final HermesPetInfo info;
+  final Uint8List bytes;
+  final HermesPetState state;
+
+  /// Optional display scale for previews (the gateway's scale is the default).
+  final double? scaleOverride;
+
+  @override
+  State<HermesPetSprite> createState() => _HermesPetSpriteState();
+}
+
+class _HermesPetSpriteState extends State<HermesPetSprite>
+    with SingleTickerProviderStateMixin {
+  ui.Image? _image;
+  Uint8List? _decodedFrom;
+  late final AnimationController _controller =
+      AnimationController(vsync: this);
+
+  @override
+  void initState() {
+    super.initState();
+    _decode();
+    _syncLoop();
+  }
+
+  @override
+  void didUpdateWidget(covariant HermesPetSprite old) {
+    super.didUpdateWidget(old);
+    if (!identical(old.bytes, widget.bytes)) _decode();
+    if (old.state != widget.state ||
+        old.info.loopMs != widget.info.loopMs ||
+        old.info.frameCountFor(widget.state) !=
+            widget.info.frameCountFor(widget.state)) {
+      _syncLoop();
+    }
+  }
+
+  Future<void> _decode() async {
+    final bytes = widget.bytes;
+    if (bytes.isEmpty) {
+      _replaceImage(null, bytes);
+      return;
+    }
+    try {
+      final image = await ui.decodeImageFromList(bytes);
+      _replaceImage(image, bytes);
+    } catch (_) {
+      _replaceImage(null, bytes);
+    }
+  }
+
+  void _replaceImage(ui.Image? image, Uint8List from) {
+    if (!mounted) {
+      image?.dispose();
+      return;
+    }
+    final previous = _image;
+    setState(() {
+      _image = image;
+      _decodedFrom = from;
+    });
+    previous?.dispose();
+  }
+
+  void _syncLoop() {
+    final ms = widget.info.loopMs;
+    _controller.duration = Duration(milliseconds: ms);
+    if (!_controller.isAnimating) _controller.repeat();
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    _image?.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final image = _image;
+    final scale = (widget.scaleOverride ?? widget.info.scale)
+        .clamp(0.1, 3.0)
+        .toDouble();
+    final width = widget.info.frameWidth * scale;
+    final height = widget.info.frameHeight * scale;
+    if (image == null || identical(_decodedFrom, widget.bytes) == false) {
+      return SizedBox(width: width, height: height);
+    }
+    final columns = math.max(1, (image.width / widget.info.frameWidth).floor());
+    final rowIndex = widget.info.rowIndexFor(widget.state);
+    final frameCount = math.max(1, widget.info.frameCountFor(widget.state));
+
+    return AnimatedBuilder(
+      animation: _controller,
+      builder: (context, child) {
+        final frame = math.min(frameCount - 1, (_controller.value * frameCount).floor());
+        return CustomPaint(
+          size: Size(width, height),
+          painter: _PetSheetPainter(
+            image: image,
+            frameIndex: frame,
+            rowIndex: rowIndex,
+            columns: columns,
+            frameWidth: widget.info.frameWidth,
+            frameHeight: widget.info.frameHeight,
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _PetSheetPainter extends CustomPainter {
+  const _PetSheetPainter({
+    required this.image,
+    required this.frameIndex,
+    required this.rowIndex,
+    required this.columns,
+    required this.frameWidth,
+    required this.frameHeight,
+  });
+
+  final ui.Image image;
+  final int frameIndex;
+  final int rowIndex;
+  final int columns;
+  final int frameWidth;
+  final int frameHeight;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final x = (frameIndex % columns) * frameWidth;
+    final y = rowIndex * frameHeight;
+    final maxX = image.width - frameWidth;
+    final maxY = image.height - frameHeight;
+    if (maxX < 0 || maxY < 0) return;
+    final src = Rect.fromLTWH(
+      math.min(x, maxX).toDouble(),
+      math.min(y, maxY).toDouble(),
+      frameWidth.toDouble(),
+      frameHeight.toDouble(),
+    );
+    canvas.drawImageRect(
+      image,
+      src,
+      Offset.zero & size,
+      Paint()..filterQuality = ui.FilterQuality.low,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant _PetSheetPainter old) =>
+      old.image != image ||
+      old.frameIndex != frameIndex ||
+      old.rowIndex != rowIndex ||
+      old.columns != columns ||
+      old.frameWidth != frameWidth ||
+      old.frameHeight != frameHeight;
+}

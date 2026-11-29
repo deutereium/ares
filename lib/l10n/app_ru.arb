@@ -1700,5 +1700,20 @@
   "ng_how_many_chats_the_sidebar_lists_before_load_more": "Сколько чатов показывать на боковой панели до «Загрузить ещё».",
   "ng_fewer_chats": "Меньше чатов",
   "ng_more_chats": "Больше чатов",
-  "ng_destinations": "Разделы"
+  "ng_destinations": "Разделы",
+  "ng_pets": "Pets",
+  "ng_pets_subtitle": "A mascot that reacts to your agent",
+  "ng_pets_unavailable": "Pets are not available on this gateway",
+  "ng_pets_no_pets": "No pets in the petdex gallery",
+  "ng_pets_active": "Active",
+  "ng_pets_adopt": "Adopt",
+  "ng_pets_remove": "Remove",
+  "ng_pets_hide": "Hide pet",
+  "ng_pets_show": "Show pet",
+  "ng_pets_scale": "Pet size",
+  "ng_pets_loading": "Loading pets…",
+  "ng_pets_cached": "Showing cached pet",
+  "ng_pets_gallery_hint": "Pets are installed on your gateway",
+  "ng_pets_retry": "Retry",
+  "ng_pets_preview_unavailable": "Preview unavailable"
 }

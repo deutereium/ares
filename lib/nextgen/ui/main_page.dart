@@ -23,6 +23,7 @@ import 'insights_page.dart';
 import 'kanban_page.dart';
 import 'more_page.dart';
 import 'nextgen_scope.dart';
+import 'pets_page.dart';
 import 'profile_switcher.dart';
 import 'scheduled_page.dart';
 import 'sessions_sidebar.dart';
@@ -747,6 +748,7 @@ class _NgMainPageState extends State<_NgMainContent>
       NgDestination.kanban => const NgKanbanPage(),
       NgDestination.insights => const NgInsightsPage(),
       NgDestination.capabilities => const NgCapabilitiesPage(),
+      NgDestination.pets => const NgPetsPage(),
       NgDestination.archived => NgArchivedPage(onOpenSession: _open),
       NgDestination.more => NgMorePage(
         onOpenSession: _open,
