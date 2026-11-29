@@ -935,20 +935,38 @@ class _NewTaskSheetState extends State<_NewTaskSheet> {
                   ),
                   const SizedBox(width: 10),
                   Expanded(
-                    child: DropdownButton<String>(
-                      value: _assignee,
-                      isExpanded: true,
-                      items: [
-                        DropdownMenuItem(
-                          value: '',
-                          child: Text(ngL.ng_unassigned),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                      decoration: BoxDecoration(
+                        color: c.input,
+                        borderRadius: BorderRadius.circular(NgRadii.md),
+                        border: Border.all(color: c.stroke),
+                      ),
+                      child: DropdownButtonHideUnderline(
+                        child: DropdownButton<String>(
+                          value: _assignee,
+                          isExpanded: true,
+                          dropdownColor: c.sheet,
+                          icon: Icon(
+                            Icons.expand_more,
+                            size: 18,
+                            color: c.text3,
+                          ),
+                          style: NgType.bodySmall.copyWith(color: c.text),
+                          items: [
+                            DropdownMenuItem(
+                              value: '',
+                              child: Text(ngL.ng_unassigned),
+                            ),
+                            for (final name in widget.assignees)
+                              DropdownMenuItem(value: name, child: Text(name)),
+                          ],
+                          onChanged: _busy
+                              ? null
+                              : (value) =>
+                                    setState(() => _assignee = value ?? ''),
                         ),
-                        for (final name in widget.assignees)
-                          DropdownMenuItem(value: name, child: Text(name)),
-                      ],
-                      onChanged: _busy
-                          ? null
-                          : (value) => setState(() => _assignee = value ?? ''),
+                      ),
                     ),
                   ),
                 ],
@@ -962,18 +980,13 @@ class _NewTaskSheetState extends State<_NewTaskSheet> {
                   ),
                   const SizedBox(width: 10),
                   Expanded(
-                    child: SegmentedButton<int>(
-                      segments: const [
-                        ButtonSegment(value: 0, label: Text('0')),
-                        ButtonSegment(value: 1, label: Text('1')),
-                        ButtonSegment(value: 2, label: Text('2')),
-                        ButtonSegment(value: 3, label: Text('3')),
-                      ],
-                      selected: {_priority},
-                      onSelectionChanged: _busy
-                          ? null
-                          : (values) =>
-                                setState(() => _priority = values.first),
+                    child: NgSegmented<int>(
+                      values: const [0, 1, 2, 3],
+                      selected: _priority,
+                      labelOf: (value) => '$value',
+                      onChanged: _busy
+                          ? (_) {}
+                          : (value) => setState(() => _priority = value),
                     ),
                   ),
                 ],
@@ -984,19 +997,18 @@ class _NewTaskSheetState extends State<_NewTaskSheet> {
                 style: NgType.caption.copyWith(color: c.text2),
               ),
               const SizedBox(height: 6),
-              SegmentedButton<String>(
-                segments: [
-                  ButtonSegment(
-                    value: 'triage',
-                    label: Text(ngL.ng_kanban_triage),
-                  ),
-                  ButtonSegment(value: 'todo', label: Text(ngL.ng_kanban_todo)),
-                  ButtonSegment(value: 'ready', label: Text(ngL.ng_ready)),
-                ],
-                selected: {_placement},
-                onSelectionChanged: _busy
-                    ? null
-                    : (values) => setState(() => _placement = values.first),
+              NgSegmented<String>(
+                values: const ['triage', 'todo', 'ready'],
+                selected: _placement,
+                labelOf: (value) => switch (value) {
+                  'triage' => ngL.ng_kanban_triage,
+                  'todo' => ngL.ng_kanban_todo,
+                  'ready' => ngL.ng_ready,
+                  _ => value,
+                },
+                onChanged: _busy
+                    ? (_) {}
+                    : (value) => setState(() => _placement = value),
               ),
               const SizedBox(height: 10),
               Text(

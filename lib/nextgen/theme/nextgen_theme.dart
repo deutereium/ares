@@ -7,6 +7,18 @@ import 'package:flutter/material.dart';
 import '../../core/theme/hermes_theme.dart';
 import '../nextgen_preferences.dart';
 
+/// A few shared widgets (system chrome, slash highlighting, project sheets)
+/// still read the classic [HermesTokens] extension. Re-seed it from the active
+/// NextGen palette so no gold Classic colour leaks into a NextGen screen.
+HermesPalette _hermesPaletteFor(NgAccent accent) => switch (accent) {
+  NgAccent.blue => HermesPalette.blue,
+  NgAccent.violet => HermesPalette.purple,
+  NgAccent.green => HermesPalette.green,
+  NgAccent.orange => HermesPalette.orange,
+  NgAccent.pink => HermesPalette.pink,
+  NgAccent.teal => HermesPalette.teal,
+};
+
 class _AccentColors {
   final Color accent;
   final Color onAccent;
@@ -131,8 +143,11 @@ class NgColors extends ThemeExtension<NgColors> {
     required this.glow,
   });
 
+  static NgColors? maybeOf(BuildContext context) =>
+      Theme.of(context).extension<NgColors>();
+
   static NgColors of(BuildContext context) =>
-      Theme.of(context).extension<NgColors>() ??
+      maybeOf(context) ??
       NgColors.build(Brightness.dark, NgAccent.blue, false, true);
 
   factory NgColors.build(
@@ -339,9 +354,10 @@ abstract final class NgType {
   );
 }
 
-/// Builds the NextGen [ThemeData] for [brightness]. It keeps the classic
-/// [HermesTokens] extension (re-tinted to NextGen's palette) so every classic
-/// screen opened from NextGen still renders correctly.
+/// Builds the NextGen [ThemeData] for [brightness]. It deliberately overrides
+/// every component theme the Classic base sets: inheriting any of them would
+/// leak Classic's gold accent and typography into a NextGen screen (text
+/// selection, FABs, segmented buttons, navigation chrome, and so on).
 ThemeData nextGenTheme(Brightness brightness, NextGenLook look) {
   final c = NgColors.build(brightness, look.accent, look.pureBlack, look.glow);
   final base = hermesTheme(brightness);
@@ -359,6 +375,8 @@ ThemeData nextGenTheme(Brightness brightness, NextGenLook look) {
     surface: c.background,
     onSurface: c.text,
     onSurfaceVariant: c.text3,
+    surfaceTint: c.accent,
+    inversePrimary: c.accentText,
     surfaceContainerLowest: c.background,
     surfaceContainerLow: c.surface,
     surfaceContainer: c.surface,
@@ -368,8 +386,22 @@ ThemeData nextGenTheme(Brightness brightness, NextGenLook look) {
     outlineVariant: c.stroke,
     error: c.danger,
     onError: Colors.white,
+    errorContainer: c.dangerSoft,
+    onErrorContainer: c.danger,
     inverseSurface: c.inverse,
     onInverseSurface: c.onInverse,
+    primaryFixed: c.accentSoft,
+    primaryFixedDim: c.accent,
+    onPrimaryFixed: c.accentText,
+    onPrimaryFixedVariant: c.accentText,
+    secondaryFixed: c.surface3,
+    secondaryFixedDim: c.surface3,
+    onSecondaryFixed: c.text,
+    onSecondaryFixedVariant: c.text2,
+    tertiaryFixed: c.accentSoft,
+    tertiaryFixedDim: c.accent,
+    onTertiaryFixed: c.accentText,
+    onTertiaryFixedVariant: c.accentText,
   );
   // Complete (inherit: false) styles, so Material's animated text styles can
   // lerp between theme values without an inherit mismatch.
@@ -391,17 +423,71 @@ ThemeData nextGenTheme(Brightness brightness, NextGenLook look) {
         labelMedium: t(NgType.caption),
         labelSmall: t(NgType.eyebrow, c.text3),
       );
+  // Classic widgets that were not ported still read HermesTokens. Re-tint the
+  // extension instead of leaving the gold-seeded one from `hermesTheme`.
+  final classicTokens =
+      HermesTokens.forBrightness(
+        brightness,
+        palette: _hermesPaletteFor(look.accent),
+      ).copyWith(
+        surface: c.surface,
+        raised: c.surface2,
+        border: c.strokeStrong,
+        onSurface: c.text,
+        muted: c.text3,
+        accent: c.accent,
+        onAccent: c.onAccent,
+        accentContainer: c.accentSoft,
+        onAccentContainer: c.accentText,
+        success: c.success,
+        warning: c.warning,
+        danger: c.danger,
+        running: c.accent,
+        blocked: c.warning,
+      );
   final pill = RoundedRectangleBorder(
     borderRadius: BorderRadius.circular(NgRadii.full),
   );
+  final inputTheme = InputDecorationTheme(
+    filled: true,
+    fillColor: c.input,
+    hintStyle: t(NgType.body, c.textMuted),
+    labelStyle: t(NgType.bodySmall, c.text3),
+    contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+    border: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(NgRadii.md),
+      borderSide: BorderSide(color: c.stroke),
+    ),
+    enabledBorder: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(NgRadii.md),
+      borderSide: BorderSide(color: c.stroke),
+    ),
+    focusedBorder: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(NgRadii.md),
+      borderSide: BorderSide(color: c.accent, width: 1.4),
+    ),
+  );
+  final menuStyle = MenuStyle(
+    backgroundColor: WidgetStatePropertyAll(c.sheet),
+    surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
+    shape: WidgetStatePropertyAll(
+      RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(NgRadii.md),
+        side: BorderSide(color: c.stroke),
+      ),
+    ),
+  );
   final List<ThemeExtension<dynamic>> extensions = [
-    ...base.extensions.values.where((e) => e is! NgColors),
+    for (final extension in base.extensions.values)
+      if (extension is! NgColors && extension is! HermesTokens) extension,
     c,
+    classicTokens,
   ];
   return base.copyWith(
     colorScheme: scheme,
     scaffoldBackgroundColor: c.background,
     canvasColor: c.background,
+    disabledColor: c.textMuted,
     cardColor: c.surface,
     dividerColor: c.stroke,
     textTheme: textTheme,
@@ -424,6 +510,10 @@ ThemeData nextGenTheme(Brightness brightness, NextGenLook look) {
       foregroundColor: c.text,
       elevation: 0,
       scrolledUnderElevation: 0,
+      systemOverlayStyle: hermesSystemUiStyle(
+        classicTokens,
+        navigationSurface: c.surface,
+      ),
       titleTextStyle: t(NgType.heading),
     ),
     cardTheme: CardThemeData(
@@ -445,25 +535,7 @@ ThemeData nextGenTheme(Brightness brightness, NextGenLook look) {
         borderRadius: BorderRadius.circular(NgRadii.md),
       ),
     ),
-    inputDecorationTheme: InputDecorationTheme(
-      filled: true,
-      fillColor: c.input,
-      hintStyle: t(NgType.body, c.textMuted),
-      labelStyle: t(NgType.bodySmall, c.text3),
-      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-      border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(NgRadii.md),
-        borderSide: BorderSide(color: c.stroke),
-      ),
-      enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(NgRadii.md),
-        borderSide: BorderSide(color: c.stroke),
-      ),
-      focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(NgRadii.md),
-        borderSide: BorderSide(color: c.accent, width: 1.4),
-      ),
-    ),
+    inputDecorationTheme: inputTheme,
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
         backgroundColor: c.accent,
@@ -487,6 +559,169 @@ ThemeData nextGenTheme(Brightness brightness, NextGenLook look) {
         foregroundColor: c.accentText,
         shape: pill,
         textStyle: t(NgType.label),
+      ),
+    ),
+    elevatedButtonTheme: ElevatedButtonThemeData(
+      style: ElevatedButton.styleFrom(
+        backgroundColor: c.accent,
+        foregroundColor: c.onAccent,
+        disabledBackgroundColor: c.surface3,
+        disabledForegroundColor: c.textMuted,
+        elevation: 0,
+        surfaceTintColor: Colors.transparent,
+        shape: pill,
+        minimumSize: const Size(0, 48),
+        textStyle: t(NgType.label.copyWith(fontSize: 15)),
+      ),
+    ),
+    floatingActionButtonTheme: FloatingActionButtonThemeData(
+      backgroundColor: c.accent,
+      foregroundColor: c.onAccent,
+      elevation: 0,
+      focusElevation: 0,
+      hoverElevation: 0,
+      highlightElevation: 0,
+      shape: const StadiumBorder(),
+    ),
+    segmentedButtonTheme: SegmentedButtonThemeData(
+      style: ButtonStyle(
+        backgroundColor: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.disabled)) return c.surface2;
+          return states.contains(WidgetState.selected) ? c.thumb : c.well;
+        }),
+        foregroundColor: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.disabled)) return c.textMuted;
+          return states.contains(WidgetState.selected) ? c.text : c.text3;
+        }),
+        side: WidgetStatePropertyAll(BorderSide(color: c.stroke)),
+        shape: WidgetStatePropertyAll(
+          RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(NgRadii.sm),
+          ),
+        ),
+        textStyle: WidgetStatePropertyAll(t(NgType.label)),
+      ),
+    ),
+    checkboxTheme: CheckboxThemeData(
+      fillColor: WidgetStateProperty.resolveWith((states) {
+        if (states.contains(WidgetState.disabled)) return c.surface3;
+        if (states.contains(WidgetState.error)) return c.danger;
+        return states.contains(WidgetState.selected)
+            ? c.accent
+            : Colors.transparent;
+      }),
+      checkColor: WidgetStatePropertyAll(c.onAccent),
+      side: WidgetStateBorderSide.resolveWith(
+        (states) => states.contains(WidgetState.selected)
+            ? BorderSide.none
+            : BorderSide(
+                color: states.contains(WidgetState.error)
+                    ? c.danger
+                    : c.strokeStrong,
+                width: 1.5,
+              ),
+      ),
+    ),
+    radioTheme: RadioThemeData(
+      fillColor: WidgetStateProperty.resolveWith((states) {
+        if (states.contains(WidgetState.disabled)) return c.textMuted;
+        return states.contains(WidgetState.selected) ? c.accent : c.text3;
+      }),
+    ),
+    sliderTheme: SliderThemeData(
+      activeTrackColor: c.accent,
+      inactiveTrackColor: c.surface3,
+      thumbColor: c.accent,
+      overlayColor: c.accentSoft,
+      valueIndicatorColor: c.accent,
+      valueIndicatorTextStyle: t(NgType.label, c.onAccent),
+    ),
+    dropdownMenuTheme: DropdownMenuThemeData(
+      textStyle: t(NgType.bodySmall, c.text),
+      inputDecorationTheme: inputTheme,
+      menuStyle: menuStyle,
+    ),
+    searchBarTheme: SearchBarThemeData(
+      backgroundColor: WidgetStatePropertyAll(c.input),
+      surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
+      textStyle: WidgetStatePropertyAll(t(NgType.body, c.text)),
+      hintStyle: WidgetStatePropertyAll(t(NgType.body, c.textMuted)),
+    ),
+    searchViewTheme: SearchViewThemeData(
+      backgroundColor: c.sheet,
+      surfaceTintColor: Colors.transparent,
+      headerTextStyle: t(NgType.bodySmall, c.text),
+      headerHintStyle: t(NgType.bodySmall, c.textMuted),
+      dividerColor: c.stroke,
+    ),
+    menuTheme: MenuThemeData(style: menuStyle),
+    menuBarTheme: MenuBarThemeData(style: menuStyle),
+    menuButtonTheme: MenuButtonThemeData(
+      style: ButtonStyle(
+        backgroundColor: WidgetStateProperty.resolveWith((states) {
+          return states.contains(WidgetState.selected)
+              ? c.accentSoft
+              : Colors.transparent;
+        }),
+        foregroundColor: WidgetStateProperty.resolveWith((states) {
+          return states.contains(WidgetState.selected) ? c.accentText : c.text;
+        }),
+        iconColor: WidgetStateProperty.resolveWith((states) {
+          return states.contains(WidgetState.selected) ? c.accentText : c.text3;
+        }),
+      ),
+    ),
+    textSelectionTheme: TextSelectionThemeData(
+      cursorColor: c.accent,
+      selectionColor: c.accent.withValues(alpha: 0.28),
+      selectionHandleColor: c.accent,
+    ),
+    tabBarTheme: TabBarThemeData(
+      labelColor: c.accentText,
+      unselectedLabelColor: c.text3,
+      indicatorColor: c.accent,
+      dividerColor: c.stroke,
+      labelStyle: t(NgType.label),
+      unselectedLabelStyle: t(NgType.label),
+    ),
+    navigationBarTheme: NavigationBarThemeData(
+      backgroundColor: c.surface,
+      surfaceTintColor: Colors.transparent,
+      indicatorColor: c.accentSoft,
+      iconTheme: WidgetStateProperty.resolveWith(
+        (states) => IconThemeData(
+          color: states.contains(WidgetState.selected) ? c.accentText : c.text3,
+        ),
+      ),
+      labelTextStyle: WidgetStateProperty.resolveWith(
+        (states) => t(
+          NgType.caption,
+          states.contains(WidgetState.selected) ? c.accentText : c.text3,
+        ),
+      ),
+    ),
+    navigationRailTheme: NavigationRailThemeData(
+      backgroundColor: c.surface,
+      indicatorColor: c.accentSoft,
+      selectedIconTheme: IconThemeData(color: c.accentText),
+      unselectedIconTheme: IconThemeData(color: c.text3),
+      selectedLabelTextStyle: t(NgType.caption, c.accentText),
+      unselectedLabelTextStyle: t(NgType.caption, c.text3),
+    ),
+    navigationDrawerTheme: NavigationDrawerThemeData(
+      backgroundColor: c.sidebar,
+      surfaceTintColor: Colors.transparent,
+      indicatorColor: c.accentSoft,
+      iconTheme: WidgetStateProperty.resolveWith(
+        (states) => IconThemeData(
+          color: states.contains(WidgetState.selected) ? c.accentText : c.text3,
+        ),
+      ),
+      labelTextStyle: WidgetStateProperty.resolveWith(
+        (states) => t(
+          NgType.bodySmall,
+          states.contains(WidgetState.selected) ? c.accentText : c.text3,
+        ),
       ),
     ),
     switchTheme: SwitchThemeData(

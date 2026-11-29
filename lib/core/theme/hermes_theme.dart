@@ -708,6 +708,10 @@ ThemeData hermesTheme(
 SystemUiOverlayStyle hermesSystemUiStyle(
   HermesTokens tokens, {
   Brightness? navigationBrightness,
+
+  /// Lets NextGen paint the gestural navigation surface with its own token
+  /// instead of the palette seed behind [tokens].
+  Color? navigationSurface,
 }) {
   final icons = tokens.brightness == Brightness.dark
       ? Brightness.light
@@ -725,8 +729,9 @@ SystemUiOverlayStyle hermesSystemUiStyle(
     statusBarBrightness: tokens.brightness,
     statusBarIconBrightness: icons,
     systemStatusBarContrastEnforced: false,
-    systemNavigationBarColor: navigationScheme.surface,
-    systemNavigationBarDividerColor: navigationScheme.surface,
+    systemNavigationBarColor: navigationSurface ?? navigationScheme.surface,
+    systemNavigationBarDividerColor:
+        navigationSurface ?? navigationScheme.surface,
     systemNavigationBarIconBrightness: navigationIcons,
     systemNavigationBarContrastEnforced: true,
   );

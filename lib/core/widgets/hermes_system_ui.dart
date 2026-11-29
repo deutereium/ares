@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../nextgen/theme/nextgen_theme.dart';
 import '../theme/hermes_theme.dart';
 
 /// Own the pixels behind button navigation instead of relying on Android's
@@ -23,6 +24,7 @@ class HermesSystemUi extends StatelessWidget {
     var style = hermesSystemUiStyle(
       HermesTokens.of(context),
       navigationBrightness: media.platformBrightness,
+      navigationSurface: NgColors.maybeOf(context)?.surface,
     ).copyWith(systemNavigationBarContrastEnforced: !paintsNavigation);
     if (cinema) {
       style = style.copyWith(

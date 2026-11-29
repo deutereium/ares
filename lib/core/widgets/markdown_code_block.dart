@@ -2,7 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:highlight/highlight.dart' as syntax;
 
-import '../theme/hermes_theme.dart';
+import '../theme/hermes_theme.dart' show contrastRatio, foregroundFor;
+import '../../nextgen/theme/nextgen_theme.dart';
 
 import 'package:hermes_android/core/l10n/l10n.dart';
 
@@ -41,7 +42,23 @@ List<Object> splitMarkdownCodeBlocks(String content, {bool selectable = true}) {
   return result;
 }
 
-/// Renders a fenced code block with a language label, copy, and wrap controls.
+/// True for the fences that read like a shell transcript. They get a prompt
+/// gutter and a terminal glyph instead of a generic code glyph.
+bool _isShellLanguage(String? language) => switch (language?.toLowerCase()) {
+  'bash' ||
+  'sh' ||
+  'shell' ||
+  'zsh' ||
+  'console' ||
+  'terminal' ||
+  'powershell' => true,
+  _ => false,
+};
+
+/// Renders a fenced code block as a NextGen terminal card: a quiet language
+/// header, Geist Mono body, and a prompt/line-number gutter. Everything is
+/// drawn from [NgColors], so a palette or brightness change recolours it
+/// without rebuilding the highlighted span tree.
 ///
 /// [selectable] defaults to true so the block owns its selection in a message
 /// bubble. Set it to false inside a [SelectionArea] (the select-text dialog):
@@ -50,7 +67,7 @@ List<Object> splitMarkdownCodeBlocks(String content, {bool selectable = true}) {
 ///
 /// [showCopyLabel] renders the copy control as a labelled button instead of
 /// a bare icon: NextGen uses it so copying one block is an obvious single tap
-/// on a phone (#288). Classic keeps the compact icon-only header.
+/// on a phone (#288).
 class MarkdownCodeBlock extends StatefulWidget {
   final String code;
   final String? language;
@@ -106,25 +123,96 @@ class _MarkdownCodeBlockState extends State<MarkdownCodeBlock> {
     return foreground;
   }
 
-  TextSpan _span(syntax.Node node, HermesTokens tokens, ColorScheme scheme) {
+  TextSpan _span(syntax.Node node, NgColors c) {
     final color = switch (node.className) {
-      'comment' || 'quote' => tokens.muted,
-      'keyword' || 'selector-tag' || 'built_in' => tokens.accent,
-      'string' || 'regexp' => scheme.tertiary,
-      'number' || 'literal' || 'symbol' || 'bullet' => scheme.secondary,
-      'title' || 'section' || 'name' || 'attribute' || 'attr' => scheme.primary,
-      'addition' => tokens.success,
-      'deletion' => tokens.danger,
+      'comment' || 'quote' => c.textMuted,
+      'keyword' || 'selector-tag' || 'built_in' => c.accentText,
+      'string' || 'regexp' => c.success,
+      'number' || 'literal' || 'symbol' || 'bullet' => c.warning,
+      'title' || 'section' || 'name' || 'attribute' || 'attr' => c.accent,
+      'addition' => c.success,
+      'deletion' => c.danger,
       _ => null,
     };
     return TextSpan(
       text: node.value,
-      style: color == null
-          ? null
-          : TextStyle(color: _readable(color, tokens.raised)),
-      children: node.children
-          ?.map((child) => _span(child, tokens, scheme))
-          .toList(),
+      style: color == null ? null : TextStyle(color: _readable(color, c.well)),
+      children: node.children?.map((child) => _span(child, c)).toList(),
+    );
+  }
+
+  TextSpan _highlighted(NgColors c) => TextSpan(
+    text: _nodes == null ? widget.code : null,
+    children: _nodes?.map((node) => _span(node, c)).toList(),
+  );
+
+  /// A `$` before each command and blank space for its output, or plain line
+  /// numbers for non-shell fences. Hidden while wrapping (the gutter could no
+  /// longer line up with folded lines).
+  List<String> _gutter() {
+    final lines = widget.code.split('\n');
+    if (!_isShellLanguage(widget.language)) {
+      return [for (var i = 1; i <= lines.length; i++) '$i'];
+    }
+    var continuation = false;
+    final labels = <String>[];
+    for (final line in lines) {
+      if (continuation) {
+        labels.add(' ');
+      } else {
+        final trimmed = line.trimLeft();
+        final isCommand =
+            trimmed.isNotEmpty &&
+            !trimmed.startsWith('#') &&
+            !trimmed.startsWith(r'$');
+        labels.add(isCommand ? r'$' : ' ');
+      }
+      continuation = line.trimRight().endsWith('\\');
+    }
+    return labels;
+  }
+
+  Widget _body(BuildContext context, NgColors c) {
+    final style = NgType.code.copyWith(color: _readable(c.text, c.well));
+    final code = widget.selectable
+        ? SelectableText.rich(_highlighted(c), style: style)
+        : Text.rich(_highlighted(c), style: style);
+    final scrollable = _wrap
+        ? code
+        : SingleChildScrollView(scrollDirection: Axis.horizontal, child: code);
+    if (_wrap) return scrollable;
+    final labels = _gutter();
+    if (labels.length < 2) return scrollable;
+    // Match NgType.code's 12.5px / 19.5px leading, including the user's text
+    // scale, so the gutter stays aligned with the code at large text sizes.
+    final lineHeight =
+        MediaQuery.textScalerOf(context).scale(NgType.code.fontSize!) *
+        (NgType.code.height ?? 1);
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SizedBox(
+          width: 20,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              for (final label in labels)
+                SizedBox(
+                  height: lineHeight,
+                  child: Text(
+                    label,
+                    style: NgType.code.copyWith(
+                      color: c.textMuted,
+                      fontSize: 11,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+        const SizedBox(width: 10),
+        Expanded(child: scrollable),
+      ],
     );
   }
 
@@ -136,41 +224,22 @@ class _MarkdownCodeBlockState extends State<MarkdownCodeBlock> {
       ..showSnackBar(
         SnackBar(
           content: Text(context.l10n.code_copied),
-          duration: Duration(seconds: 2),
+          duration: const Duration(seconds: 2),
         ),
       );
   }
 
   @override
   Widget build(BuildContext context) {
-    final tokens = HermesTokens.of(context);
-    final scheme = Theme.of(context).colorScheme;
-    final span = TextSpan(
-      text: _nodes == null ? widget.code : null,
-      children: _nodes?.map((node) => _span(node, tokens, scheme)).toList(),
-    );
-    final style = tokens.typography.mono.copyWith(
-      fontSize: 13,
-      height: 1.45,
-      color: _readable(tokens.onSurface, tokens.raised),
-    );
-    // Inside a SelectionArea the code must be plain Text so it joins the
-    // surrounding prose in one selection; a SelectableText would be its own
-    // island and a drag could not cross into it.
-    final code = widget.selectable
-        ? SelectableText.rich(span, style: style)
-        : Text.rich(span, style: style);
-    final body = _wrap
-        ? code
-        : SingleChildScrollView(scrollDirection: Axis.horizontal, child: code);
-
+    final c = NgColors.of(context);
+    final shell = _isShellLanguage(widget.language);
     return Container(
       key: const Key('markdown-code-block'),
       margin: const EdgeInsets.symmetric(vertical: 6),
       decoration: BoxDecoration(
-        color: tokens.raised,
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: tokens.border),
+        color: c.well,
+        borderRadius: BorderRadius.circular(NgRadii.md),
+        border: Border.all(color: c.stroke),
       ),
       clipBehavior: Clip.antiAlias,
       child: Column(
@@ -178,19 +247,31 @@ class _MarkdownCodeBlockState extends State<MarkdownCodeBlock> {
         mainAxisSize: MainAxisSize.min,
         children: [
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
-            color: tokens.surface,
+            padding: const EdgeInsets.fromLTRB(12, 7, 8, 7),
+            decoration: BoxDecoration(
+              color: c.surface2,
+              border: Border(bottom: BorderSide(color: c.stroke)),
+            ),
             child: Row(
               children: [
+                Container(
+                  width: 26,
+                  height: 26,
+                  decoration: BoxDecoration(
+                    color: c.accentSoft,
+                    borderRadius: BorderRadius.circular(NgRadii.sm),
+                  ),
+                  child: Icon(
+                    shell ? Icons.terminal : Icons.code,
+                    size: 14,
+                    color: c.accentText,
+                  ),
+                ),
+                const SizedBox(width: 10),
                 Expanded(
                   child: Text(
-                    widget.language ?? 'code',
-                    style: TextStyle(
-                      fontFamily: 'monospace',
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                      color: tokens.accent,
-                    ),
+                    (widget.language ?? 'code').toUpperCase(),
+                    style: NgType.eyebrow.copyWith(color: c.text3),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
@@ -200,10 +281,11 @@ class _MarkdownCodeBlockState extends State<MarkdownCodeBlock> {
                     message: context.l10n.scroll_horizontally,
                     child: IconButton(
                       icon: const Icon(Icons.swap_horiz, size: 18),
+                      color: c.text3,
                       onPressed: () => setState(() => _wrap = false),
                       constraints: const BoxConstraints.tightFor(
-                        width: 40,
-                        height: 40,
+                        width: 36,
+                        height: 36,
                       ),
                     ),
                   ),
@@ -211,18 +293,14 @@ class _MarkdownCodeBlockState extends State<MarkdownCodeBlock> {
                   message: context.l10n.wrap_lines,
                   child: IconButton(
                     icon: const Icon(Icons.wrap_text, size: 18),
+                    color: c.text3,
                     onPressed: () => setState(() => _wrap = true),
                     constraints: const BoxConstraints.tightFor(
-                      width: 40,
-                      height: 40,
+                      width: 36,
+                      height: 36,
                     ),
                   ),
                 ),
-                // The labelled variant gets Flexible so a long localized
-                // label ellipsizes instead of overflowing the header on
-                // narrow screens / large text. Classic's icon-only control
-                // stays a plain Row child, keeping its exact layout and
-                // gesture behaviour.
                 if (widget.showCopyLabel)
                   Flexible(
                     fit: FlexFit.loose,
@@ -231,17 +309,16 @@ class _MarkdownCodeBlockState extends State<MarkdownCodeBlock> {
                       child: TextButton.icon(
                         key: const Key('markdown-code-block-copy'),
                         onPressed: _copy,
-                        icon: const Icon(Icons.copy_outlined, size: 18),
+                        icon: const Icon(Icons.copy_outlined, size: 16),
                         label: Text(
                           context.l10n.copy_code,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         ),
                         style: TextButton.styleFrom(
-                          minimumSize: const Size(64, 40),
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 10,
-                          ),
+                          foregroundColor: c.accentText,
+                          minimumSize: const Size(64, 36),
+                          padding: const EdgeInsets.symmetric(horizontal: 10),
                           visualDensity: VisualDensity.compact,
                         ),
                       ),
@@ -252,10 +329,11 @@ class _MarkdownCodeBlockState extends State<MarkdownCodeBlock> {
                     message: context.l10n.copy_code,
                     child: IconButton(
                       icon: const Icon(Icons.copy_outlined, size: 18),
+                      color: c.text3,
                       onPressed: _copy,
                       constraints: const BoxConstraints.tightFor(
-                        width: 40,
-                        height: 40,
+                        width: 36,
+                        height: 36,
                       ),
                     ),
                   ),
@@ -263,8 +341,8 @@ class _MarkdownCodeBlockState extends State<MarkdownCodeBlock> {
             ),
           ),
           Padding(
-            padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
-            child: body,
+            padding: const EdgeInsets.fromLTRB(12, 10, 10, 12),
+            child: _body(context, c),
           ),
         ],
       ),

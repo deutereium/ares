@@ -1836,9 +1836,12 @@ class NgDestinationsSidebar extends StatelessWidget {
       backgroundColor: c.sidebar,
       width: 320,
       shape: const RoundedRectangleBorder(),
-      child: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(14, 14, 14, 20),
+      // Match the sessions drawer: the same soft accent glow behind the top
+      // edge, including the gateway header, instead of a flat Classic sheet.
+      child: NgGlow(
+        child: SafeArea(
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(14, 14, 14, 20),
           children: [
             Padding(
               padding: const EdgeInsets.fromLTRB(4, 4, 4, 16),
@@ -1966,6 +1969,7 @@ class NgDestinationsSidebar extends StatelessWidget {
             ),
           ],
         ),
+      ),
       ),
     );
   }
