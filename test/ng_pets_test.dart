@@ -28,6 +28,7 @@ class _FakePetsGateway extends NextGenGateway {
   final Map<String, Map<String, dynamic>> results = {};
   final Map<String, Completer<void>> gates = {};
   final Set<String> failMethods = {};
+  final Set<String> timeoutMethods = {};
 
   @override
   Future<WsClient> connected({
@@ -47,6 +48,9 @@ class _FakePetsGateway extends NextGenGateway {
     ));
     final gate = gates[method];
     if (gate != null) await gate.future;
+    if (timeoutMethods.contains(method)) {
+      throw JsonRpcError(method, 'Timeout');
+    }
     if (failMethods.contains(method)) {
       throw JsonRpcError(method, 'Method not found', code: -32601);
     }
@@ -263,6 +267,70 @@ void main() {
     await tester.pumpAndSettle();
   });
 
+  testWidgets('a select timeout keeps the optimistic pick', (tester) async {
+    final gateway = _FakePetsGateway()
+      ..results.addAll({
+        'pet.info.meta': _meta(),
+        'pet.info': _info(),
+        'pet.gallery.local': _gallery(),
+      })
+      ..timeoutMethods.add('pet.select');
+    final prefs = await SharedPreferences.getInstance();
+    final pets = NgPets(gateway, prefs);
+    addTearDown(() {
+      pets.dispose();
+      gateway.dispose();
+    });
+    await pets.load();
+    await pets.loadGallery();
+
+    await pets.adopt('snow-dragon');
+    await tester.pump();
+
+    // The gateway may still be installing; the picker keeps the user's choice
+    // instead of snapping back on a raw timeout.
+    expect(pets.enabled, isTrue);
+    expect(pets.gallery!.active, 'snow-dragon');
+    expect(
+      pets.gallery!.pets
+          .firstWhere((pet) => pet.slug == 'snow-dragon')
+          .installed,
+      isTrue,
+    );
+
+    // Drain the delayed reconcile timer so none outlives the test.
+    await tester.pump(const Duration(seconds: 21));
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('pinning a pet persists across controllers', (tester) async {
+    final gateway = _FakePetsGateway()
+      ..results.addAll({
+        'pet.info.meta': _meta(),
+        'pet.info': _info(),
+        'pet.gallery.local': _gallery(),
+      });
+    final prefs = await SharedPreferences.getInstance();
+    final pets = NgPets(gateway, prefs);
+    await pets.load();
+    await pets.loadGallery();
+
+    expect(pets.isFavourite('boba'), isFalse);
+    await pets.toggleFavourite('boba');
+    expect(pets.isFavourite('boba'), isTrue);
+
+    final restored = NgPets(gateway, prefs);
+    addTearDown(() {
+      pets.dispose();
+      restored.dispose();
+      gateway.dispose();
+    });
+    expect(restored.isFavourite('boba'), isTrue);
+
+    await restored.toggleFavourite('boba');
+    expect(restored.isFavourite('boba'), isFalse);
+  });
+
   testWidgets('hiding the pet is optimistic', (tester) async {
     final gateway = _FakePetsGateway()
       ..results.addAll({
@@ -401,6 +469,10 @@ void main() {
 
     expect(tester.takeException(), isNull);
     expect(find.text('Snow Dragon'), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('ng-pet-favourite-boba')));
+    await tester.pumpAndSettle();
+    expect(find.byIcon(Icons.star), findsOneWidget);
 
     await tester.enterText(find.byType(TextField), 'boba');
     await tester.pumpAndSettle();

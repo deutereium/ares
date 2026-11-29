@@ -95,11 +95,19 @@ class _NgPetsPageState extends State<NgPetsPage> {
 
   Widget _content(NgColors c, NgPets pets) {
     final all = pets.gallery?.pets ?? const <HermesPetGalleryEntry>[];
+    // Pinned pets are the user's favourites: keep them at the top without
+    // disturbing the gateway's order inside each group.
+    final ordered = <HermesPetGalleryEntry>[
+      for (final entry in all)
+        if (pets.isFavourite(entry.slug)) entry,
+      for (final entry in all)
+        if (!pets.isFavourite(entry.slug)) entry,
+    ];
     final query = _query.trim().toLowerCase();
     final visible = query.isEmpty
-        ? all
+        ? ordered
         : [
-            for (final entry in all)
+            for (final entry in ordered)
               if (entry.slug.toLowerCase().contains(query) ||
                   entry.displayName.toLowerCase().contains(query))
                 entry,
@@ -138,8 +146,10 @@ class _NgPetsPageState extends State<NgPetsPage> {
           key: ValueKey('ng-pet-${entry.slug}'),
           entry: entry,
           active: entry.slug == pets.gallery?.active,
+          favourite: pets.isFavourite(entry.slug),
           thumb: pets.thumbFor(entry),
           onPreview: () => pets.loadThumb(entry),
+          onToggleFavourite: () => pets.toggleFavourite(entry.slug),
           onAdopt: () => _act(() => pets.adopt(entry.slug)),
           onRemove: entry.installed
               ? () => _act(() => pets.remove(entry.slug))
@@ -258,12 +268,19 @@ class _NgPetsPageState extends State<NgPetsPage> {
 
   String _activeSlug(NgPets pets) {
     final gallery = pets.gallery;
+    final entries = gallery?.pets ?? const <HermesPetGalleryEntry>[];
     final active = gallery?.active ?? '';
-    if (active.isNotEmpty) return active;
-    for (final entry in gallery?.pets ?? const <HermesPetGalleryEntry>[]) {
+    // Prefer an installed pet so enabling never waits on a download. The
+    // configured slug still wins when it is the one already on disk.
+    if (active.isNotEmpty) {
+      for (final entry in entries) {
+        if (entry.slug == active && entry.installed) return active;
+      }
+    }
+    for (final entry in entries) {
       if (entry.installed) return entry.slug;
     }
-    return '';
+    return active;
   }
 
   Future<void> _showActive() async {
@@ -282,16 +299,20 @@ class _PetTile extends StatefulWidget {
     super.key,
     required this.entry,
     required this.active,
+    required this.favourite,
     required this.thumb,
     required this.onPreview,
+    required this.onToggleFavourite,
     required this.onAdopt,
     required this.onRemove,
   });
 
   final HermesPetGalleryEntry entry;
   final bool active;
+  final bool favourite;
   final Uint8List? thumb;
   final VoidCallback onPreview;
+  final VoidCallback onToggleFavourite;
   final VoidCallback onAdopt;
   final VoidCallback? onRemove;
 
@@ -340,23 +361,36 @@ class _PetTileState extends State<_PetTile> {
           active ? ngL.ng_pets_active : entry.slug,
           style: NgType.caption.copyWith(color: c.text3),
         ),
-        trailing: active
-            ? Icon(Icons.check_circle, color: c.success)
-            : Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (widget.onRemove != null)
-                    IconButton(
-                      onPressed: widget.onRemove,
-                      icon: const Icon(Icons.delete_outline),
-                      tooltip: ngL.ng_pets_remove,
-                    ),
-                  FilledButton.tonal(
-                    onPressed: widget.onAdopt,
-                    child: Text(ngL.ng_pets_adopt),
-                  ),
-                ],
+        trailing: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            IconButton(
+              key: ValueKey('ng-pet-favourite-${entry.slug}'),
+              visualDensity: VisualDensity.compact,
+              onPressed: widget.onToggleFavourite,
+              icon: Icon(
+                widget.favourite ? Icons.star : Icons.star_border,
+                color: widget.favourite ? c.warning : c.text3,
               ),
+              tooltip: widget.favourite ? ngL.ng_starred : ngL.ng_pin,
+            ),
+            if (active)
+              Icon(Icons.check_circle, color: c.success)
+            else ...[
+              if (widget.onRemove != null)
+                IconButton(
+                  visualDensity: VisualDensity.compact,
+                  onPressed: widget.onRemove,
+                  icon: const Icon(Icons.delete_outline),
+                  tooltip: ngL.ng_pets_remove,
+                ),
+              FilledButton.tonal(
+                onPressed: widget.onAdopt,
+                child: Text(ngL.ng_pets_adopt),
+              ),
+            ],
+          ],
+        ),
       ),
     );
   }

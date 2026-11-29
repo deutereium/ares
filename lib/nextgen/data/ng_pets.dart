@@ -19,7 +19,7 @@ import 'ng_json_cache.dart';
 import 'nextgen_gateway.dart';
 
 class NgPets extends ChangeNotifier {
-  NgPets(this.gateway, SharedPreferences preferences) {
+  NgPets(this.gateway, SharedPreferences preferences) : _prefs = preferences {
     final connection = gateway.connection;
     final scope = sha256.convert(
       utf8.encode(
@@ -32,6 +32,8 @@ class NgPets extends ChangeNotifier {
     );
     connectionId = 'nextgen_$scope';
     _json = NgJsonCache(preferences, 'ng-pets.$connectionId');
+    final stored = preferences.getStringList(_favouritesKey);
+    if (stored != null) favourites.addAll(stored);
     client = PetsGatewayClient(_call);
     _eventSub = gateway.events.listen(_onEvent);
     _requestSub = gateway.serverRequests.listen(
@@ -44,15 +46,29 @@ class NgPets extends ChangeNotifier {
   /// never hold the page open. Local-only gallery calls are cheap.
   static const Duration _catalogTimeout = Duration(seconds: 12);
 
+  /// A select may install (download) a pet before activating it, so it needs
+  /// more headroom than the generic 30s socket deadline.
+  static const Map<String, Duration> _methodTimeouts = {
+    'pet.select': Duration(seconds: 90),
+    'pet.info': Duration(seconds: 60),
+    'pet.thumb': Duration(seconds: 45),
+  };
+
   final NextGenGateway gateway;
+  final SharedPreferences _prefs;
   late final String connectionId;
   late final NgJsonCache _json;
   late final PetsGatewayClient client;
+
+  /// Slugs the user pinned, most useful first in the picker. Local-only: this
+  /// is a per-connection convenience, not gateway state.
+  final Set<String> favourites = <String>{};
 
   StreamSubscription<StreamEvent>? _eventSub;
   StreamSubscription<NgServerRequest>? _requestSub;
   Timer? _idleTimer;
   Timer? _eventTimer;
+  Timer? _reconcileTimer;
   bool _closed = false;
   Future<void>? _loading;
   Future<void>? _sheetLoading;
@@ -459,6 +475,23 @@ class NgPets extends ChangeNotifier {
     return null;
   }
 
+  String get _favouritesKey => 'ng-pets.$connectionId.favourites';
+
+  bool isFavourite(String slug) => favourites.contains(slug);
+
+  /// Pins/unpins a pet locally and persists it for the next launch. Purely a
+  /// picker convenience, so it never waits on the gateway.
+  Future<void> toggleFavourite(String slug) async {
+    if (slug.isEmpty) return;
+    if (!favourites.remove(slug)) favourites.add(slug);
+    notifyListeners();
+    try {
+      await _prefs.setStringList(_favouritesKey, favourites.toList()..sort());
+    } catch (_) {
+      // A failed write only loses the pin on the next launch.
+    }
+  }
+
   /// `config.get full` is cheap and, unlike `pet.gallery`, still names the
   /// configured slug while the pet is disabled. It lets the page show the
   /// default gateway pet even when the gallery RPC is slow or unavailable.
@@ -516,6 +549,9 @@ class NgPets extends ChangeNotifier {
   }
 
   void _drainThumbs() {
+    // Previews are themselves long-handler RPCs; do not compete with an
+    // in-flight adopt/remove that the user is waiting on.
+    if (_mutating > 0) return;
     while (!_closed &&
         _thumbInFlight.length < _maxThumbRequests &&
         _thumbQueue.isNotEmpty) {
@@ -604,6 +640,13 @@ class NgPets extends ChangeNotifier {
       unawaited(refreshSheet());
       _scheduleRefresh();
     } catch (e) {
+      if (_isTimeout(e)) {
+        // The gateway keeps installing after our client deadline. Keep the
+        // optimistic pick and let `pet.changed` (or a later probe) settle it
+        // instead of snapping the toggle back and showing a raw timeout.
+        _scheduleReconcile(const Duration(seconds: 20));
+        return;
+      }
       meta = previousMeta;
       info = previousInfo;
       sheetBytes = previousBytes;
@@ -612,6 +655,7 @@ class NgPets extends ChangeNotifier {
       rethrow;
     } finally {
       _mutating--;
+      _drainThumbs();
     }
   }
 
@@ -640,12 +684,17 @@ class NgPets extends ChangeNotifier {
       if (_closed) return;
       _scheduleRefresh();
     } catch (e) {
+      if (_isTimeout(e)) {
+        _scheduleReconcile(const Duration(seconds: 20));
+        return;
+      }
       meta = previousMeta;
       gallery = previousGallery;
       notifyListeners();
       rethrow;
     } finally {
       _mutating--;
+      _drainThumbs();
     }
   }
 
@@ -685,6 +734,10 @@ class NgPets extends ChangeNotifier {
       if (_closed) return;
       _scheduleRefresh();
     } catch (e) {
+      if (_isTimeout(e)) {
+        _scheduleReconcile(const Duration(seconds: 20));
+        return;
+      }
       meta = previousMeta;
       info = previousInfo;
       sheetBytes = previousBytes;
@@ -693,6 +746,7 @@ class NgPets extends ChangeNotifier {
       rethrow;
     } finally {
       _mutating--;
+      _drainThumbs();
     }
   }
 
@@ -783,6 +837,18 @@ class NgPets extends ChangeNotifier {
     });
   }
 
+  /// One delayed probe after a mutation we stopped waiting for. The gateway
+  /// may still be finishing the same work, so do not reconcile immediately.
+  void _scheduleReconcile(Duration delay) {
+    _reconcileTimer?.cancel();
+    _reconcileTimer = Timer(delay, () {
+      if (!_closed) unawaited(_refreshActive());
+    });
+  }
+
+  static bool _isTimeout(Object error) =>
+      error is JsonRpcError && error.message.toLowerCase().contains('timeout');
+
   Future<void> _refreshActive() async {
     if (_closed) return;
     try {
@@ -835,7 +901,8 @@ class NgPets extends ChangeNotifier {
     await gateway.connected();
     if (_closed) throw StateError('Pets scope is no longer selected');
     try {
-      return {'result': await gateway.call(method, params)};
+      final timeout = _methodTimeouts[method] ?? const Duration(seconds: 30);
+      return {'result': await gateway.call(method, params, timeout: timeout)};
     } on JsonRpcError catch (e) {
       return {
         'error': {'code': e.code, 'message': e.message, 'data': e.data},
@@ -848,6 +915,7 @@ class NgPets extends ChangeNotifier {
     _closed = true;
     _idleTimer?.cancel();
     _eventTimer?.cancel();
+    _reconcileTimer?.cancel();
     _eventSub?.cancel();
     _requestSub?.cancel();
     super.dispose();
