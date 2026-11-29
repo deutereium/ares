@@ -2143,6 +2143,7 @@ class _DisclosureState extends State<_Disclosure>
   void initState() {
     super.initState();
     _size.addListener(_keepHeaderStill);
+    _size.addStatusListener(_clearAnchor);
   }
 
   double? _headerY() {
@@ -2152,7 +2153,17 @@ class _DisclosureState extends State<_Disclosure>
         : null;
   }
 
+  /// The anchor only matters while a disclosure is animating; keeping it
+  /// afterwards makes every later rebuild re-apply a stale scroll correction.
+  void _clearAnchor(AnimationStatus status) {
+    if (status == AnimationStatus.completed ||
+        status == AnimationStatus.dismissed) {
+      _anchorY = null;
+    }
+  }
+
   void _keepHeaderStill() {
+    if (!widget.animate) return;
     final anchor = _anchorY;
     if (anchor == null) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -2174,7 +2185,8 @@ class _DisclosureState extends State<_Disclosure>
   void didUpdateWidget(covariant _Disclosure oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (!widget.animate) {
-      _size.value = widget.open ? 1 : 0;
+      final target = widget.open ? 1.0 : 0.0;
+      if (_size.value != target) _size.value = target;
       return;
     }
     if (widget.open != oldWidget.open) {
@@ -2194,7 +2206,7 @@ class _DisclosureState extends State<_Disclosure>
   }
 
   void _toggle() {
-    _anchorY = _headerY();
+    if (widget.animate) _anchorY = _headerY();
     widget.onTap();
     // A shrink can leave the reversed transcript scrolled past its new end;
     // clamp it so the bottom cannot stay blank until the next scroll.
