@@ -151,7 +151,7 @@ class JoinableSpeechRecognizerTest {
     }
 
     @Test fun speechBeginningSetsUtteranceCap() {
-        val session = start(request(listen = 1000))
+        val session = start(request())
         ready()
         tick(999)
         session.onBeginningOfSpeech() // Genuine listener entry; ShadowSpeechRecognizer has no trigger for this callback.
@@ -255,10 +255,10 @@ class JoinableSpeechRecognizerTest {
         provider().triggerOnEndOfSpeech()
         main.idle()
         tick(1999)
-        assertEquals(1, outcomes.size)
+        assertTrue(outcomes.isEmpty())
         tick(1)
-        assertEquals("deadline", outcomes.last().reason)
-        assertFalse(outcomes.last().hadNativeFinal)
+        assertEquals("deadline", outcomes.single().reason)
+        assertFalse(outcomes.single().hadNativeFinal)
         assertTrue(events.none { it.second["isFinal"] == true })
     }
 

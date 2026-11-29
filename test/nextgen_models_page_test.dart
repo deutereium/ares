@@ -805,18 +805,16 @@ void main() {
     final gateway = NextGenGateway(modelsConnection, dashboard: fixture.client);
     final prefs = await SharedPreferences.getInstance();
     await tester.pumpWidget(
-      app(
-        NgScope(
-          connManager: ConnectionManager(prefs),
-          gateway: gateway,
-          connections: [modelsConnection],
-          switchTo: (_) async {},
-          addGateway: () async {},
-          signOut: (_) async {},
-          reload: () async {},
-          signInAgain: () async {},
-          child: NgMorePage(onOpenSession: (_) {}),
-        ),
+      NgScope(
+        connManager: ConnectionManager(prefs),
+        gateway: gateway,
+        connections: [modelsConnection],
+        switchTo: (_) async {},
+        addGateway: () async {},
+        signOut: (_) async {},
+        reload: () async {},
+        signInAgain: () async {},
+        child: app(NgMorePage(onOpenSession: (_) {})),
       ),
     );
     await tester.pumpAndSettle();
