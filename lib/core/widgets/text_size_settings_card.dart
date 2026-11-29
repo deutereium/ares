@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../services/text_size_preference.dart';
+import '../../nextgen/theme/nextgen_theme.dart';
+import '../../nextgen/ui/widgets.dart';
 
 import 'package:hermes_android/core/l10n/l10n.dart';
 
@@ -22,6 +24,7 @@ String _sizeDescription(AppLocalizations l10n, TextSizePreference preference) {
           (preference.multiplier * 100).round(),
         );
 }
+
 /// App-wide text-size control. It stores only the selected display preference;
 /// connection, profile, and credential data never enter this namespace.
 class TextSizeSettingsCard extends StatefulWidget {
@@ -79,7 +82,9 @@ class _TextSizeSettingsCardState extends State<TextSizeSettingsCard> {
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  context.l10n.explicit_choices_adjust_android_accessibility_text_size_system_leaves_it,
+                  context
+                      .l10n
+                      .explicit_choices_adjust_android_accessibility_text_size_system_leaves_it,
                 ),
                 const SizedBox(height: 8),
                 RadioGroup<TextSizePreference>(
@@ -110,7 +115,9 @@ class _TextSizeSettingsCardState extends State<TextSizeSettingsCard> {
 
   @override
   Widget build(BuildContext context) {
-    return Card(
+    final c = NgColors.of(context);
+    return NgCard(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 14),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -120,38 +127,33 @@ class _TextSizeSettingsCardState extends State<TextSizeSettingsCard> {
             ),
             button: true,
             child: ExcludeSemantics(
-              child: ListTile(
-                leading: const Icon(Icons.format_size),
-                title: Text(context.l10n.text_size),
-                subtitle: Text(
-                  context.l10n.text_size_label_description(
-                    _sizeDescription(context.l10n, _preference),
-                    _sizeLabel(context.l10n, _preference),
-                  ),
+              child: NgRow(
+                icon: Icons.format_size,
+                title: context.l10n.text_size,
+                subtitle: context.l10n.text_size_label_description(
+                  _sizeDescription(context.l10n, _preference),
+                  _sizeLabel(context.l10n, _preference),
                 ),
-                trailing: const Icon(Icons.chevron_right),
                 onTap: _showPicker,
               ),
             ),
           ),
-          const Divider(height: 1),
+          Divider(height: 1, color: c.stroke),
           Padding(
-            padding: EdgeInsets.fromLTRB(16, 12, 16, 4),
+            padding: const EdgeInsets.fromLTRB(0, 12, 0, 4),
             child: Semantics(
               label: context.l10n.text_size_preview,
               child: ExcludeSemantics(
                 child: Text(
                   context.l10n.preview_label,
-                  style: TextStyle(fontWeight: FontWeight.w600),
+                  style: NgType.label.copyWith(color: c.text),
                 ),
               ),
             ),
           ),
-          Padding(
-            padding: EdgeInsets.fromLTRB(16, 0, 16, 16),
-            child: Text(
-              context.l10n.hermes_keeps_android_accessibility_text_scaling_active,
-            ),
+          Text(
+            context.l10n.hermes_keeps_android_accessibility_text_scaling_active,
+            style: NgType.caption.copyWith(color: c.text3),
           ),
         ],
       ),

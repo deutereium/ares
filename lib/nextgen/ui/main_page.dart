@@ -840,17 +840,34 @@ class _NgMainPageState extends State<_NgMainContent>
           onTabChanged: (tab) => setState(() => _sidebarTab = tab),
         ),
         endDrawer: NgDestinationsSidebar(onDestination: _go),
-        body: chat == null
-            ? const SizedBox.shrink()
-            : NgChatView(
-                key: ObjectKey(chat),
-                chat: chat,
-                onOpenSidebar: () => _scaffold.currentState?.openDrawer(),
-                onOpenDestinations: () =>
-                    _scaffold.currentState?.openEndDrawer(),
-                sessions: _sessions,
-                onNewChat: _newChat,
-              ),
+        body: AnimatedSwitcher(
+          duration: const Duration(milliseconds: 220),
+          switchInCurve: Curves.easeOutCubic,
+          switchOutCurve: Curves.easeInCubic,
+          layoutBuilder: (current, previous) =>
+              Stack(fit: StackFit.expand, children: [...previous, ?current]),
+          transitionBuilder: (child, animation) => FadeTransition(
+            opacity: animation,
+            child: SlideTransition(
+              position: Tween<Offset>(
+                begin: const Offset(0.02, 0),
+                end: Offset.zero,
+              ).animate(animation),
+              child: child,
+            ),
+          ),
+          child: chat == null
+              ? const SizedBox.shrink()
+              : NgChatView(
+                  key: ObjectKey(chat),
+                  chat: chat,
+                  onOpenSidebar: () => _scaffold.currentState?.openDrawer(),
+                  onOpenDestinations: () =>
+                      _scaffold.currentState?.openEndDrawer(),
+                  sessions: _sessions,
+                  onNewChat: _newChat,
+                ),
+        ),
       ),
     );
   }

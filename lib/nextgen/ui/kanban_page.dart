@@ -121,9 +121,15 @@ class _NgKanbanPageState extends State<NgKanbanPage> {
       floating: FloatingActionButton.extended(
         backgroundColor: c.accent,
         foregroundColor: c.onAccent,
+        elevation: 2,
+        shape: const StadiumBorder(),
+        extendedPadding: const EdgeInsets.symmetric(horizontal: 20),
         onPressed: _createTask,
         icon: const Icon(Icons.add),
-        label: Text(ngL.ng_new_task),
+        label: Text(
+          ngL.ng_new_task,
+          style: NgType.label.copyWith(color: c.onAccent),
+        ),
       ),
       body: AnimatedBuilder(
         animation: _model,
@@ -158,11 +164,7 @@ class _NgKanbanPageState extends State<NgKanbanPage> {
               final column = board.columns[index];
               return SizedBox(
                 width: 262,
-                child: _Lane(
-                  column: column,
-                  onOpen: _openTask,
-                  onMove: _move,
-                ),
+                child: _Lane(column: column, onOpen: _openTask, onMove: _move),
               );
             },
           );
@@ -207,10 +209,7 @@ bool _needsCompletionNote(NgKanbanTask task) =>
     (task.result == null || task.result!.trim().isEmpty);
 
 Future<String?> _askCompletionNote(BuildContext context) =>
-    showNgSheet<String>(
-      context,
-      builder: (_) => const _CompletionNoteSheet(),
-    );
+    showNgSheet<String>(context, builder: (_) => const _CompletionNoteSheet());
 
 String _ago(int? since, int now) {
   if (since == null || since <= 0) return '';
@@ -343,7 +342,9 @@ class _TaskCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = NgColors.of(context);
-    final running = task.status == 'running' ? _ago(task.currentRunStartedAt, now ~/ 1000) : '';
+    final running = task.status == 'running'
+        ? _ago(task.currentRunStartedAt, now ~/ 1000)
+        : '';
     return NgCard(
       padding: const EdgeInsets.all(10),
       child: Column(
@@ -369,7 +370,8 @@ class _TaskCard extends StatelessWidget {
             spacing: 6,
             runSpacing: 4,
             children: [
-              if (task.assignee != null) _badge(c, task.assignee!, c.accentText),
+              if (task.assignee != null)
+                _badge(c, task.assignee!, c.accentText),
               if (task.priority > 0) _badge(c, 'P${task.priority}', c.warning),
               if (running.isNotEmpty) _badge(c, running, c.success),
               if (task.progress != null) _badge(c, task.progress!, c.text2),
@@ -504,16 +506,9 @@ class _NgKanbanTaskPageState extends State<_NgKanbanTaskPage> {
                   value: 'archived',
                   child: Row(
                     children: [
-                      Icon(
-                        Icons.archive_outlined,
-                        size: 18,
-                        color: c.danger,
-                      ),
+                      Icon(Icons.archive_outlined, size: 18, color: c.danger),
                       const SizedBox(width: 8),
-                      Text(
-                        ngL.ng_archived,
-                        style: TextStyle(color: c.danger),
-                      ),
+                      Text(ngL.ng_archived, style: TextStyle(color: c.danger)),
                     ],
                   ),
                 ),
@@ -538,19 +533,17 @@ class _NgKanbanTaskPageState extends State<_NgKanbanTaskPage> {
               children: [
                 Row(
                   children: [
-                    _pill(c, _statusLabel(task.status), _statusTone(c, task.status)),
-                    const Spacer(),
-                    Text(
-                      task.id,
-                      style: NgType.code.copyWith(color: c.text3),
+                    _pill(
+                      c,
+                      _statusLabel(task.status),
+                      _statusTone(c, task.status),
                     ),
+                    const Spacer(),
+                    Text(task.id, style: NgType.code.copyWith(color: c.text3)),
                   ],
                 ),
                 const SizedBox(height: 10),
-                Text(
-                  task.title,
-                  style: NgType.heading.copyWith(color: c.text),
-                ),
+                Text(task.title, style: NgType.heading.copyWith(color: c.text)),
                 if (task.assignee != null || task.priority > 0) ...[
                   const SizedBox(height: 8),
                   Wrap(
@@ -820,9 +813,11 @@ class _NewTaskSheetState extends State<_NewTaskSheet> {
       },
     );
     if (picked != null) {
-      setState(() => selected
-        ..clear()
-        ..addAll(picked));
+      setState(
+        () => selected
+          ..clear()
+          ..addAll(picked),
+      );
     }
   }
 
@@ -953,8 +948,7 @@ class _NewTaskSheetState extends State<_NewTaskSheet> {
                       ],
                       onChanged: _busy
                           ? null
-                          : (value) =>
-                                setState(() => _assignee = value ?? ''),
+                          : (value) => setState(() => _assignee = value ?? ''),
                     ),
                   ),
                 ],
@@ -996,10 +990,7 @@ class _NewTaskSheetState extends State<_NewTaskSheet> {
                     value: 'triage',
                     label: Text(ngL.ng_kanban_triage),
                   ),
-                  ButtonSegment(
-                    value: 'todo',
-                    label: Text(ngL.ng_kanban_todo),
-                  ),
+                  ButtonSegment(value: 'todo', label: Text(ngL.ng_kanban_todo)),
                   ButtonSegment(value: 'ready', label: Text(ngL.ng_ready)),
                 ],
                 selected: {_placement},
@@ -1069,9 +1060,7 @@ class _NewTaskSheetState extends State<_NewTaskSheet> {
                 mainAxisAlignment: MainAxisAlignment.end,
                 children: [
                   TextButton(
-                    onPressed: _busy
-                        ? null
-                        : () => Navigator.of(context).pop(),
+                    onPressed: _busy ? null : () => Navigator.of(context).pop(),
                     child: Text(ngL.ng_cancel),
                   ),
                   const SizedBox(width: 8),
@@ -1111,10 +1100,7 @@ class _NewTaskSheetState extends State<_NewTaskSheet> {
             const SizedBox(width: 8),
             Expanded(
               child: ids.isEmpty
-                  ? Text(
-                      'None',
-                      style: NgType.caption.copyWith(color: c.text3),
-                    )
+                  ? Text('None', style: NgType.caption.copyWith(color: c.text3))
                   : Wrap(
                       spacing: 6,
                       runSpacing: 4,

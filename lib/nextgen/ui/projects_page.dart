@@ -14,6 +14,7 @@ import '../../core/widgets/project_detail_screen.dart';
 import '../../core/widgets/projects_pane.dart';
 import '../data/nextgen_gateway.dart';
 import 'nextgen_scope.dart';
+import 'widgets.dart';
 
 class NgProjectsPage extends StatelessWidget {
   const NgProjectsPage({
@@ -86,13 +87,9 @@ class _ProjectsBrowserState extends State<_ProjectsBrowser> {
   Future<void> _newChat(HermesProject project) async {
     if (!_isCurrent || widget.onNewProjectChat == null) return;
     if (project.workingDirectory?.trim().isNotEmpty != true) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            context.l10n.this_project_has_no_folder_to_open_the_chat_in,
-          ),
-          duration: const Duration(seconds: 6),
-        ),
+      ngToast(
+        context,
+        context.l10n.this_project_has_no_folder_to_open_the_chat_in,
       );
       return;
     }
@@ -137,11 +134,9 @@ class _ProjectsBrowserState extends State<_ProjectsBrowser> {
       key: _navigator,
       onGenerateInitialRoutes: (_, _) => [
         MaterialPageRoute<void>(
-          builder: (_) => Scaffold(
-            appBar: AppBar(
-              leading: BackButton(onPressed: widget.onBack),
-              title: Text(context.l10n.projects),
-            ),
+          builder: (_) => NgPage(
+            title: context.l10n.projects,
+            leading: BackButton(onPressed: widget.onBack),
             body: ProjectsPane(
               repository: _repository,
               folderDiscovery: _folderDiscovery,

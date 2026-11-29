@@ -876,7 +876,24 @@ class _NgChatViewState extends State<NgChatView> {
 
   Widget _transcript(NgColors c) {
     if (chat.loadingHistory && chat.items.isEmpty) {
-      return const Center(child: CircularProgressIndicator());
+      return ListView(
+        physics: const NeverScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(18, 28, 18, 18),
+        children: const [
+          NgSkeleton(width: 118, height: 12),
+          SizedBox(height: 14),
+          NgSkeleton(height: 62, radius: NgRadii.md),
+          SizedBox(height: 20),
+          Align(
+            alignment: Alignment.centerRight,
+            child: NgSkeleton(width: 188, height: 44, radius: NgRadii.md),
+          ),
+          SizedBox(height: 20),
+          NgSkeleton(width: 92, height: 12),
+          SizedBox(height: 12),
+          NgSkeleton(height: 78, radius: NgRadii.md),
+        ],
+      );
     }
     if (chat.items.isEmpty) {
       final error = chat.historyError;
@@ -1089,6 +1106,7 @@ class _NgChatViewState extends State<NgChatView> {
                 textCapitalization: TextCapitalization.sentences,
                 style: NgType.body.copyWith(color: c.text),
                 decoration: InputDecoration(
+                  filled: false,
                   hintText: _listening
                       ? ngL.ng_listening
                       : chat.running
@@ -1841,11 +1859,7 @@ class _AssistantBlockState extends State<_AssistantBlock> {
     );
   }
 
-  Widget _toolRowFor(
-    int index,
-    NgAssistantPart part, {
-    bool animate = true,
-  }) {
+  Widget _toolRowFor(int index, NgAssistantPart part, {bool animate = true}) {
     final tool = part.tool!;
     final busy = tool.running;
     final identity = _toolIdentity(tool.name);
@@ -2279,11 +2293,7 @@ class _DisclosureState extends State<_Disclosure>
                     turns: widget.open ? 0.5 : 0,
                     duration: const Duration(milliseconds: 180),
                     curve: Curves.easeInOutCubic,
-                    child: Icon(
-                      Icons.expand_more,
-                      size: 16,
-                      color: c.text3,
-                    ),
+                    child: Icon(Icons.expand_more, size: 16, color: c.text3),
                   ),
                 ],
               ),
@@ -2418,11 +2428,7 @@ class _ToolRowState extends State<_ToolRow>
                 if (t.failed)
                   Padding(
                     padding: const EdgeInsets.only(left: 8),
-                    child: Icon(
-                      Icons.error_outline,
-                      size: 14,
-                      color: c.danger,
-                    ),
+                    child: Icon(Icons.error_outline, size: 14, color: c.danger),
                   ),
                 if (t.startedAt != null)
                   Padding(
@@ -2458,11 +2464,7 @@ class _ToolRowState extends State<_ToolRow>
                       turns: _open ? 0.5 : 0,
                       duration: const Duration(milliseconds: 180),
                       curve: Curves.easeInOutCubic,
-                      child: Icon(
-                        Icons.expand_more,
-                        size: 16,
-                        color: c.text3,
-                      ),
+                      child: Icon(Icons.expand_more, size: 16, color: c.text3),
                     ),
                   ),
               ],
@@ -2663,10 +2665,7 @@ class _ToolRowState extends State<_ToolRow>
             ),
             if (message != null && message.isNotEmpty) ...[
               const SizedBox(height: 6),
-              Text(
-                message,
-                style: NgType.bodySmall.copyWith(color: c.text2),
-              ),
+              Text(message, style: NgType.bodySmall.copyWith(color: c.text2)),
             ],
           ],
         ),
@@ -2745,11 +2744,7 @@ class _ToolRowState extends State<_ToolRow>
                       children: [
                         Padding(
                           padding: const EdgeInsets.only(top: 2),
-                          child: Icon(
-                            Icons.check,
-                            size: 12,
-                            color: c.success,
-                          ),
+                          child: Icon(Icons.check, size: 12, color: c.success),
                         ),
                         const SizedBox(width: 6),
                         Expanded(
@@ -2791,11 +2786,7 @@ class _ToolRowState extends State<_ToolRow>
     }
     if (children.isEmpty) {
       children.add(
-        _plainPanel(
-          c,
-          t.failed ? 'Skill failed' : 'Done',
-          muted: !t.failed,
-        ),
+        _plainPanel(c, t.failed ? 'Skill failed' : 'Done', muted: !t.failed),
       );
     }
     return Column(
@@ -2812,9 +2803,7 @@ class _ToolRowState extends State<_ToolRow>
   ) {
     final path = (args?['path'] ?? args?['file'] ?? args?['filename'])
         ?.toString();
-    final content = (result?['content'] ??
-            result?['text'] ??
-            result?['data'])
+    final content = (result?['content'] ?? result?['text'] ?? result?['data'])
         ?.toString();
     final children = <Widget>[];
     if (path != null && path.isNotEmpty) {
@@ -2922,37 +2911,38 @@ class _ToolRowState extends State<_ToolRow>
     ),
   );
 
-  Widget _keyValuePanel(NgColors c, Map<String, dynamic> values) => _scrollPanel(
-    c,
-    Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        for (final entry in values.entries)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 6),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  _toolHumanize(entry.key),
-                  style: NgType.caption.copyWith(color: c.textMuted),
-                ),
-                const SizedBox(height: 2),
-                SelectionArea(
-                  child: Text(
-                    _clipToolText(_toolValueText(entry.value)),
-                    style: NgType.code.copyWith(
-                      color: c.text2,
-                      fontSize: 11.5,
+  Widget _keyValuePanel(NgColors c, Map<String, dynamic> values) =>
+      _scrollPanel(
+        c,
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            for (final entry in values.entries)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 6),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      _toolHumanize(entry.key),
+                      style: NgType.caption.copyWith(color: c.textMuted),
                     ),
-                  ),
+                    const SizedBox(height: 2),
+                    SelectionArea(
+                      child: Text(
+                        _clipToolText(_toolValueText(entry.value)),
+                        style: NgType.code.copyWith(
+                          color: c.text2,
+                          fontSize: 11.5,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
-              ],
-            ),
-          ),
-      ],
-    ),
-  );
+              ),
+          ],
+        ),
+      );
 
   Widget _commandPanel(NgColors c, String command) => Container(
     width: double.infinity,
@@ -2991,25 +2981,22 @@ class _ToolRowState extends State<_ToolRow>
     ),
   );
 
-  Widget _scrollPanel(
-    NgColors c,
-    Widget child, {
-    double maxHeight = 240,
-  }) => Container(
-    width: double.infinity,
-    margin: const EdgeInsets.only(bottom: 6),
-    decoration: BoxDecoration(
-      color: c.well,
-      borderRadius: BorderRadius.circular(NgRadii.sm),
-    ),
-    child: ConstrainedBox(
-      constraints: BoxConstraints(maxHeight: maxHeight),
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.all(10),
-        child: child,
-      ),
-    ),
-  );
+  Widget _scrollPanel(NgColors c, Widget child, {double maxHeight = 240}) =>
+      Container(
+        width: double.infinity,
+        margin: const EdgeInsets.only(bottom: 6),
+        decoration: BoxDecoration(
+          color: c.well,
+          borderRadius: BorderRadius.circular(NgRadii.sm),
+        ),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxHeight: maxHeight),
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(10),
+            child: child,
+          ),
+        ),
+      );
 
   Widget? _resultMeta(NgColors c, Map<String, dynamic>? result) {
     if (result == null) return null;
@@ -3117,9 +3104,7 @@ String? _terminalOutput(NgTool t, Map<String, dynamic>? result) {
 }
 
 bool _isPatchTool(String name) =>
-    name == 'patch' ||
-    name.contains('apply_patch') ||
-    name.contains('diff');
+    name == 'patch' || name.contains('apply_patch') || name.contains('diff');
 
 bool _isWriteTool(String name) =>
     name == 'write_file' ||
@@ -3185,8 +3170,7 @@ List<_DiffRow> _diffRows(String diff) {
         raw.startsWith('+++ ')) {
       continue;
     }
-    if (raw.startsWith('*** Begin Patch') ||
-        raw.startsWith('*** End Patch')) {
+    if (raw.startsWith('*** Begin Patch') || raw.startsWith('*** End Patch')) {
       continue;
     }
     if (raw.startsWith('*** Update File:') ||
@@ -3318,9 +3302,7 @@ String _toolHumanize(String name) {
   if (n.contains('read')) {
     return (icon: Icons.description_outlined, label: 'Read');
   }
-  if (n.contains('write') ||
-      n.contains('edit') ||
-      n.contains('replace')) {
+  if (n.contains('write') || n.contains('edit') || n.contains('replace')) {
     return (icon: Icons.edit_outlined, label: 'Write');
   }
   if (n.contains('search') || n.contains('grep') || n.contains('find')) {

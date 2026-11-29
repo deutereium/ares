@@ -21,7 +21,8 @@ import 'package:flutter/material.dart';
 import '../services/connection_manager.dart';
 import '../services/projects_root_preference.dart';
 import '../services/projects_root_resolver.dart';
-import '../theme/hermes_theme.dart';
+import '../../nextgen/theme/nextgen_theme.dart';
+import '../../nextgen/ui/widgets.dart';
 
 import 'package:hermes_android/core/l10n/l10n.dart';
 
@@ -190,18 +191,18 @@ class _ProjectsRootSettingsCardState extends State<ProjectsRootSettingsCard> {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final tokens = HermesTokens.of(context);
+    final c = NgColors.of(context);
     final resolution = _resolution;
 
     final List<Widget> children = [
       Text(
         l10n.projects_root_title,
-        style: const TextStyle(fontWeight: FontWeight.bold),
+        style: NgType.label.copyWith(color: c.text),
       ),
       const SizedBox(height: 4),
       Text(
         l10n.projects_root_description,
-        style: TextStyle(color: tokens.muted),
+        style: NgType.caption.copyWith(color: c.text3),
       ),
       const SizedBox(height: 12),
     ];
@@ -222,7 +223,7 @@ class _ProjectsRootSettingsCardState extends State<ProjectsRootSettingsCard> {
         Text(
           l10n.projects_root_unsupported,
           key: const Key('projects-root-unsupported'),
-          style: TextStyle(color: tokens.muted),
+          style: NgType.caption.copyWith(color: c.text3),
         ),
       );
     } else if (resolution == null ||
@@ -231,7 +232,7 @@ class _ProjectsRootSettingsCardState extends State<ProjectsRootSettingsCard> {
         Text(
           l10n.projects_root_unavailable,
           key: const Key('projects-root-unavailable'),
-          style: TextStyle(color: tokens.muted),
+          style: NgType.caption.copyWith(color: c.text3),
         ),
         const SizedBox(height: 8),
         Align(
@@ -249,24 +250,24 @@ class _ProjectsRootSettingsCardState extends State<ProjectsRootSettingsCard> {
       children.addAll([
         Row(
           children: [
-            Icon(Icons.lock_outline, size: 16, color: tokens.muted),
+            Icon(Icons.lock_outline, size: 16, color: c.text3),
             const SizedBox(width: 6),
             Text(
               l10n.projects_root_locked_title,
               key: const Key('projects-root-locked'),
-              style: TextStyle(color: tokens.muted),
+              style: NgType.caption.copyWith(color: c.text3),
             ),
           ],
         ),
         const SizedBox(height: 6),
         SelectableText(
           resolution.path!,
-          style: tokens.typography.mono.copyWith(color: tokens.onSurface),
+          style: NgType.code.copyWith(color: c.text),
         ),
         const SizedBox(height: 6),
         Text(
           l10n.projects_root_locked_explanation,
-          style: TextStyle(color: tokens.muted),
+          style: NgType.caption.copyWith(color: c.text3),
         ),
       ]);
     } else {
@@ -310,14 +311,15 @@ class _ProjectsRootSettingsCardState extends State<ProjectsRootSettingsCard> {
           Text(
             l10n.projects_root_saved,
             key: const Key('projects-root-saved'),
-            style: TextStyle(color: tokens.muted),
+            style: NgType.caption.copyWith(color: c.text3),
           ),
         ],
       ]);
     }
 
-    return Card(
+    return NgCard(
       key: const Key('projects-root-card'),
+      padding: EdgeInsets.zero,
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(

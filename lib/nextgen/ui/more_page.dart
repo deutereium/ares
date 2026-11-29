@@ -272,7 +272,10 @@ class _NgArchivedPageState extends State<NgArchivedPage> {
               body: _error,
             )
           : rows == null
-          ? const Center(child: CircularProgressIndicator())
+          ? const NgSkeletonList(
+              rows: 6,
+              padding: EdgeInsets.fromLTRB(16, 8, 16, 8),
+            )
           : rows.isEmpty
           ? NgEmpty(
               icon: Icons.archive_outlined,

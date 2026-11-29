@@ -1,6 +1,7 @@
 // NextGen design tokens: graphite surfaces that step up in lightness instead
 // of casting shadows, one accent, generous radii and Geist-sized type.
 // Colour values follow Kyllene's "modern" palette (MIT).
+import 'package:flutter/cupertino.dart' show CupertinoPageTransitionsBuilder;
 import 'package:flutter/material.dart';
 
 import '../../core/theme/hermes_theme.dart';
@@ -407,6 +408,16 @@ ThemeData nextGenTheme(Brightness brightness, NextGenLook look) {
     primaryTextTheme: textTheme,
     extensions: extensions,
     splashFactory: InkSparkle.splashFactory,
+    pageTransitionsTheme: const PageTransitionsTheme(
+      builders: {
+        TargetPlatform.android: FadeForwardsPageTransitionsBuilder(),
+        TargetPlatform.fuchsia: FadeForwardsPageTransitionsBuilder(),
+        TargetPlatform.linux: FadeForwardsPageTransitionsBuilder(),
+        TargetPlatform.windows: FadeForwardsPageTransitionsBuilder(),
+        TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
+        TargetPlatform.macOS: CupertinoPageTransitionsBuilder(),
+      },
+    ),
     appBarTheme: AppBarTheme(
       backgroundColor: c.background,
       surfaceTintColor: Colors.transparent,

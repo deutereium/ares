@@ -558,6 +558,85 @@ class NgEmpty extends StatelessWidget {
   }
 }
 
+/// A pulsing placeholder block used while content loads.
+class NgSkeleton extends StatefulWidget {
+  const NgSkeleton({
+    super.key,
+    this.height = 14,
+    this.width,
+    this.radius = NgRadii.sm,
+  });
+
+  final double height;
+  final double? width;
+  final double radius;
+
+  @override
+  State<NgSkeleton> createState() => _NgSkeletonState();
+}
+
+class _NgSkeletonState extends State<NgSkeleton>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _pulse = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1100),
+  )..repeat(reverse: true);
+
+  @override
+  void dispose() {
+    _pulse.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = NgColors.of(context);
+    return AnimatedBuilder(
+      animation: _pulse,
+      builder: (context, _) => Container(
+        width: widget.width,
+        height: widget.height,
+        decoration: BoxDecoration(
+          color: Color.lerp(c.surface2, c.surface3, _pulse.value),
+          borderRadius: BorderRadius.circular(widget.radius),
+        ),
+      ),
+    );
+  }
+}
+
+/// A stack of pulsing rows, sized like the list they stand in for.
+class NgSkeletonList extends StatelessWidget {
+  const NgSkeletonList({
+    super.key,
+    this.rows = 6,
+    this.height = 56,
+    this.padding = const EdgeInsets.fromLTRB(10, 6, 10, 6),
+    this.gap = 6,
+  });
+
+  final int rows;
+  final double height;
+  final EdgeInsetsGeometry padding;
+  final double gap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: padding,
+      child: Column(
+        children: [
+          for (var i = 0; i < rows; i++)
+            Padding(
+              padding: EdgeInsets.only(bottom: i == rows - 1 ? 0 : gap),
+              child: NgSkeleton(height: height, radius: NgRadii.md),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
 /// A rounded bottom sheet in NextGen colours.
 Future<T?> showNgSheet<T>(
   BuildContext context, {

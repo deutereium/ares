@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import '../services/connection_manager.dart';
 import '../services/mobile_push_service.dart';
 import '../services/notification_prefs.dart';
+import '../../nextgen/theme/nextgen_theme.dart';
+import '../../nextgen/ui/widgets.dart';
 import 'markdown_link_handler.dart';
 
 /// Explicit opt-in, deliberately separate from local notification preferences.
@@ -140,6 +142,7 @@ class _MobilePushSettingsState extends State<MobilePushSettings> {
   @override
   Widget build(BuildContext context) {
     if (!service.supported) return const SizedBox.shrink();
+    final c = NgColors.of(context);
     final on = service.enabled || service.enabling;
     final boundId = service.enabling
         ? service.pendingConnectionId
@@ -153,8 +156,9 @@ class _MobilePushSettingsState extends State<MobilePushSettings> {
         : 'Status: $rawStatus';
     return ValueListenableBuilder<NotificationPrefs>(
       valueListenable: notificationPrefs,
-      builder: (context, prefs, _) => Card(
+      builder: (context, prefs, _) => NgCard(
         key: const Key('mobile-push-card'),
+        padding: EdgeInsets.zero,
         child: Padding(
           padding: const EdgeInsets.all(16),
           child: Column(
@@ -165,12 +169,16 @@ class _MobilePushSettingsState extends State<MobilePushSettings> {
                 child: SwitchListTile(
                   key: const Key('mobile-push-switch'),
                   contentPadding: EdgeInsets.zero,
-                  title: const Text('Background notifications'),
+                  title: Text(
+                    'Background notifications',
+                    style: NgType.label.copyWith(color: c.text),
+                  ),
                   subtitle: Text(
                     another
                         ? 'Bound to ${boundLabel ?? 'another saved connection'} '
                               '— revoke that binding below before enabling for ${widget.connection.label}'
                         : 'Private server activity for ${widget.connection.label}',
+                    style: NgType.caption.copyWith(color: c.text3),
                   ),
                   value: on && !another,
                   // Opt-out stays actionable through capabilities, permission, native
@@ -187,7 +195,11 @@ class _MobilePushSettingsState extends State<MobilePushSettings> {
                         ),
                 ),
               ),
-              Text(statusText, key: const Key('mobile-push-status')),
+              Text(
+                statusText,
+                key: const Key('mobile-push-status'),
+                style: NgType.bodySmall.copyWith(color: c.text2),
+              ),
               if (busy) ...[
                 const SizedBox(height: 8),
                 const LinearProgressIndicator(),
@@ -199,13 +211,15 @@ class _MobilePushSettingsState extends State<MobilePushSettings> {
                       ? 'Bound to another saved connection ($boundLabel). Disable and revoke that binding before enabling for this connection.'
                       : 'Bound to another saved connection. Disable and revoke that binding before enabling for this connection.',
                   key: const Key('mobile-push-another-warning'),
+                  style: NgType.bodySmall.copyWith(color: c.warning),
                 ),
               ],
               if (service.enabled && !another && !prefs.enabled) ...[
                 const SizedBox(height: 8),
-                const Text(
+                Text(
                   'Local notifications are turned off above. Background notification consent is unchanged, but ordinary background activity hints are muted until "Enable notifications" is turned on.',
-                  key: Key('mobile-push-local-mute-warning'),
+                  key: const Key('mobile-push-local-mute-warning'),
+                  style: NgType.bodySmall.copyWith(color: c.text3),
                 ),
               ],
               if (service.enabled &&
@@ -214,21 +228,24 @@ class _MobilePushSettingsState extends State<MobilePushSettings> {
                 const SizedBox(height: 8),
                 Text(
                   'Legacy subscription: ${service.sessionIds.length} selected session(s) only. It will not expand automatically. Turn off, then on to opt in to server-authorized sessions.',
+                  style: NgType.bodySmall.copyWith(color: c.text3),
                 ),
               ],
               if (service.enabled &&
                   !another &&
                   service.sessionScope == 'authorized') ...[
                 const SizedBox(height: 8),
-                const Text(
+                Text(
                   'Bound only to this saved connection and profile. Session access follows current server authorization.',
+                  style: NgType.bodySmall.copyWith(color: c.text3),
                 ),
               ],
               if (service.pendingRevocations > 0) ...[
                 const SizedBox(height: 8),
-                const Text(
+                Text(
                   'Server revocation pending. Local delivery is off; retry while the original saved login is available.',
-                  key: Key('mobile-push-revocation-pending'),
+                  key: const Key('mobile-push-revocation-pending'),
+                  style: NgType.bodySmall.copyWith(color: c.warning),
                 ),
               ],
               if (message ?? availability?.error ?? service.error
@@ -237,7 +254,7 @@ class _MobilePushSettingsState extends State<MobilePushSettings> {
                 Text(
                   text,
                   key: const Key('mobile-push-error'),
-                  style: TextStyle(color: Theme.of(context).colorScheme.error),
+                  style: NgType.bodySmall.copyWith(color: c.danger),
                 ),
               ],
               const SizedBox(height: 8),
@@ -262,29 +279,62 @@ class _MobilePushSettingsState extends State<MobilePushSettings> {
                     ),
                 ],
               ),
-              const Text(
-                'Refresh / retry rechecks availability after server setup; it cannot install the companion. Enabling notifications remains a separate choice.',
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Text(
+                  'Refresh / retry rechecks availability after server setup; it cannot install the companion. Enabling notifications remains a separate choice.',
+                  style: NgType.caption.copyWith(color: c.text3),
+                ),
               ),
-              const Text(
-                'Background notifications require a separately installed and enabled server-side mobile-push companion. Android cannot install it. Updating the APK alone does not set up the server.',
+              Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: Text(
+                  'Background notifications require a separately installed and enabled server-side mobile-push companion. Android cannot install it. Updating the APK alone does not set up the server.',
+                  style: NgType.caption.copyWith(color: c.text3),
+                ),
               ),
-              TextButton.icon(
-                onPressed: () => openMarkdownWebLink(context, _serverSetupGuide),
-                icon: const Icon(Icons.open_in_new),
-                label: const Text('Server setup guide'),
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: TextButton.icon(
+                  onPressed: () =>
+                      openMarkdownWebLink(context, _serverSetupGuide),
+                  icon: const Icon(Icons.open_in_new, size: 16),
+                  label: const Text('Server setup guide'),
+                ),
               ),
-              const Text(
-                'Enable to request Android notification permission and share this installation’s endpoint and encryption keys with this server. Encrypted activity hints contain no chat content. Only sessions authorized by your server login are included.',
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Text(
+                  'Enable to request Android notification permission and share this installation’s endpoint and encryption keys with this server. Encrypted activity hints contain no chat content. Only sessions authorized by your server login are included.',
+                  style: NgType.caption.copyWith(color: c.text3),
+                ),
               ),
-              const Text(
-                'Built-in delivery uses Google’s push transport and needs Google Play Services, but includes no Firebase SDK. An optional UnifiedPush distributor can be used instead. Delivery is best-effort; reopen Hermes to reconcile.',
+              Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: Text(
+                  'Built-in delivery uses Google’s push transport and needs Google Play Services, but includes no Firebase SDK. An optional UnifiedPush distributor can be used instead. Delivery is best-effort; reopen Hermes to reconcile.',
+                  style: NgType.caption.copyWith(color: c.text3),
+                ),
               ),
+              const SizedBox(height: 4),
               ExpansionTile(
                 tilePadding: EdgeInsets.zero,
-                title: const Text('Advanced transport'),
+                childrenPadding: const EdgeInsets.only(bottom: 8),
+                iconColor: c.text3,
+                collapsedIconColor: c.text3,
+                shape: const RoundedRectangleBorder(),
+                collapsedShape: const RoundedRectangleBorder(),
+                title: Text(
+                  'Advanced transport',
+                  style: NgType.label.copyWith(color: c.text),
+                ),
                 children: [
-                  const Text(
-                    'Automatic preserves an existing distributor choice, otherwise uses built-in Google delivery when available. Disable before changing transport.',
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 10),
+                    child: Text(
+                      'Automatic preserves an existing distributor choice, otherwise uses built-in Google delivery when available. Disable before changing transport.',
+                      style: NgType.caption.copyWith(color: c.text3),
+                    ),
                   ),
                   DropdownButtonFormField<String>(
                     key: ValueKey(distributor),
@@ -327,8 +377,12 @@ class _MobilePushSettingsState extends State<MobilePushSettings> {
                           ),
                   ),
                   if (transports.isEmpty)
-                    const Text(
-                      'No available transport detected. Built-in delivery needs Google Play Services; without it, install and configure a UnifiedPush distributor, then refresh.',
+                    Padding(
+                      padding: const EdgeInsets.only(top: 8),
+                      child: Text(
+                        'No available transport detected. Built-in delivery needs Google Play Services; without it, install and configure a UnifiedPush distributor, then refresh.',
+                        style: NgType.caption.copyWith(color: c.text3),
+                      ),
                     ),
                 ],
               ),

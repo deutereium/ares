@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../services/config_backup.dart';
 import '../services/config_backup_service.dart';
+import '../../nextgen/theme/nextgen_theme.dart';
+import '../../nextgen/ui/widgets.dart';
 
 import 'package:hermes_android/core/l10n/l10n.dart';
 
@@ -392,7 +394,9 @@ class _ConfigBackupCardState extends State<ConfigBackupCard> {
 
   @override
   Widget build(BuildContext context) {
-    return Card(
+    final c = NgColors.of(context);
+    return NgCard(
+      padding: EdgeInsets.zero,
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
@@ -400,14 +404,11 @@ class _ConfigBackupCardState extends State<ConfigBackupCard> {
           children: [
             Row(
               children: [
-                Icon(
-                  Icons.settings_backup_restore,
-                  color: Theme.of(context).colorScheme.primary,
-                ),
+                Icon(Icons.settings_backup_restore, color: c.accent),
                 const SizedBox(width: 8),
                 Text(
                   context.l10n.backup_restore,
-                  style: Theme.of(context).textTheme.titleSmall,
+                  style: NgType.label.copyWith(color: c.text),
                 ),
               ],
             ),
@@ -416,9 +417,7 @@ class _ConfigBackupCardState extends State<ConfigBackupCard> {
               context
                   .l10n
                   .save_your_connections_and_settings_to_an_encrypted_file_then,
-              style: TextStyle(
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
-              ),
+              style: NgType.caption.copyWith(color: c.text3),
             ),
             const SizedBox(height: 16),
             if (_busy)
@@ -453,7 +452,7 @@ class _ConfigBackupCardState extends State<ConfigBackupCard> {
               Text(
                 _status!,
                 key: const Key('config_backup_status'),
-                style: TextStyle(color: Theme.of(context).colorScheme.primary),
+                style: NgType.caption.copyWith(color: c.accentText),
               ),
             ],
             if (_error != null) ...[
@@ -461,7 +460,7 @@ class _ConfigBackupCardState extends State<ConfigBackupCard> {
               Text(
                 _error!,
                 key: const Key('config_backup_error'),
-                style: TextStyle(color: Theme.of(context).colorScheme.error),
+                style: NgType.caption.copyWith(color: c.danger),
               ),
             ],
           ],
