@@ -30,7 +30,6 @@ class NgBotsPane extends StatefulWidget {
 class _NgBotsPaneState extends State<NgBotsPane> {
   @override
   Widget build(BuildContext context) {
-    final c = NgColors.of(context);
     final model = widget.model;
     return AnimatedBuilder(
       animation: model,
@@ -50,11 +49,11 @@ class _NgBotsPaneState extends State<NgBotsPane> {
         final groups = model.filteredGroups;
         final sections = model.botSections;
         final empty = groups.isEmpty && sections.isEmpty;
-        return ListView(
-          key: const Key('ng-bots-list'),
-          padding: const EdgeInsets.only(bottom: 96),
-          children: [
-            if (empty)
+        if (empty) {
+          return ListView(
+            key: const Key('ng-bots-list'),
+            padding: const EdgeInsets.only(bottom: 96),
+            children: [
               Padding(
                 padding: const EdgeInsets.all(24),
                 child: NgEmpty(
@@ -63,38 +62,148 @@ class _NgBotsPaneState extends State<NgBotsPane> {
                   body: ngL.ng_search_bots,
                 ),
               ),
-            if (groups.isNotEmpty) ...[
-              _sectionHeader(Icons.groups_outlined, ngL.ng_group_chats, groups.length),
-              for (final group in groups)
-                _GroupRow(
-                  group: group,
-                  onTap: () => widget.onOpenGroup(group),
-                  onManage: () => _manageGroup(group),
-                ),
             ],
-            for (final entry in sections.entries) ...[
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 14, 16, 6),
+          );
+        }
+
+        final searching = model.query.isNotEmpty;
+        final leading = (groups.isNotEmpty ? 1 : 0) + groups.length;
+        final items = <Widget>[
+          if (groups.isNotEmpty)
+            KeyedSubtree(
+              key: const ValueKey('ng-bots-groups-header'),
+              child: _sectionHeader(
+                Icons.groups_outlined,
+                ngL.ng_group_chats,
+                groups.length,
+              ),
+            ),
+          for (final group in groups)
+            KeyedSubtree(
+              key: ValueKey('ng-bots-group-${group.id}'),
+              child: _GroupRow(
+                group: group,
+                onTap: () => widget.onOpenGroup(group),
+                onManage: () => _manageGroup(group),
+              ),
+            ),
+          for (final (sectionIndex, entry) in sections.entries.indexed)
+            KeyedSubtree(
+              key: ValueKey('ng-bots-folder-item-${entry.key}'),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _folderHeader(
+                    name: entry.key,
+                    count: entry.value.length,
+                    collapsed:
+                        !searching && model.isSectionCollapsed(entry.key),
+                    searching: searching,
+                    itemIndex: leading + sectionIndex,
+                  ),
+                  if (searching || !model.isSectionCollapsed(entry.key))
+                    for (final bot in entry.value)
+                      _BotRow(
+                        bot: bot,
+                        bytes: model.avatarBytes(bot.name),
+                        unread: model.isBotUnread(bot.name),
+                        running: model.isRunning(bot),
+                        onTap: () => widget.onOpenBot(bot),
+                        onManage: () => _manageBot(bot),
+                      ),
+                ],
+              ),
+            ),
+        ];
+        if (sections.isEmpty) {
+          return ListView(
+            key: const Key('ng-bots-list'),
+            padding: const EdgeInsets.only(bottom: 96),
+            children: items,
+          );
+        }
+        return ReorderableListView.builder(
+          key: const Key('ng-bots-list'),
+          padding: const EdgeInsets.only(bottom: 96),
+          buildDefaultDragHandles: false,
+          itemCount: items.length,
+          onReorderItem: _reorderSections,
+          itemBuilder: (context, index) => items[index],
+        );
+      },
+    );
+  }
+
+  void _reorderSections(int oldIndex, int newIndex) {
+    final model = widget.model;
+    final groups = model.filteredGroups;
+    final leading = (groups.isNotEmpty ? 1 : 0) + groups.length;
+    final sections = model.botSections.keys.toList();
+    final from = oldIndex - leading;
+    if (from < 0 || from >= sections.length) return;
+    if (sections[from] == 'unassigned') return;
+    var to = newIndex - leading;
+    if (to < 0) to = 0;
+    model.reorderSection(from, to);
+  }
+
+  Widget _folderHeader({
+    required String name,
+    required int count,
+    required bool collapsed,
+    required bool searching,
+    required int itemIndex,
+  }) {
+    final c = NgColors.of(context);
+    final unassigned = name == 'unassigned';
+    final label = unassigned ? ngL.ng_unassigned : name;
+    final canReorder = !unassigned && !searching;
+    return Semantics(
+      button: true,
+      expanded: !collapsed,
+      child: InkWell(
+        key: Key('ng-bots-folder-$name'),
+        onTap: searching ? null : () => widget.model.toggleSection(name),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(12, 12, 8, 6),
+          child: Row(
+            children: [
+              Icon(
+                collapsed ? Icons.chevron_right : Icons.expand_more,
+                size: 16,
+                color: c.text3,
+              ),
+              const SizedBox(width: 4),
+              Icon(
+                unassigned ? Icons.folder_off_outlined : Icons.folder_outlined,
+                size: 15,
+                color: c.text3,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
                 child: Text(
-                  entry.key == 'unassigned' ? ngL.ng_unassigned : entry.key,
+                  label.toUpperCase(),
                   style: NgType.caption.copyWith(color: c.text3),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
               ),
-              for (final bot in entry.value)
-                _BotRow(
-                  bot: bot,
-                  bytes: model.avatarBytes(bot.name),
-                  unread: model.isBotUnread(bot.name),
-                  running: model.isRunning(bot),
-                  onTap: () => widget.onOpenBot(bot),
-                  onManage: () => _manageBot(bot),
-                ),
+              Text('$count', style: NgType.caption.copyWith(color: c.text3)),
+              if (canReorder)
+                ReorderableDragStartListener(
+                  index: itemIndex,
+                  child: Padding(
+                    padding: const EdgeInsets.only(left: 4),
+                    child: Icon(Icons.drag_handle, size: 16, color: c.text3),
+                  ),
+                )
+              else
+                const SizedBox(width: 16),
             ],
-          ],
-        );
-      },
+          ),
+        ),
+      ),
     );
   }
 

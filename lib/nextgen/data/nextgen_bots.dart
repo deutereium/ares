@@ -124,17 +124,46 @@ class NgGroupChat {
 
 class NgBotsModel extends ChangeNotifier {
   NgBotsModel(this.scope) {
+    _sectionOrder = _readSectionOrder(scope);
     _restoreCache();
   }
 
   NgScope scope;
+
+  static List<String> _readSectionOrder(NgScope scope) {
+    try {
+      final raw = scope.prefs.getStringList(_sectionOrderKey(scope));
+      if (raw == null) return const [];
+      final seen = <String>{};
+      return [
+        for (final name in raw)
+          if (name.trim().isNotEmpty && seen.add(name)) name,
+      ];
+    } catch (_) {
+      return const [];
+    }
+  }
 
   static String _cacheKey(NgScope scope) =>
       'nextgen_bots_cache.${scope.connection.id}.'
       '${scope.connection.gatewayProfile ?? ''}.'
       '${scope.gateway.url.display}';
 
+  static String _sectionOrderKey(NgScope scope) =>
+      'nextgen_bots_section_order.${scope.connection.id}.'
+      '${scope.connection.gatewayProfile ?? ''}.'
+      '${scope.gateway.url.display}';
+
   static const _cacheVersion = 1;
+
+  /// This device's folder order for the current scope. Desktop keeps the
+  /// section list locally (bots are only filed by id); the same idea keeps the
+  /// NextGen folder order stable even as bots move in and out.
+  List<String> _sectionOrder = const [];
+
+  /// Folded folders for this visit. Never persisted: a fresh launch opens
+  /// every folder, as on Desktop.
+  final Set<String> _collapsedSections = <String>{};
 
   /// Rebuild the roster from the last raw `profiles.list`/`groups.list` rows
   /// so Bots has content on the first frame instead of waiting for the socket.
@@ -269,20 +298,64 @@ class NgBotsModel extends ChangeNotifier {
         .toList(growable: false);
   }
 
-  /// Section name -> bots, with named sections before Unassigned.
+  /// Folder names in the order the user arranged them. Named folders keep
+  /// their saved order; folders this device has not seen yet follow in name
+  /// order. Unassigned is not a folder and always comes last.
+  List<String> get sectionNames {
+    final present = <String>{
+      for (final bot in filteredBots)
+        if (bot.section != 'unassigned') bot.section,
+    };
+    final names = <String>[];
+    final seen = <String>{};
+    for (final name in _sectionOrder) {
+      if (present.contains(name) && seen.add(name)) names.add(name);
+    }
+    final extra = present.where((name) => !seen.contains(name)).toList()
+      ..sort();
+    return [...names, ...extra];
+  }
+
+  /// Section name -> bots, with named sections in their saved order before
+  /// Unassigned.
   Map<String, List<NgBot>> get botSections {
     final map = <String, List<NgBot>>{};
     for (final bot in filteredBots) {
       (map.putIfAbsent(bot.section, () => <NgBot>[])).add(bot);
     }
     final ordered = <String, List<NgBot>>{};
-    final named = map.keys.where((k) => k != 'unassigned').toList()..sort();
-    for (final key in named) {
-      ordered[key] = map[key]!;
+    for (final key in sectionNames) {
+      final bots = map[key];
+      if (bots != null) ordered[key] = bots;
     }
     final loose = map['unassigned'];
     if (loose != null) ordered['unassigned'] = loose;
     return ordered;
+  }
+
+  /// Whether [name] is folded for this visit.
+  bool isSectionCollapsed(String name) => _collapsedSections.contains(name);
+
+  /// Folds or unfolds [name] for this visit.
+  void toggleSection(String name) {
+    if (!_collapsedSections.remove(name)) _collapsedSections.add(name);
+    notifyListeners();
+  }
+
+  /// Moves the folder at [oldIndex] to [newIndex] among the named folders.
+  /// [newIndex] is the insertion index after the moved folder is removed.
+  /// Unassigned is not reorderable.
+  void reorderSection(int oldIndex, int newIndex) {
+    final names = sectionNames;
+    if (oldIndex < 0 || oldIndex >= names.length) return;
+    final target = newIndex.clamp(0, names.length - 1);
+    if (target == oldIndex) return;
+    final next = [...names];
+    final name = next.removeAt(oldIndex);
+    next.insert(target, name);
+    _sectionOrder = next;
+    unawaited(scope.prefs.setStringList(_sectionOrderKey(scope), next));
+    notifyListeners();
   }
 
   void startPolling() {
@@ -316,10 +389,12 @@ class NgBotsModel extends ChangeNotifier {
     _primedAvatars.clear();
     _watermarks.clear();
     _unread.clear();
+    _collapsedSections.clear();
     _unreadSeeded = false;
     _activeBot = null;
     _error = null;
     scope = next;
+    _sectionOrder = _readSectionOrder(next);
     _restoreCache();
     notifyListeners();
   }
