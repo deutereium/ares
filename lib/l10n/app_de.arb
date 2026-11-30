@@ -1492,6 +1492,7 @@
   "ng_in_use": "In Verwendung",
   "ng_appearance": "Aspecto",
   "ng_theme": "Design",
+  "ng_theme_style": "Designstil",
   "ng_system": "System",
   "ng_light": "Hell",
   "ng_dark": "Dunkel",

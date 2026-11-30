@@ -1492,6 +1492,7 @@
   "ng_in_use": "En uso",
   "ng_appearance": "Apariencia",
   "ng_theme": "Tema",
+  "ng_theme_style": "Estilo del tema",
   "ng_system": "Sistema",
   "ng_light": "Claro",
   "ng_dark": "Oscuro",

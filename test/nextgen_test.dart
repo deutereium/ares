@@ -353,15 +353,18 @@ void main() {
     final prefs = await SharedPreferences.getInstance();
     await NextGenPreferences.setAccent(prefs, NgAccent.green);
     await NextGenPreferences.setThemeMode(prefs, ThemeMode.dark);
+    await NextGenPreferences.setStyle(prefs, NgStyle.glass);
     await NextGenPreferences.pushRecentModel(prefs, 'a/b');
     await NextGenPreferences.pushRecentModel(prefs, 'c/d');
     await NextGenPreferences.pushRecentModel(prefs, 'a/b');
     NextGenPreferences.load(prefs);
     expect(NextGenLook.instance.accent, NgAccent.green);
     expect(NextGenLook.instance.themeMode, ThemeMode.dark);
+    expect(NextGenLook.instance.style, NgStyle.glass);
     expect(NextGenPreferences.recentModels(prefs), ['a/b', 'c/d']);
     await NextGenPreferences.setAccent(prefs, NgAccent.blue);
     await NextGenPreferences.setThemeMode(prefs, ThemeMode.system);
+    await NextGenPreferences.setStyle(prefs, NgStyle.graphite);
   });
 
   test('nextGenTheme keeps the classic tokens and adds NgColors', () {

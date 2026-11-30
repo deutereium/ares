@@ -180,6 +180,7 @@ class _NgGroupChatPageState extends State<NgGroupChatPage> {
               decoration: BoxDecoration(
                 color: mine ? c.userBubble : c.surface2,
                 borderRadius: BorderRadius.circular(NgRadii.md),
+                border: c.glass ? Border.all(color: c.stroke) : null,
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,

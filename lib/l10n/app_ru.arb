@@ -1492,6 +1492,7 @@
   "ng_in_use": "Используется",
   "ng_appearance": "Внешний вид",
   "ng_theme": "Тема",
+  "ng_theme_style": "Стиль темы",
   "ng_system": "Системная",
   "ng_light": "Светлая",
   "ng_dark": "Тёмная",

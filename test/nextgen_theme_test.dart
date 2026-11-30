@@ -49,6 +49,35 @@ void main() {
     });
   }
 
+  test('glass style uses translucent surfaces and stronger strokes', () {
+    final dark = NgColors.build(
+      Brightness.dark,
+      NgAccent.blue,
+      false,
+      true,
+      style: NgStyle.glass,
+    );
+    expect(dark.glass, isTrue);
+    expect(dark.background, const Color(0xFF08080A));
+    expect(dark.surface.a, lessThan(1));
+    expect(dark.userBubble.a, lessThan(1));
+    expect(dark.strokeStrong.a, greaterThan(dark.stroke.a));
+
+    final graphite = NgColors.build(
+      Brightness.dark,
+      NgAccent.blue,
+      false,
+      true,
+    );
+    expect(graphite.glass, isFalse);
+    expect(graphite.surface, const Color(0xFF16161A));
+
+    look.style = NgStyle.glass;
+    addTearDown(() => look.style = NgStyle.graphite);
+    final theme = nextGenTheme(Brightness.dark, look);
+    expect(theme.extension<NgColors>()!.glass, isTrue);
+  });
+
   testWidgets('bash fences render as a NextGen terminal transcript', (
     tester,
   ) async {

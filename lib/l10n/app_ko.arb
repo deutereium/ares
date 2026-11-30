@@ -1492,6 +1492,7 @@
   "ng_in_use": "사용 중",
   "ng_appearance": "모양",
   "ng_theme": "테마",
+  "ng_theme_style": "테마 스타일",
   "ng_system": "시스템",
   "ng_light": "라이트",
   "ng_dark": "다크",

@@ -77,6 +77,15 @@ final ValueNotifier<bool> nextGenTurnActive = ValueNotifier(false);
 /// The accents NextGen offers (Kyllene's palette: one blue, five others).
 enum NgAccent { blue, violet, green, orange, pink, teal }
 
+/// How NextGen paints its surfaces.
+enum NgStyle {
+  /// Solid graphite panels that step up in lightness (the original look).
+  graphite,
+
+  /// Translucent, lightly bordered panes over a near-black canvas.
+  glass,
+}
+
 /// Look-and-feel settings for NextGen, observed by its theme.
 class NextGenLook extends ChangeNotifier {
   NextGenLook._();
@@ -84,6 +93,7 @@ class NextGenLook extends ChangeNotifier {
 
   ThemeMode themeMode = ThemeMode.system;
   NgAccent accent = NgAccent.blue;
+  NgStyle style = NgStyle.graphite;
   bool pureBlack = false;
 
   /// Soft coloured light behind the top of each screen.
@@ -99,6 +109,7 @@ abstract final class NextGenPreferences {
   static const currentConnectionKey = 'nextgen_current_connection';
   static const themeModeKey = 'nextgen_theme_mode';
   static const accentKey = 'nextgen_accent';
+  static const styleKey = 'nextgen_style';
   static const pureBlackKey = 'nextgen_pure_black';
   static const glowKey = 'nextgen_glow';
   static const starredModelsKey = 'nextgen_starred_models';
@@ -150,6 +161,10 @@ abstract final class NextGenPreferences {
       (a) => a.name == prefs.getString(accentKey),
       orElse: () => NgAccent.blue,
     );
+    look.style = NgStyle.values.firstWhere(
+      (s) => s.name == prefs.getString(styleKey),
+      orElse: () => NgStyle.graphite,
+    );
     look.pureBlack = prefs.getBool(pureBlackKey) ?? false;
     look.glow = prefs.getBool(glowKey) ?? true;
   }
@@ -178,6 +193,11 @@ abstract final class NextGenPreferences {
   ) async {
     NextGenLook.instance._apply(() => NextGenLook.instance.accent = accent);
     await prefs.setString(accentKey, accent.name);
+  }
+
+  static Future<void> setStyle(SharedPreferences prefs, NgStyle style) async {
+    NextGenLook.instance._apply(() => NextGenLook.instance.style = style);
+    await prefs.setString(styleKey, style.name);
   }
 
   static Future<void> setPureBlack(SharedPreferences prefs, bool value) async {

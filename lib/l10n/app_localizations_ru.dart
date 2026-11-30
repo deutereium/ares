@@ -5387,6 +5387,9 @@ class AppLocalizationsRu extends AppLocalizations {
   String get ng_theme => 'Тема';
 
   @override
+  String get ng_theme_style => 'Стиль темы';
+
+  @override
   String get ng_system => 'Системная';
 
   @override

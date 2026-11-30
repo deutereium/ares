@@ -5160,6 +5160,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get ng_theme => '主题';
 
   @override
+  String get ng_theme_style => '主题风格';
+
+  @override
   String get ng_system => '跟随系统';
 
   @override
@@ -10901,6 +10904,9 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
 
   @override
   String get ng_theme => '主题';
+
+  @override
+  String get ng_theme_style => '主题风格';
 
   @override
   String get ng_system => '跟随系统';

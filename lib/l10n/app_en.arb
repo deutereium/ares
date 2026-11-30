@@ -2159,6 +2159,7 @@
   "ng_in_use": "In use",
   "ng_appearance": "Appearance",
   "ng_theme": "Theme",
+  "ng_theme_style": "Theme style",
   "ng_system": "System",
   "ng_light": "Light",
   "ng_dark": "Dark",

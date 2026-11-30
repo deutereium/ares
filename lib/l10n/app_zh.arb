@@ -1492,6 +1492,7 @@
   "ng_in_use": "使用中",
   "ng_appearance": "外观",
   "ng_theme": "主题",
+  "ng_theme_style": "主题风格",
   "ng_system": "跟随系统",
   "ng_light": "浅色",
   "ng_dark": "深色",

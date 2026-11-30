@@ -5403,6 +5403,9 @@ class AppLocalizationsFr extends AppLocalizations {
   String get ng_theme => 'Thème';
 
   @override
+  String get ng_theme_style => 'Style du thème';
+
+  @override
   String get ng_system => 'Système';
 
   @override

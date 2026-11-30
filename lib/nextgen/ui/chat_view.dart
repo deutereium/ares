@@ -1039,9 +1039,16 @@ class _NgChatViewState extends State<NgChatView> {
         padding: const EdgeInsets.fromLTRB(12, 4, 12, 10),
         child: Container(
           decoration: BoxDecoration(
-            color: c.input,
+            color: c.glass ? null : c.input,
+            gradient: c.glass
+                ? LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [c.glassTop, c.glassBottom],
+                  )
+                : null,
             borderRadius: BorderRadius.circular(NgRadii.xl),
-            border: Border.all(color: c.stroke),
+            border: Border.all(color: c.glass ? c.strokeStrong : c.stroke),
           ),
           padding: const EdgeInsets.fromLTRB(6, 4, 6, 6),
           child: Column(
@@ -1460,6 +1467,7 @@ class _UserBubble extends StatelessWidget {
                 decoration: BoxDecoration(
                   color: c.userBubble,
                   borderRadius: BorderRadius.circular(NgRadii.lg),
+                  border: c.glass ? Border.all(color: c.stroke) : null,
                 ),
                 child: SelectableText(
                   ngCapShown(item.text),

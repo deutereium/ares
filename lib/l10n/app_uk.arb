@@ -1631,6 +1631,7 @@
   "ng_in_use": "Використовується",
   "ng_appearance": "Вигляд",
   "ng_theme": "Тема",
+  "ng_theme_style": "Стиль теми",
   "ng_system": "Системна",
   "ng_light": "Світла",
   "ng_dark": "Темна",

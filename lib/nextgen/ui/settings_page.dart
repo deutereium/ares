@@ -304,6 +304,22 @@ class _NgSettingsPageState extends State<NgSettingsPage> {
                   ),
                   const SizedBox(height: 18),
                   Text(
+                    ngL.ng_theme_style,
+                    style: NgType.label.copyWith(color: c.text2),
+                  ),
+                  const SizedBox(height: 8),
+                  NgSegmented<NgStyle>(
+                    values: const [NgStyle.graphite, NgStyle.glass],
+                    selected: look.style,
+                    labelOf: (s) => switch (s) {
+                      NgStyle.graphite => 'Graphite',
+                      NgStyle.glass => 'Glass',
+                    },
+                    onChanged: (s) =>
+                        NextGenPreferences.setStyle(scope.prefs, s),
+                  ),
+                  const SizedBox(height: 18),
+                  Text(
                     ngL.ng_accent,
                     style: NgType.label.copyWith(color: c.text2),
                   ),

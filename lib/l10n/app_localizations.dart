@@ -9066,6 +9066,12 @@ abstract class AppLocalizations {
   /// **'Theme'**
   String get ng_theme;
 
+  /// No description provided for @ng_theme_style.
+  ///
+  /// In en, this message translates to:
+  /// **'Theme style'**
+  String get ng_theme_style;
+
   /// No description provided for @ng_system.
   ///
   /// In en, this message translates to:

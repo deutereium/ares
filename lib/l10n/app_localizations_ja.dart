@@ -5235,6 +5235,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get ng_theme => 'テーマ';
 
   @override
+  String get ng_theme_style => 'テーマスタイル';
+
+  @override
   String get ng_system => 'システム';
 
   @override

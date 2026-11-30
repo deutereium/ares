@@ -118,6 +118,34 @@ class NgCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = NgColors.of(context);
+    if (c.glass) {
+      final radius = BorderRadius.circular(NgRadii.xl);
+      return ClipRRect(
+        borderRadius: radius,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: color,
+            gradient: color == null
+                ? LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [c.glassTop, c.glassBottom],
+                  )
+                : null,
+            border: Border.fromBorderSide(
+              BorderSide(color: borderColor ?? c.strokeStrong),
+            ),
+          ),
+          child: Material(
+            color: Colors.transparent,
+            child: InkWell(
+              onTap: onTap,
+              child: Padding(padding: padding, child: child),
+            ),
+          ),
+        ),
+      );
+    }
     final radius = BorderRadius.circular(NgRadii.lg);
     return Material(
       color: color ?? c.surface,
@@ -244,36 +272,43 @@ class NgPill extends StatelessWidget {
       NgTone.warning => (c.warningSoft, c.warning),
       NgTone.danger => (c.dangerSoft, c.danger),
     };
-    return Material(
-      color: bg,
-      shape: const StadiumBorder(),
-      child: InkWell(
-        customBorder: const StadiumBorder(),
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (icon != null) ...[
-                Icon(icon, size: 14, color: fg),
-                const SizedBox(width: 5),
-              ],
-              Flexible(
-                child: Text(
-                  text,
-                  overflow: TextOverflow.ellipsis,
-                  style: NgType.caption.copyWith(
-                    color: fg,
-                    fontWeight: FontWeight.w500,
-                  ),
+    final content = InkWell(
+      customBorder: const StadiumBorder(),
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (icon != null) ...[
+              Icon(icon, size: 14, color: fg),
+              const SizedBox(width: 5),
+            ],
+            Flexible(
+              child: Text(
+                text,
+                overflow: TextOverflow.ellipsis,
+                style: NgType.caption.copyWith(
+                  color: fg,
+                  fontWeight: FontWeight.w500,
                 ),
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
+    if (c.glass) {
+      return DecoratedBox(
+        decoration: BoxDecoration(
+          color: bg,
+          borderRadius: BorderRadius.circular(NgRadii.full),
+          border: Border.all(color: c.strokeStrong),
+        ),
+        child: Material(color: Colors.transparent, child: content),
+      );
+    }
+    return Material(color: bg, shape: const StadiumBorder(), child: content);
   }
 }
 

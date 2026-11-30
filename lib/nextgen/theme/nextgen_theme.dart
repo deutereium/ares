@@ -109,6 +109,14 @@ class NgColors extends ThemeExtension<NgColors> {
   final Color warningSoft;
   final bool glow;
 
+  /// Whether surfaces use the translucent glass treatment instead of solid
+  /// graphite panels.
+  final bool glass;
+
+  /// The two stops of a glass pane's highlight gradient, top to bottom.
+  final Color glassTop;
+  final Color glassBottom;
+
   const NgColors({
     required this.background,
     required this.surface,
@@ -141,6 +149,9 @@ class NgColors extends ThemeExtension<NgColors> {
     required this.successSoft,
     required this.warningSoft,
     required this.glow,
+    this.glass = false,
+    required this.glassTop,
+    required this.glassBottom,
   });
 
   static NgColors? maybeOf(BuildContext context) =>
@@ -154,14 +165,54 @@ class NgColors extends ThemeExtension<NgColors> {
     Brightness brightness,
     NgAccent accent,
     bool pureBlack,
-    bool glow,
-  ) {
+    bool glow, {
+    NgStyle style = NgStyle.graphite,
+  }) {
     final a = _accentColors(accent, brightness);
+    final glass = style == NgStyle.glass;
     if (brightness == Brightness.light) {
       const danger = Color(0xFFCF222E);
       const success = Color(0xFF1A7F37);
       const warning = Color(0xFFB76E00);
       final line = const Color(0xFF0A0A1E);
+      if (glass) {
+        return NgColors(
+          background: const Color(0xFFEFF1F6),
+          surface: Colors.white.withValues(alpha: 0.68),
+          surface2: Colors.white.withValues(alpha: 0.82),
+          surface3: Colors.white.withValues(alpha: 0.95),
+          well: Colors.white.withValues(alpha: 0.55),
+          thumb: Colors.white,
+          sheet: const Color(0xF7FFFFFF),
+          input: Colors.white.withValues(alpha: 0.70),
+          sidebar: const Color(0xF7FFFFFF),
+          userBubble: a.accent,
+          onUserBubble: a.onAccent,
+          text: const Color(0xFF0A0A0C),
+          text2: const Color(0xFF27272A),
+          text3: const Color(0xFF6B6B75),
+          textMuted: const Color(0xFF8E8E98),
+          accent: a.accent,
+          onAccent: a.onAccent,
+          accentText: a.text,
+          accentSoft: a.soft,
+          inverse: const Color(0xFF0A0A0C),
+          onInverse: Colors.white,
+          stroke: line.withValues(alpha: 0.10),
+          strokeStrong: line.withValues(alpha: 0.18),
+          danger: danger,
+          success: success,
+          warning: warning,
+          memory: const Color(0xFF7C3AED),
+          dangerSoft: danger.withValues(alpha: 0.09),
+          successSoft: success.withValues(alpha: 0.10),
+          warningSoft: warning.withValues(alpha: 0.10),
+          glow: glow,
+          glass: true,
+          glassTop: Colors.white.withValues(alpha: 0.90),
+          glassBottom: Colors.white.withValues(alpha: 0.55),
+        );
+      }
       return NgColors(
         background: const Color(0xFFF7F7F9),
         surface: Colors.white,
@@ -194,11 +245,51 @@ class NgColors extends ThemeExtension<NgColors> {
         successSoft: success.withValues(alpha: 0.10),
         warningSoft: warning.withValues(alpha: 0.10),
         glow: glow,
+        glassTop: Colors.white,
+        glassBottom: Colors.white,
       );
     }
     const danger = Color(0xFFF85149);
     const success = Color(0xFF3FB950);
     const warning = Color(0xFFF5A524);
+    if (glass) {
+      return NgColors(
+        background: const Color(0xFF08080A),
+        surface: Colors.white.withValues(alpha: 0.045),
+        surface2: Colors.white.withValues(alpha: 0.07),
+        surface3: Colors.white.withValues(alpha: 0.10),
+        well: Colors.white.withValues(alpha: 0.03),
+        thumb: Colors.white.withValues(alpha: 0.16),
+        sheet: const Color(0xF2141418),
+        input: Colors.white.withValues(alpha: 0.04),
+        sidebar: const Color(0xF20B0B0E),
+        userBubble: Colors.white.withValues(alpha: 0.09),
+        onUserBubble: const Color(0xFFF4F4F6),
+        text: const Color(0xFFF4F4F6),
+        text2: const Color(0xFFD4D4D8),
+        text3: const Color(0xFF8A8A94),
+        textMuted: const Color(0xFF6B6B75),
+        accent: a.accent,
+        onAccent: a.onAccent,
+        accentText: a.text,
+        accentSoft: a.soft,
+        inverse: const Color(0xFFF4F4F6),
+        onInverse: const Color(0xFF0A0A0C),
+        stroke: Colors.white.withValues(alpha: 0.10),
+        strokeStrong: Colors.white.withValues(alpha: 0.18),
+        danger: danger,
+        success: success,
+        warning: warning,
+        memory: const Color(0xFFB69CFF),
+        dangerSoft: danger.withValues(alpha: 0.14),
+        successSoft: success.withValues(alpha: 0.13),
+        warningSoft: warning.withValues(alpha: 0.13),
+        glow: glow,
+        glass: true,
+        glassTop: Colors.white.withValues(alpha: 0.075),
+        glassBottom: Colors.white.withValues(alpha: 0.02),
+      );
+    }
     final bg = pureBlack ? Colors.black : const Color(0xFF0A0A0C);
     final surface = pureBlack
         ? const Color(0xFF111114)
@@ -235,6 +326,8 @@ class NgColors extends ThemeExtension<NgColors> {
       successSoft: success.withValues(alpha: 0.13),
       warningSoft: warning.withValues(alpha: 0.13),
       glow: glow,
+      glassTop: surface,
+      glassBottom: surface,
     );
   }
 
@@ -277,6 +370,9 @@ class NgColors extends ThemeExtension<NgColors> {
       successSoft: l(successSoft, other.successSoft),
       warningSoft: l(warningSoft, other.warningSoft),
       glow: t < 0.5 ? glow : other.glow,
+      glass: t < 0.5 ? glass : other.glass,
+      glassTop: l(glassTop, other.glassTop),
+      glassBottom: l(glassBottom, other.glassBottom),
     );
   }
 }
@@ -359,7 +455,13 @@ abstract final class NgType {
 /// leak Classic's gold accent and typography into a NextGen screen (text
 /// selection, FABs, segmented buttons, navigation chrome, and so on).
 ThemeData nextGenTheme(Brightness brightness, NextGenLook look) {
-  final c = NgColors.build(brightness, look.accent, look.pureBlack, look.glow);
+  final c = NgColors.build(
+    brightness,
+    look.accent,
+    look.pureBlack,
+    look.glow,
+    style: look.style,
+  );
   final base = hermesTheme(brightness);
   final scheme = base.colorScheme.copyWith(
     brightness: brightness,
@@ -521,8 +623,8 @@ ThemeData nextGenTheme(Brightness brightness, NextGenLook look) {
       elevation: 0,
       margin: EdgeInsets.zero,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(NgRadii.lg),
-        side: BorderSide(color: c.stroke),
+        borderRadius: BorderRadius.circular(c.glass ? NgRadii.xl : NgRadii.lg),
+        side: BorderSide(color: c.glass ? c.strokeStrong : c.stroke),
       ),
     ),
     dividerTheme: DividerThemeData(color: c.stroke, space: 1, thickness: 1),

@@ -5234,6 +5234,9 @@ class AppLocalizationsKo extends AppLocalizations {
   String get ng_theme => '테마';
 
   @override
+  String get ng_theme_style => '테마 스타일';
+
+  @override
   String get ng_system => '시스템';
 
   @override
