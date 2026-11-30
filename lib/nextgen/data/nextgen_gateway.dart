@@ -14,6 +14,7 @@ import '../../core/services/desktop_gateway_client.dart';
 import '../../core/services/hermes_sign_in.dart';
 import '../../core/services/ws_client.dart';
 import '../nextgen_l10n.dart';
+import 'ng_pets.dart';
 import 'nextgen_projects.dart';
 
 enum NgConnectionPhase {
@@ -76,9 +77,15 @@ class NextGenGateway extends ChangeNotifier {
   }
 
   NgProjects? _projects;
+  NgPets? _pets;
 
   NgProjects projects(SharedPreferences preferences) =>
       _projects ??= NgProjects(this, preferences);
+
+  /// One Pets authority per gateway, kept across page visits so the loaded
+  /// spritesheet and gallery stay in memory instead of being fetched again.
+  NgPets pets(SharedPreferences preferences) =>
+      _pets ??= NgPets(this, preferences);
 
   final SavedConnection connection;
   final GatewayUrl url;
@@ -633,6 +640,7 @@ class NextGenGateway extends ChangeNotifier {
   @override
   void dispose() {
     _projects?.close();
+    _pets?.dispose();
     stop();
     _disposed = true;
     for (final timer in _activityProbes.values) {

@@ -45,7 +45,11 @@ Future<void> openMediaFilePreview({
   if (existing != null) return existing;
   final completion = Completer<void>();
   _inlinePreviews[navigator] = completion.future;
-  final controller = AttachmentController(ref: ref, filesClient: filesClient);
+  final controller = AttachmentController(
+    ref: ref,
+    filesClient: filesClient,
+    cacheKey: (sourceIdentity ?? filesClient, ref.path, ref.filename),
+  );
   final route = attachmentPreviewRoute(
     context: context,
     controller: controller,
@@ -194,6 +198,11 @@ class _MediaArtifactCardState extends State<MediaArtifactCard> {
     _controller = AttachmentController(
       ref: widget.ref,
       filesClient: widget.filesClient,
+      cacheKey: (
+        widget.sourceIdentity ?? widget.filesClient,
+        widget.ref.path,
+        widget.ref.filename,
+      ),
     );
     _controller.addListener(_changed);
   }

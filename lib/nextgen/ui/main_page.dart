@@ -160,6 +160,13 @@ class _NgMainPageState extends State<_NgMainContent>
     }
     final sessions = _sessions;
     if (sessions == null) {
+      final tab = NextGenPreferences.sidebarTabName(scope.prefs);
+      if (tab != null) {
+        _sidebarTab = NgSidebarTab.values.firstWhere(
+          (value) => value.name == tab,
+          orElse: () => NgSidebarTab.sessions,
+        );
+      }
       _sessions = NgSessionsModel(scope)..isKnownRunning = _knownRunning;
       _bots = NgBotsModel(scope)..isKnownRunning = _knownRunning;
       _bots!.startPolling();
@@ -168,12 +175,24 @@ class _NgMainPageState extends State<_NgMainContent>
       final last =
           request?.sessionId ??
           NextGenPreferences.lastSession(scope.prefs, scope.connection.id);
+      var profile =
+          request?.sessionProfile ??
+          NextGenPreferences.lastSessionProfile(
+            scope.prefs,
+            scope.connection.id,
+          );
+      // A profile removed on the gateway must not restore a chat that would
+      // immediately fail; fall back to the connection's own profile.
+      if (request == null && profile != null) {
+        final known = cachedNgProfiles(scope);
+        if (known != null && !known.contains(profile)) profile = null;
+      }
       _openId(
         last,
         '',
         initial: true,
-        sessionProfile: request?.sessionProfile,
-        identity: _identityForProfile(request?.sessionProfile),
+        sessionProfile: profile,
+        identity: _identityForProfile(profile),
       );
       _listenForRequests(scope);
     } else {
@@ -285,17 +304,14 @@ class _NgMainPageState extends State<_NgMainContent>
         title: title,
         workingDirectory: workingDirectory,
         onCreated: (stored) {
-          // The saved last session is the connection's own chat. A chat on
-          // another profile must never restore there.
-          if (sessionProfile == null) {
-            unawaited(
-              NextGenPreferences.setLastSession(
-                scope.prefs,
-                scope.connection.id,
-                stored,
-              ),
-            );
-          }
+          unawaited(
+            NextGenPreferences.setLastSession(
+              scope.prefs,
+              scope.connection.id,
+              stored,
+              profile: sessionProfile,
+            ),
+          );
           if (identical(_chat, chat)) _sessions?.currentId = stored;
           // Move into the cache under the new stored id. A chat parked under
           // a draft key while its first send was still creating the session
@@ -349,12 +365,25 @@ class _NgMainPageState extends State<_NgMainContent>
     } else {
       unawaited(chat.open());
     }
-    // Only an ordinary chat belongs on the connection's own profile when the
-    // app reopens; restoring another profile's stored id there yields
-    // "session not found".
-    if (sessionProfile == null) {
+    // Remember both the chat and the profile it lives on, so a bot or
+    // other-profile chat reopens in the right place. A blank own-profile chat
+    // has nothing to reopen, so it still drops the stale id.
+    if (id != null) {
       unawaited(
-        NextGenPreferences.setLastSession(scope.prefs, scope.connection.id, id),
+        NextGenPreferences.setLastSession(
+          scope.prefs,
+          scope.connection.id,
+          id,
+          profile: sessionProfile,
+        ),
+      );
+    } else if (sessionProfile == null) {
+      unawaited(
+        NextGenPreferences.setLastSession(
+          scope.prefs,
+          scope.connection.id,
+          null,
+        ),
       );
     }
   }
@@ -871,6 +900,7 @@ class _NgMainPageState extends State<_NgMainContent>
   @override
   Widget build(BuildContext context) {
     final chat = _chat;
+    final prefs = NgScope.of(context).prefs;
     // Back opens the sidebar; back again with the sidebar open closes it.
     // Pushed pages (settings, scheduled...) still pop normally first.
     return PopScope(
@@ -902,7 +932,10 @@ class _NgMainPageState extends State<_NgMainContent>
           onOpenBot: _openBot,
           onOpenGroup: _openGroup,
           selectedTab: _sidebarTab,
-          onTabChanged: (tab) => setState(() => _sidebarTab = tab),
+          onTabChanged: (tab) {
+            setState(() => _sidebarTab = tab);
+            unawaited(NextGenPreferences.setSidebarTabName(prefs, tab.name));
+          },
         ),
         endDrawer: NgDestinationsSidebar(onDestination: _go),
         body: AnimatedSwitcher(

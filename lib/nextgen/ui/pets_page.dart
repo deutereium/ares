@@ -34,9 +34,10 @@ class _NgPetsPageState extends State<NgPetsPage> {
     super.didChangeDependencies();
     final scope = NgScope.of(context);
     if (_pets != null && identical(_gateway, scope.gateway)) return;
-    _pets?.dispose();
     _gateway = scope.gateway;
-    final pets = NgPets(scope.gateway, scope.prefs);
+    // Shared with the gateway: reopening Pets keeps the loaded sheet instead
+    // of rebuilding the controller (and re-reading it) from scratch.
+    final pets = scope.gateway.pets(scope.prefs);
     _pets = pets;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted && identical(_pets, pets)) pets.load();
@@ -46,7 +47,6 @@ class _NgPetsPageState extends State<NgPetsPage> {
   @override
   void dispose() {
     _search.dispose();
-    _pets?.dispose();
     super.dispose();
   }
 

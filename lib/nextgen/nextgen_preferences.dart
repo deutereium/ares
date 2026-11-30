@@ -104,7 +104,9 @@ abstract final class NextGenPreferences {
   static const starredModelsKey = 'nextgen_starred_models';
   static const recentModelsKey = 'nextgen_recent_models';
   static const sidebarRowsKey = 'nextgen_sidebar_rows';
+  static const sidebarTabKey = 'nextgen_sidebar_tab';
   static const lastSessionKeyPrefix = 'nextgen_last_session.';
+  static const lastSessionProfileKeyPrefix = 'nextgen_last_session_profile.';
 
   /// How many chat rows the sidebar shows before Load more.
   static const int defaultSidebarRows = 15;
@@ -126,6 +128,13 @@ abstract final class NextGenPreferences {
     sidebarRowsNotifier.value = rows;
     return prefs.setInt(sidebarRowsKey, rows);
   }
+
+  /// The sidebar tab last selected, so the drawer reopens where it was left.
+  static String? sidebarTabName(SharedPreferences prefs) =>
+      prefs.getString(sidebarTabKey);
+
+  static Future<void> setSidebarTabName(SharedPreferences prefs, String name) =>
+      prefs.setString(sidebarTabKey, name);
 
   /// Reads every NextGen preference into memory. Synchronous: the shared
   /// [SharedPreferences] instance is already loaded at startup.
@@ -201,11 +210,33 @@ abstract final class NextGenPreferences {
   static String? lastSession(SharedPreferences prefs, String connectionId) =>
       prefs.getString('$lastSessionKeyPrefix$connectionId');
 
+  /// The profile that chat lives on, so a bot or other-profile chat reopens
+  /// there instead of on the connection's default profile.
+  static String? lastSessionProfile(
+    SharedPreferences prefs,
+    String connectionId,
+  ) => prefs.getString('$lastSessionProfileKeyPrefix$connectionId');
+
   static Future<void> setLastSession(
     SharedPreferences prefs,
     String connectionId,
-    String? sessionId,
-  ) => sessionId == null
-      ? prefs.remove('$lastSessionKeyPrefix$connectionId')
-      : prefs.setString('$lastSessionKeyPrefix$connectionId', sessionId);
+    String? sessionId, {
+    String? profile,
+  }) async {
+    if (sessionId == null) {
+      await prefs.remove('$lastSessionKeyPrefix$connectionId');
+      await prefs.remove('$lastSessionProfileKeyPrefix$connectionId');
+      return;
+    }
+    await prefs.setString('$lastSessionKeyPrefix$connectionId', sessionId);
+    final scoped = profile?.trim();
+    if (scoped == null || scoped.isEmpty || scoped == 'default') {
+      await prefs.remove('$lastSessionProfileKeyPrefix$connectionId');
+    } else {
+      await prefs.setString(
+        '$lastSessionProfileKeyPrefix$connectionId',
+        scoped,
+      );
+    }
+  }
 }

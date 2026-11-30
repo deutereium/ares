@@ -3,6 +3,7 @@
 // pill composer (model chip, dictation, send/stop, steer or queue while busy).
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
@@ -11,6 +12,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:flutter_markdown/flutter_markdown.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../core/l10n/l10n.dart';
 import '../../core/parked_automotive.dart';
 import '../../core/models/attachment_draft.dart';
 import '../../core/services/connection_manager.dart';
@@ -1431,6 +1433,19 @@ class _UserBubble extends StatelessWidget {
                 style: NgType.caption.copyWith(color: c.text3),
               ),
             ),
+          if (item.attachments.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 6),
+              child: Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                alignment: WrapAlignment.end,
+                children: [
+                  for (final a in item.attachments)
+                    _UserAttachmentTile(key: ValueKey(a.id), draft: a),
+                ],
+              ),
+            ),
           if (item.text.isNotEmpty)
             GestureDetector(
               onLongPress: () {
@@ -1469,31 +1484,6 @@ class _UserBubble extends StatelessWidget {
                 ],
               ),
             ),
-          if (item.attachments.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.only(top: 6),
-              child: Wrap(
-                spacing: 6,
-                runSpacing: 6,
-                alignment: WrapAlignment.end,
-                children: [
-                  for (final a in item.attachments)
-                    NgPill(
-                      a.uploadProgress == null
-                          ? a.name
-                          : '${a.name} · ${ngL.ng_uploading_percent((a.uploadProgress! * 100).round())}',
-                      icon: a.status == AttachmentDraftStatus.failed
-                          ? Icons.error_outline
-                          : a.kind == AttachmentDraftKind.image
-                          ? Icons.image_outlined
-                          : Icons.attach_file,
-                      tone: a.status == AttachmentDraftStatus.failed
-                          ? NgTone.danger
-                          : NgTone.neutral,
-                    ),
-                ],
-              ),
-            ),
           if (item.time != null && !item.pending)
             Padding(
               padding: const EdgeInsets.only(top: 4, right: 4),
@@ -1524,6 +1514,155 @@ class _UserBubble extends StatelessWidget {
       ),
     );
   }
+}
+
+/// A file the user sent, shown above their message. Tapping opens the same
+/// preview the agent's deliveries use; the bytes come from the draft cache.
+class _UserAttachmentTile extends StatelessWidget {
+  const _UserAttachmentTile({super.key, required this.draft});
+
+  final AttachmentDraft draft;
+
+  bool get _isImage => draft.kind == AttachmentDraftKind.image;
+  bool get _uploading => draft.status == AttachmentDraftStatus.uploading;
+  bool get _failed => draft.status == AttachmentDraftStatus.failed;
+
+  Future<void> _open(BuildContext context) async {
+    if (draft.byteLength > maxAttachmentDownloadBytes) {
+      ngToast(context, context.l10n.attachment_preview_too_large);
+      return;
+    }
+    await openMediaFilePreview(
+      context: context,
+      filesClient: () => _LocalAttachmentSource(draft.cachedPath),
+      ref: MediaTagRef(path: draft.cachedPath, suggestedFilename: draft.name),
+      sourceIdentity: ('draft', draft.id),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = NgColors.of(context);
+    final tile = _isImage ? _image(c) : _file(c);
+    return Material(
+      color: c.surface2,
+      borderRadius: BorderRadius.circular(NgRadii.md),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: _uploading ? null : () => unawaited(_open(context)),
+        child: Opacity(opacity: _uploading ? 0.65 : 1, child: tile),
+      ),
+    );
+  }
+
+  Widget _image(NgColors c) => SizedBox(
+    width: 148,
+    height: 108,
+    child: Stack(
+      fit: StackFit.expand,
+      children: [
+        Image.file(
+          File(draft.cachedPath),
+          fit: BoxFit.cover,
+          cacheWidth: 480,
+          errorBuilder: (context, _, _) => ColoredBox(
+            color: c.well,
+            child: Icon(Icons.broken_image_outlined, color: c.text3),
+          ),
+        ),
+        if (_uploading)
+          ColoredBox(
+            color: Colors.black.withValues(alpha: 0.35),
+            child: Center(
+              child: SizedBox(
+                width: 22,
+                height: 22,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  value: draft.uploadProgress,
+                  color: Colors.white,
+                ),
+              ),
+            ),
+          ),
+        if (_failed)
+          const ColoredBox(
+            color: Colors.black38,
+            child: Center(
+              child: Icon(Icons.error_outline, color: Colors.white),
+            ),
+          ),
+      ],
+    ),
+  );
+
+  Widget _file(NgColors c) => ConstrainedBox(
+    constraints: const BoxConstraints(maxWidth: 240),
+    child: Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            _failed ? Icons.error_outline : Icons.attach_file,
+            size: 17,
+            color: _failed ? c.danger : c.text3,
+          ),
+          const SizedBox(width: 8),
+          Flexible(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  draft.name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: NgType.label.copyWith(color: c.text),
+                ),
+                if (_uploading)
+                  Text(
+                    ngL.ng_uploading_percent(
+                      ((draft.uploadProgress ?? 0) * 100).round(),
+                    ),
+                    style: NgType.caption.copyWith(color: c.text3),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
+/// Serves a composer draft's local cache file through the remote-file preview
+/// contract, so the chat bubble can reuse the full attachment viewer.
+class _LocalAttachmentSource implements RemoteFilesDataSource {
+  _LocalAttachmentSource(this.path);
+
+  final String path;
+
+  @override
+  Future<RemoteFileDownload> download(String path) async {
+    final bytes = await File(path).readAsBytes();
+    return RemoteFileDownload(
+      filename: path.split(Platform.pathSeparator).last,
+      bytes: bytes,
+    );
+  }
+
+  @override
+  Future<RemoteDirectory> defaultDirectory() =>
+      throw UnimplementedError('local attachment source');
+
+  @override
+  Future<List<RemoteFileEntry>> listDirectory(String path) =>
+      throw UnimplementedError('local attachment source');
+
+  @override
+  Future<RemoteTextPreview> readText(String path) =>
+      throw UnimplementedError('local attachment source');
 }
 
 /// Splits Markdown into (text, isCode) runs on fenced code blocks, keeping
@@ -1836,6 +1975,24 @@ class _AssistantBlockState extends State<_AssistantBlock> {
     if (!set.remove(index)) set.add(index);
   }
 
+  Widget _reasoningBody(NgColors c, String text) => Container(
+    width: double.infinity,
+    decoration: BoxDecoration(
+      color: c.well,
+      borderRadius: BorderRadius.circular(NgRadii.sm),
+    ),
+    child: ConstrainedBox(
+      constraints: const BoxConstraints(maxHeight: 240),
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(10),
+        child: Text(
+          text.trim(),
+          style: NgType.bodySmall.copyWith(color: c.text3),
+        ),
+      ),
+    ),
+  );
+
   Widget _reasoningRow(
     NgColors c,
     int index,
@@ -1849,10 +2006,7 @@ class _AssistantBlockState extends State<_AssistantBlock> {
       animate: animate,
       open: _openThinking.contains(index),
       onTap: () => setState(() => _toggle(_openThinking, index)),
-      child: Text(
-        part.text.trim(),
-        style: NgType.bodySmall.copyWith(color: c.text3),
-      ),
+      child: _reasoningBody(c, part.text),
     );
   }
 
@@ -1942,10 +2096,7 @@ class _AssistantBlockState extends State<_AssistantBlock> {
                 : ngL.ng_thought,
             open: _openThinking.contains(0),
             onTap: () => setState(() => _toggle(_openThinking, 0)),
-            child: Text(
-              item.reasoning.trim(),
-              style: NgType.bodySmall.copyWith(color: c.text3),
-            ),
+            child: _reasoningBody(c, item.reasoning),
           ),
         );
       }

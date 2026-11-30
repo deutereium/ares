@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:collection';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -42,6 +43,40 @@ typedef AttachmentFileShareHandler =
 typedef AttachmentFileSaveHandler =
     Future<String?> Function({required File file, required MediaTagRef ref});
 
+/// Bounded in-memory cache for downloaded preview bytes. Chat cards are rebuilt
+/// as the transcript scrolls, so without this a file the agent already sent is
+/// fetched again every time it comes back into view.
+class _AttachmentBytesCache {
+  _AttachmentBytesCache._();
+
+  static final instance = _AttachmentBytesCache._();
+  static const _maxBytes = 64 * 1024 * 1024;
+  static const _maxEntryBytes = 25 * 1024 * 1024;
+
+  final LinkedHashMap<Object, Uint8List> _entries = LinkedHashMap();
+  int _bytes = 0;
+
+  Uint8List? get(Object key) {
+    final value = _entries.remove(key);
+    if (value == null) return null;
+    _entries[key] = value;
+    return value;
+  }
+
+  void put(Object key, Uint8List bytes) {
+    if (bytes.length > _maxEntryBytes) return;
+    final previous = _entries.remove(key);
+    if (previous != null) _bytes -= previous.length;
+    _entries[key] = bytes;
+    _bytes += bytes.length;
+    while (_bytes > _maxBytes && _entries.isNotEmpty) {
+      final oldest = _entries.keys.first;
+      final removed = _entries.remove(oldest);
+      if (removed != null) _bytes -= removed.length;
+    }
+  }
+}
+
 /// One immutable remote-file ownership scope, shared by a card and its popup.
 /// The factory must create a client owned by this scope, not a shared client.
 /// A different source/ref gets a new controller; no pending action can borrow
@@ -50,15 +85,25 @@ class AttachmentController extends ChangeNotifier {
   AttachmentController({
     required this.ref,
     required this.filesClient,
+    this.cacheKey,
     AttachmentShareHandler? shareHandler,
     AttachmentFileShareHandler? fileShareHandler,
     AttachmentFileSaveHandler? fileSaveHandler,
   }) : _shareHandler = shareHandler ?? shareAttachmentBytes,
        _fileShareHandler = fileShareHandler ?? shareAttachmentFile,
-       _fileSaveHandler = fileSaveHandler ?? saveAttachmentFile;
+       _fileSaveHandler = fileSaveHandler ?? saveAttachmentFile {
+    if (cacheKey != null) {
+      _bytes = _AttachmentBytesCache.instance.get(cacheKey!);
+    }
+  }
 
   final MediaTagRef ref;
   final RemoteFilesDataSource Function() filesClient;
+
+  /// Optional identity for the downloaded bytes, so a rebuilt card (scrolling
+  /// a chat, closing and reopening a preview) does not fetch the same file
+  /// again. Callers must include the gateway/profile/session in the key.
+  final Object? cacheKey;
   final AttachmentShareHandler _shareHandler;
   final AttachmentFileShareHandler _fileShareHandler;
   final AttachmentFileSaveHandler _fileSaveHandler;
@@ -125,6 +170,9 @@ class AttachmentController extends ChangeNotifier {
         _feedback = AttachmentFeedback.downloadedTooLarge;
       } else {
         bytes = _bytes = result.bytes;
+        if (cacheKey case final key?) {
+          _AttachmentBytesCache.instance.put(key, result.bytes);
+        }
       }
     } catch (error) {
       if (!_current(generation)) return;

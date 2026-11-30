@@ -2624,9 +2624,9 @@ class NgChatController extends ChangeNotifier {
       final status = result['status']?.toString();
       if (status == 'queued' && item.sentText == null) item.text = trimmed;
       _changed();
-      if (item.attachments.isNotEmpty) {
-        unawaited(attachmentService.removeAll(item.attachments));
-      }
+      // Keep the cached drafts while the bubble is visible: the transcript
+      // shows them above the prompt and previews them on tap. They are removed
+      // with this controller (see dispose).
       return true;
     } catch (e) {
       item.pending = false;
@@ -3366,6 +3366,11 @@ class NgChatController extends ChangeNotifier {
     _disposed = true;
     for (final sub in _subs) {
       unawaited(sub.cancel());
+    }
+    for (final item in items) {
+      if (item is NgUserItem && item.attachments.isNotEmpty) {
+        unawaited(attachmentService.removeAll(item.attachments));
+      }
     }
     super.dispose();
   }
