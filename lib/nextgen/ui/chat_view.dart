@@ -101,6 +101,20 @@ class _NgChatViewState extends State<NgChatView> {
   final _scroll = ScrollController();
   Timer? _ticker;
 
+  /// Height of the floating dock + composer, so the transcript can reserve
+  /// room for it while still scrolling underneath.
+  final _bottomPanelKey = GlobalKey();
+  double _bottomInset = 0;
+
+  void _syncBottomInset() {
+    final box =
+        _bottomPanelKey.currentContext?.findRenderObject() as RenderBox?;
+    if (box == null || !box.hasSize || !mounted) return;
+    final height = box.size.height;
+    if ((height - _bottomInset).abs() <= 0.5) return;
+    setState(() => _bottomInset = height);
+  }
+
   /// Files picked for the next message.
   final List<AttachmentDraft> _drafts = [];
   bool _preparing = false;
@@ -562,6 +576,7 @@ class _NgChatViewState extends State<NgChatView> {
         final headerSubtitle = isBot
             ? (botDescription.isEmpty ? ngL.ng_ready : botDescription)
             : (chat.title.isEmpty ? ngL.ng_new_chat : chat.title);
+        WidgetsBinding.instance.addPostFrameCallback((_) => _syncBottomInset());
         return Scaffold(
           backgroundColor: c.background,
           appBar: AppBar(
@@ -651,36 +666,65 @@ class _NgChatViewState extends State<NgChatView> {
               ),
             ],
           ),
-          body: Column(
+          body: Stack(
             children: [
-              if (!state.isConnected) _connectionBanner(c, gateway),
-              Expanded(child: _transcript(c)),
-              NgSessionDock(chat: chat),
-              if (chat.error != null) _errorBar(c),
-              if (chat.queued.isNotEmpty) _queue(c),
-              if (chat.request != null)
-                _InputPanel(chat: chat, request: chat.request!)
-              else
-                NgSlashCommandInfo(
-                  chat: chat,
-                  controller: _input,
-                  focusNode: _focus,
-                  catalog: _slashCatalog,
-                  // Commands run here now, so the card no longer says they
-                  // are sent as a message.
-                  showsSentAsMessageNote: false,
-                  suppressed: _suggestionsOpen,
-                  child: NgSlashSuggestions(
-                    chat: chat,
-                    controller: _input,
-                    focusNode: _focus,
-                    catalog: _slashCatalog,
-                    onOpenChanged: (open) {
-                      if (mounted) setState(() => _suggestionsOpen = open);
-                    },
-                    child: _composer(c, state),
+              Positioned.fill(
+                child: Column(
+                  children: [
+                    if (!state.isConnected) _connectionBanner(c, gateway),
+                    Expanded(child: _transcript(c, _bottomInset)),
+                  ],
+                ),
+              ),
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: 0,
+                child: NotificationListener<SizeChangedLayoutNotification>(
+                  onNotification: (_) {
+                    WidgetsBinding.instance.addPostFrameCallback(
+                      (_) => _syncBottomInset(),
+                    );
+                    return true;
+                  },
+                  child: SizeChangedLayoutNotifier(
+                    child: Column(
+                      key: _bottomPanelKey,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        NgSessionDock(chat: chat),
+                        if (chat.error != null) _errorBar(c),
+                        if (chat.queued.isNotEmpty) _queue(c),
+                        if (chat.request != null)
+                          _InputPanel(chat: chat, request: chat.request!)
+                        else
+                          NgSlashCommandInfo(
+                            chat: chat,
+                            controller: _input,
+                            focusNode: _focus,
+                            catalog: _slashCatalog,
+                            // Commands run here now, so the card no longer
+                            // says they are sent as a message.
+                            showsSentAsMessageNote: false,
+                            suppressed: _suggestionsOpen,
+                            child: NgSlashSuggestions(
+                              chat: chat,
+                              controller: _input,
+                              focusNode: _focus,
+                              catalog: _slashCatalog,
+                              onOpenChanged: (open) {
+                                if (mounted) {
+                                  setState(() => _suggestionsOpen = open);
+                                }
+                              },
+                              child: _composer(c, state),
+                            ),
+                          ),
+                      ],
+                    ),
                   ),
                 ),
+              ),
             ],
           ),
         );
@@ -860,11 +904,11 @@ class _NgChatViewState extends State<NgChatView> {
     ),
   );
 
-  Widget _transcript(NgColors c) {
+  Widget _transcript(NgColors c, double bottomInset) {
     if (chat.loadingHistory && chat.items.isEmpty) {
       return ListView(
         physics: const NeverScrollableScrollPhysics(),
-        padding: const EdgeInsets.fromLTRB(18, 28, 18, 18),
+        padding: EdgeInsets.fromLTRB(18, 28, 18, 18 + bottomInset),
         children: const [
           NgSkeleton(width: 118, height: 12),
           SizedBox(height: 14),
@@ -883,25 +927,28 @@ class _NgChatViewState extends State<NgChatView> {
     }
     if (chat.items.isEmpty) {
       final error = chat.historyError;
-      return NgGlow(
-        child: NgEmpty(
-          icon: error == null ? Icons.auto_awesome : Icons.cloud_off_outlined,
-          title: error ?? ngL.ng_what_should_we_work_on,
-          titleWidget: chat.canPickProject && error == null
-              ? NgProjectGreeting(chat: chat)
-              : null,
-          body: error == null
-              ? ngL.ng_ask_hermes_anything_it_can_run
-              : ngL.check_the_connection_and_try_again,
-          action: error == null
-              ? null
-              : FilledButton.icon(
-                  onPressed: chat.loadingHistory
-                      ? null
-                      : () => unawaited(chat.retryHistory()),
-                  icon: const Icon(Icons.refresh, size: 18),
-                  label: Text(ngL.retry),
-                ),
+      return Padding(
+        padding: EdgeInsets.only(bottom: bottomInset),
+        child: NgGlow(
+          child: NgEmpty(
+            icon: error == null ? Icons.auto_awesome : Icons.cloud_off_outlined,
+            title: error ?? ngL.ng_what_should_we_work_on,
+            titleWidget: chat.canPickProject && error == null
+                ? NgProjectGreeting(chat: chat)
+                : null,
+            body: error == null
+                ? ngL.ng_ask_hermes_anything_it_can_run
+                : ngL.check_the_connection_and_try_again,
+            action: error == null
+                ? null
+                : FilledButton.icon(
+                    onPressed: chat.loadingHistory
+                        ? null
+                        : () => unawaited(chat.retryHistory()),
+                    icon: const Icon(Icons.refresh, size: 18),
+                    label: Text(ngL.retry),
+                  ),
+          ),
         ),
       );
     }
@@ -919,7 +966,7 @@ class _NgChatViewState extends State<NgChatView> {
       key: const ValueKey('ng-transcript'),
       controller: _scroll,
       reverse: true,
-      padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+      padding: EdgeInsets.fromLTRB(14, 12, 14, 12 + bottomInset),
       itemCount: items.length + lead + older,
       findChildIndexCallback: (key) => indexOf[key],
       itemBuilder: (context, index) {
@@ -1037,151 +1084,156 @@ class _NgChatViewState extends State<NgChatView> {
       top: false,
       child: Padding(
         padding: const EdgeInsets.fromLTRB(12, 4, 12, 10),
-        child: Container(
-          decoration: BoxDecoration(
-            color: c.glass ? null : c.input,
-            gradient: c.glass
-                ? LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: [c.glassTop, c.glassBottom],
-                  )
-                : null,
-            borderRadius: BorderRadius.circular(NgRadii.xl),
-            border: Border.all(color: c.glass ? c.strokeStrong : c.stroke),
-          ),
-          padding: const EdgeInsets.fromLTRB(6, 4, 6, 6),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (_drafts.isNotEmpty || _preparing)
-                SizedBox(
-                  height: 44,
-                  child: ListView(
-                    scrollDirection: Axis.horizontal,
-                    padding: const EdgeInsets.fromLTRB(6, 6, 6, 0),
-                    children: [
-                      for (final d in _drafts)
-                        Padding(
-                          padding: const EdgeInsets.only(right: 6),
-                          child: InputChip(
-                            avatar: Icon(
-                              d.kind == AttachmentDraftKind.image
-                                  ? Icons.image_outlined
-                                  : Icons.insert_drive_file_outlined,
-                              size: 16,
-                            ),
-                            label: ConstrainedBox(
-                              constraints: const BoxConstraints(maxWidth: 160),
-                              child: Text(
-                                d.name,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ),
-                            onDeleted: () => _removeDraft(d),
-                          ),
-                        ),
-                      if (_preparing)
-                        const Padding(
-                          padding: EdgeInsets.all(10),
-                          child: SizedBox(
-                            width: 18,
-                            height: 18,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-              TextField(
-                key: const ValueKey('ng-composer-field'),
-                controller: _input,
-                focusNode: _focus,
-                onTap: () {
-                  // Android can hide the keyboard with Back while this node
-                  // retains focus. Explicitly show it on every composer tap.
-                  _focus.requestFocus();
-                  unawaited(
-                    SystemChannels.textInput.invokeMethod<void>(
-                      'TextInput.show',
-                    ),
-                  );
-                },
-                minLines: 1,
-                maxLines: 8,
-                textCapitalization: TextCapitalization.sentences,
-                style: NgType.body.copyWith(color: c.text),
-                decoration: InputDecoration(
-                  filled: false,
-                  hintText: _listening
-                      ? ngL.ng_listening
-                      : chat.running
-                      ? ngL.ng_steer_or_queue_a_message
-                      : ngL.ng_message_hermes,
-                  hintStyle: NgType.body.copyWith(color: c.textMuted),
-                  border: InputBorder.none,
-                  contentPadding: const EdgeInsets.fromLTRB(12, 12, 12, 6),
-                ),
-              ),
-              Row(
-                children: [
-                  IconButton(
-                    tooltip: ngL.ng_attach,
-                    icon: Icon(Icons.add_circle_outline, color: c.text2),
-                    onPressed: _preparing ? null : _attach,
-                  ),
-                  // Expanded + Spacer split the free width evenly, so the
-                  // pill keeps its half-width cap while the row is always
-                  // filled and mic/send end flush right. A loose Flexible
-                  // left its unused share after the send button instead,
-                  // which on wide desktop windows put both buttons mid-row.
-                  Expanded(
-                    child: Align(
-                      alignment: AlignmentDirectional.centerStart,
-                      child: NgPill(
-                        key: const ValueKey('ng-model-picker'),
-                        modelLabel,
-                        icon: Icons.auto_awesome,
-                        onTap: () => showNgModelSheet(context, chat),
-                      ),
-                    ),
-                  ),
-                  const Spacer(),
-                  if (!isParkedAutomotive)
-                    IconButton(
-                      tooltip: _listening
-                          ? ngL.ng_stop_dictation
-                          : ngL.ng_dictate,
-                      icon: Icon(
-                        _listening ? Icons.mic : Icons.mic_none,
-                        color: _listening ? c.accent : c.text2,
-                      ),
-                      onPressed: _toggleDictation,
-                    ),
-                  if (chat.running && !hasText)
-                    IconButton.filled(
-                      tooltip: ngL.ng_stop,
-                      style: IconButton.styleFrom(
-                        backgroundColor: c.inverse,
-                        foregroundColor: c.onInverse,
-                      ),
-                      icon: const Icon(Icons.stop_rounded),
-                      onPressed: chat.stop,
+        child: NgGlassPane(
+          borderRadius: BorderRadius.circular(NgRadii.xl),
+          child: Container(
+            decoration: BoxDecoration(
+              color: c.glass ? null : c.input,
+              gradient: c.glass
+                  ? LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [c.glassTop, c.glassBottom],
                     )
-                  else
-                    IconButton.filled(
-                      tooltip: ngL.ng_send,
-                      style: IconButton.styleFrom(
-                        backgroundColor: c.accent,
-                        foregroundColor: c.onAccent,
-                        disabledBackgroundColor: c.surface3,
-                      ),
-                      icon: const Icon(Icons.arrow_upward_rounded),
-                      onPressed: canSend ? _send : null,
+                  : null,
+              borderRadius: BorderRadius.circular(NgRadii.xl),
+              border: Border.all(color: c.glass ? c.strokeStrong : c.stroke),
+            ),
+            padding: const EdgeInsets.fromLTRB(6, 4, 6, 6),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (_drafts.isNotEmpty || _preparing)
+                  SizedBox(
+                    height: 44,
+                    child: ListView(
+                      scrollDirection: Axis.horizontal,
+                      padding: const EdgeInsets.fromLTRB(6, 6, 6, 0),
+                      children: [
+                        for (final d in _drafts)
+                          Padding(
+                            padding: const EdgeInsets.only(right: 6),
+                            child: InputChip(
+                              avatar: Icon(
+                                d.kind == AttachmentDraftKind.image
+                                    ? Icons.image_outlined
+                                    : Icons.insert_drive_file_outlined,
+                                size: 16,
+                              ),
+                              label: ConstrainedBox(
+                                constraints: const BoxConstraints(
+                                  maxWidth: 160,
+                                ),
+                                child: Text(
+                                  d.name,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                              onDeleted: () => _removeDraft(d),
+                            ),
+                          ),
+                        if (_preparing)
+                          const Padding(
+                            padding: EdgeInsets.all(10),
+                            child: SizedBox(
+                              width: 18,
+                              height: 18,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            ),
+                          ),
+                      ],
                     ),
-                ],
-              ),
-            ],
+                  ),
+                TextField(
+                  key: const ValueKey('ng-composer-field'),
+                  controller: _input,
+                  focusNode: _focus,
+                  onTap: () {
+                    // Android can hide the keyboard with Back while this node
+                    // retains focus. Explicitly show it on every composer tap.
+                    _focus.requestFocus();
+                    unawaited(
+                      SystemChannels.textInput.invokeMethod<void>(
+                        'TextInput.show',
+                      ),
+                    );
+                  },
+                  minLines: 1,
+                  maxLines: 8,
+                  textCapitalization: TextCapitalization.sentences,
+                  style: NgType.body.copyWith(color: c.text),
+                  decoration: InputDecoration(
+                    filled: false,
+                    hintText: _listening
+                        ? ngL.ng_listening
+                        : chat.running
+                        ? ngL.ng_steer_or_queue_a_message
+                        : ngL.ng_message_hermes,
+                    hintStyle: NgType.body.copyWith(color: c.textMuted),
+                    border: InputBorder.none,
+                    contentPadding: const EdgeInsets.fromLTRB(12, 12, 12, 6),
+                  ),
+                ),
+                Row(
+                  children: [
+                    IconButton(
+                      tooltip: ngL.ng_attach,
+                      icon: Icon(Icons.add_circle_outline, color: c.text2),
+                      onPressed: _preparing ? null : _attach,
+                    ),
+                    // Expanded + Spacer split the free width evenly, so the
+                    // pill keeps its half-width cap while the row is always
+                    // filled and mic/send end flush right. A loose Flexible
+                    // left its unused share after the send button instead,
+                    // which on wide desktop windows put both buttons mid-row.
+                    Expanded(
+                      child: Align(
+                        alignment: AlignmentDirectional.centerStart,
+                        child: NgPill(
+                          key: const ValueKey('ng-model-picker'),
+                          modelLabel,
+                          icon: Icons.auto_awesome,
+                          onTap: () => showNgModelSheet(context, chat),
+                        ),
+                      ),
+                    ),
+                    const Spacer(),
+                    if (!isParkedAutomotive)
+                      IconButton(
+                        tooltip: _listening
+                            ? ngL.ng_stop_dictation
+                            : ngL.ng_dictate,
+                        icon: Icon(
+                          _listening ? Icons.mic : Icons.mic_none,
+                          color: _listening ? c.accent : c.text2,
+                        ),
+                        onPressed: _toggleDictation,
+                      ),
+                    if (chat.running && !hasText)
+                      IconButton.filled(
+                        tooltip: ngL.ng_stop,
+                        style: IconButton.styleFrom(
+                          backgroundColor: c.inverse,
+                          foregroundColor: c.onInverse,
+                        ),
+                        icon: const Icon(Icons.stop_rounded),
+                        onPressed: chat.stop,
+                      )
+                    else
+                      IconButton.filled(
+                        tooltip: ngL.ng_send,
+                        style: IconButton.styleFrom(
+                          backgroundColor: c.accent,
+                          foregroundColor: c.onAccent,
+                          disabledBackgroundColor: c.surface3,
+                        ),
+                        icon: const Icon(Icons.arrow_upward_rounded),
+                        onPressed: canSend ? _send : null,
+                      ),
+                  ],
+                ),
+              ],
+            ),
           ),
         ),
       ),

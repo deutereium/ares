@@ -1,5 +1,7 @@
 // Small building blocks shared by the NextGen screens: cards, pills, section
 // labels, the top glow and a segmented control, all drawn from [NgColors].
+import 'dart:ui' show ImageFilter;
+
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
@@ -99,6 +101,27 @@ class NgGlow extends StatelessWidget {
   }
 }
 
+/// Frosts the content behind [child] when the glass style is active.
+class NgGlassPane extends StatelessWidget {
+  const NgGlassPane({super.key, required this.child, this.borderRadius});
+
+  final Widget child;
+  final BorderRadius? borderRadius;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!NgColors.of(context).glass) return child;
+    final radius = borderRadius ?? BorderRadius.circular(NgRadii.xl);
+    return ClipRRect(
+      borderRadius: radius,
+      child: BackdropFilter(
+        filter: ImageFilter.blur(sigmaX: NgGlass.blur, sigmaY: NgGlass.blur),
+        child: child,
+      ),
+    );
+  }
+}
+
 class NgCard extends StatelessWidget {
   const NgCard({
     super.key,
@@ -120,7 +143,7 @@ class NgCard extends StatelessWidget {
     final c = NgColors.of(context);
     if (c.glass) {
       final radius = BorderRadius.circular(NgRadii.xl);
-      return ClipRRect(
+      return NgGlassPane(
         borderRadius: radius,
         child: DecoratedBox(
           decoration: BoxDecoration(
@@ -299,13 +322,17 @@ class NgPill extends StatelessWidget {
       ),
     );
     if (c.glass) {
-      return DecoratedBox(
-        decoration: BoxDecoration(
-          color: bg,
-          borderRadius: BorderRadius.circular(NgRadii.full),
-          border: Border.all(color: c.strokeStrong),
+      final radius = BorderRadius.circular(NgRadii.full);
+      return NgGlassPane(
+        borderRadius: radius,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: bg,
+            borderRadius: radius,
+            border: Border.all(color: c.strokeStrong),
+          ),
+          child: Material(color: Colors.transparent, child: content),
         ),
-        child: Material(color: Colors.transparent, child: content),
       );
     }
     return Material(color: bg, shape: const StadiumBorder(), child: content);

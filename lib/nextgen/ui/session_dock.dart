@@ -80,18 +80,21 @@ class _NgDockState extends State<NgDock> {
           ? const SizedBox(width: double.infinity)
           : Padding(
               padding: const EdgeInsets.fromLTRB(12, 6, 12, 0),
-              child: Container(
-                key: const ValueKey('ng-dock'),
-                constraints: BoxConstraints(
-                  maxHeight: MediaQuery.sizeOf(context).height * 0.45,
-                ),
-                decoration: _panelDecoration(c),
-                clipBehavior: Clip.antiAlias,
-                child: SingleChildScrollView(
-                  padding: const EdgeInsets.symmetric(vertical: 4),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: sections,
+              child: NgGlassPane(
+                borderRadius: BorderRadius.circular(NgRadii.lg),
+                child: Container(
+                  key: const ValueKey('ng-dock'),
+                  constraints: BoxConstraints(
+                    maxHeight: MediaQuery.sizeOf(context).height * 0.45,
+                  ),
+                  decoration: _panelDecoration(c),
+                  clipBehavior: Clip.antiAlias,
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.symmetric(vertical: 4),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: sections,
+                    ),
                   ),
                 ),
               ),
