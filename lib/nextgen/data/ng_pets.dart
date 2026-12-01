@@ -6,6 +6,7 @@
 // when the gateway has to build or fetch a sheet.
 import 'dart:async';
 import 'dart:convert';
+import 'dart:ui' show Offset;
 
 import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
@@ -109,6 +110,28 @@ class NgPets extends ChangeNotifier {
 
   bool get enabled => meta?.enabled ?? info?.enabled ?? false;
   bool get hasSprite => enabled && info != null && sheetBytes != null;
+
+  /// Where the chat mascot was last dropped, per connection. The overlay owns
+  /// the clamp; here the value is just the last user-chosen point.
+  Offset? prefsPosition() {
+    final raw = _prefs.getString('ng-pets.$connectionId.chat-position');
+    if (raw == null) return null;
+    final parts = raw.split(',');
+    if (parts.length != 2) return null;
+    final x = double.tryParse(parts[0]);
+    final y = double.tryParse(parts[1]);
+    if (x == null || y == null || !x.isFinite || !y.isFinite) return null;
+    return Offset(x, y);
+  }
+
+  void savePrefsPosition(Offset value) {
+    unawaited(
+      _prefs.setString(
+        'ng-pets.$connectionId.chat-position',
+        '${value.dx},${value.dy}',
+      ),
+    );
+  }
 
   /// Cheap first load: cached metadata paints immediately, then a metadata
   /// probe decides whether the cached sheet is still current. The sheet and

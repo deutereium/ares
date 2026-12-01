@@ -34,6 +34,7 @@ import '../data/slash_catalog.dart';
 import '../data/slash_exec.dart';
 import '../theme/nextgen_theme.dart';
 import 'avatar.dart';
+import 'chat_pet.dart';
 import 'model_sheet.dart';
 import 'nextgen_scope.dart';
 import 'profile_switcher.dart';
@@ -674,6 +675,13 @@ class _NgChatViewState extends State<NgChatView> {
                     if (!state.isConnected) _connectionBanner(c, gateway),
                     Expanded(child: _transcript(c, _bottomInset)),
                   ],
+                ),
+              ),
+              Positioned.fill(
+                child: NgChatPetOverlay(
+                  chat: chat,
+                  pets: gateway.pets(scope.prefs),
+                  bottomInset: _bottomInset,
                 ),
               ),
               Positioned(
