@@ -7,6 +7,7 @@ import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
 import android.os.Build
@@ -25,6 +26,7 @@ internal object HermesAutoNotifications {
     const val REPLY = "com.hermesagent.hermes_android.AUTO_REPLY"
     const val READ = "com.hermesagent.hermes_android.AUTO_READ"
     const val OPEN = "com.hermesagent.hermes_android.AUTO_OPEN"
+    const val BUBBLE_OPEN = "com.hermesagent.hermes_android.AUTO_BUBBLE_OPEN"
     private const val RECORDS = "auto_notifications"
     private const val CHANNEL = "hermes_auto_messaging"
     private fun now() = System.currentTimeMillis() / 1000
@@ -36,8 +38,9 @@ internal object HermesAutoNotifications {
         return prefs.optBoolean("enabled", true) && (prefs.optJSONObject("kinds")?.optBoolean("turnDone", true) != false)
     }
     private fun records(state: JSONObject) = state.optJSONObject(RECORDS) ?: JSONObject().also { state.put(RECORDS, it) }
-    private fun valid(c: Context, row: JSONObject) = row.optLong("expires") > now() && policy(c) &&
+    private fun validAuthority(c: Context, row: JSONObject) = policy(c) &&
         MobilePushBridge.autoAccountCurrent(c, row.optString("connectionId"), row.optJSONObject("metadata"))
+    private fun valid(c: Context, row: JSONObject) = row.optLong("expires") > now() && validAuthority(c, row)
 
     fun ticket(c: Context, args: Map<*, *>): Long? = synchronized(MobilePushBridge) {
         val metadata = args["metadata"] as? Map<*, *> ?: return null
@@ -92,12 +95,28 @@ internal object HermesAutoNotifications {
             }.getOrNull()
         }
         val senderIcon = avatarBitmap?.let { IconCompat.createWithBitmap(it) }
+        val fallbackIcon = runCatching { BitmapFactory.decodeResource(c.resources, R.drawable.ic_stat_mobile_push) }
+            .getOrNull() ?: Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888)
         val sender = Person.Builder().setName(senderName).setKey("bot:$senderName").apply {
             senderIcon?.let { setIcon(it) }
         }.build()
+        val bubble = HermesBubbles.attach(
+            c,
+            connection,
+            session,
+            title,
+            sender,
+            senderIcon ?: IconCompat.createWithBitmap(fallbackIcon),
+            Intent().setClassName(c, HermesBubbles.ACTIVITY).setAction(BUBBLE_OPEN)
+                .setData(Uri.parse("ares-auto://action/$token")),
+        )
         val channelId = (args["channelId"] as? String)?.trim()?.takeIf { it.isNotEmpty() } ?: CHANNEL
-        if (Build.VERSION.SDK_INT >= 26) manager(c).createNotificationChannel(NotificationChannel(
-            channelId, (args["channelLabel"] as? String) ?: "Ares conversations", NotificationManager.IMPORTANCE_DEFAULT))
+        if (Build.VERSION.SDK_INT >= 26) {
+            val channel = NotificationChannel(channelId, (args["channelLabel"] as? String) ?: "Ares conversations",
+                NotificationManager.IMPORTANCE_DEFAULT)
+            if (Build.VERSION.SDK_INT >= 29) channel.setAllowBubbles(true)
+            manager(c).createNotificationChannel(channel)
+        }
         val style = NotificationCompat.MessagingStyle(Person.Builder().setName(userLabel).build())
             .setConversationTitle(title).setGroupConversation(false)
             .addMessage(body, System.currentTimeMillis(), sender)
@@ -108,24 +127,33 @@ internal object HermesAutoNotifications {
             .setShowsUserInterface(false).setSemanticAction(NotificationCompat.Action.SEMANTIC_ACTION_MARK_AS_READ).build()
         val car = NotificationCompat.CarExtender.UnreadConversation.Builder(senderName).addMessage(body)
             .setReadPendingIntent(read).setReplyAction(reply, remote).setLatestTimestamp(System.currentTimeMillis()).build()
-        manager(c).notify(id, NotificationCompat.Builder(c, channelId).setSmallIcon(R.drawable.ic_stat_mobile_push)
+        val notification = NotificationCompat.Builder(c, channelId).setSmallIcon(R.drawable.ic_stat_mobile_push)
             .setContentTitle(title).setContentText(body).setStyle(style).setContentIntent(open)
             .setLargeIcon(avatarBitmap)
             .setCategory(Notification.CATEGORY_MESSAGE).setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
-            .setAutoCancel(true).addAction(replyAction).addAction(readAction)
-            .extend(NotificationCompat.CarExtender().setUnreadConversation(car)).build())
+            .setAutoCancel(bubble == null).addAction(replyAction).addAction(readAction)
+        bubble?.let { notification.setShortcutId(it.shortcutId).setBubbleMetadata(it.metadata) }
+        manager(c).notify(id, notification.extend(NotificationCompat.CarExtender().setUnreadConversation(car)).build())
         true
     }
 
     fun receive(c: Context, intent: Intent): Unit = synchronized(MobilePushBridge) {
-        if (intent.action !in listOf(REPLY, READ, OPEN)) return
+        if (intent.action !in listOf(REPLY, READ, OPEN, BUBBLE_OPEN)) return
         val token = intent.data?.takeIf { it.scheme == "ares-auto" && it.host == "action" }?.lastPathSegment ?: return
         val state = MobilePushStore.read(c)
         val row = records(state).optJSONObject(token) ?: return
+        if (intent.action == BUBBLE_OPEN) {
+            if (row.optString("status") == "pending" || !validAuthority(c, row)) return
+            row.put("expires", now() + 1800).put("bubbleOpen", true)
+            MobilePushStore.write(c, state)
+            AutoMessagingPlugin.changed()
+            return
+        }
         if (row.optString("status") != "issued" || !valid(c, row)) return
         val text = if (intent.action == REPLY) RemoteInput.getResultsFromIntent(intent)?.getCharSequence("reply")?.toString() else null
         if (intent.action == REPLY && (text.isNullOrBlank() || text.length > 16000)) return
-        row.put("status", "pending").put("kind", when (intent.action) { REPLY -> "reply"; READ -> "read"; else -> "open" })
+        row.put("status", "pending").remove("bubbleOpen")
+        row.put("kind", when (intent.action) { REPLY -> "reply"; READ -> "read"; else -> "open" })
         if (text != null) row.put("text", text)
         MobilePushStore.write(c, state)
         manager(c).cancel(row.getInt("id"))
@@ -146,6 +174,16 @@ internal object HermesAutoNotifications {
             MobilePushStore.write(c, state)
             return result
         }
+        for (token in rows.keys()) {
+            val row = rows.getJSONObject(token)
+            if (!row.optBoolean("bubbleOpen") || !valid(c, row)) continue
+            row.put("status", "claimed").put("bubbleOpen", false).put("bubble", true)
+            MobilePushStore.write(c, state)
+            return mapOf("token" to token, "connectionId" to row.getString("connectionId"),
+                "sessionId" to row.getString("sessionId"), "binding" to row.getString("binding"),
+                "kind" to "open", "text" to "",
+                "sessionProfile" to row.optString("sessionProfile"))
+        }
         null
     }
     fun current(c: Context, token: String): Boolean = synchronized(MobilePushBridge) {
@@ -162,7 +200,9 @@ internal object HermesAutoNotifications {
         manager(c).cancel(id)
     }
     fun finish(c: Context, token: String) = synchronized(MobilePushBridge) {
-        val state = MobilePushStore.read(c); records(state).remove(token); MobilePushStore.write(c, state)
+        val state = MobilePushStore.read(c); val rows = records(state)
+        if (rows.optJSONObject(token)?.optBoolean("bubble") != true) rows.remove(token)
+        MobilePushStore.write(c, state)
     }
     fun invalidate(c: Context, ids: Set<String>? = null) = synchronized(MobilePushBridge) {
         val state = MobilePushStore.read(c); val rows = records(state)

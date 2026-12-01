@@ -4,6 +4,7 @@ import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
 import androidx.core.app.RemoteInput
+import androidx.core.content.pm.ShortcutManagerCompat
 import org.json.JSONObject
 import org.junit.Assert.*
 import org.junit.Before
@@ -149,5 +150,24 @@ class HermesAutoNotificationsTest {
         assertEquals("stored", HermesAutoNotifications.claim(context)!!["sessionId"])
         receive("invented")
         assertNull(HermesAutoNotifications.claim(context))
+    }
+    @Test @Config(sdk = [31]) fun conversationNotificationCarriesLongLivedBubble() {
+        assertTrue(post())
+        assertTrue(manager.getNotificationChannel("hermes_auto_messaging").canBubble())
+        val n = manager.activeNotifications.single().notification
+        assertNotNull(n.bubbleMetadata)
+        assertTrue(n.shortcutId!!.startsWith("ares-chat-"))
+        assertTrue(ShortcutManagerCompat.getDynamicShortcuts(context).any { it.id == n.shortcutId })
+    }
+    @Test @Config(sdk = [31]) fun bubbleOpenKeepsNotificationAndCanRepeatAfterFinish() {
+        post(); val token = token()
+        receive(token, HermesAutoNotifications.BUBBLE_OPEN)
+        assertEquals(1, manager.activeNotifications.size)
+        assertEquals("open", HermesAutoNotifications.claim(context)!!["kind"])
+        assertTrue(HermesAutoNotifications.current(context, token))
+        HermesAutoNotifications.finish(context, token)
+        assertEquals(1, manager.activeNotifications.size)
+        receive(token, HermesAutoNotifications.BUBBLE_OPEN)
+        assertEquals("open", HermesAutoNotifications.claim(context)!!["kind"])
     }
 }

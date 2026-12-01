@@ -35,7 +35,8 @@ class MainActivity : FlutterActivity() {
         initialLaunchAction = launchActionFor(intent)
         super.onCreate(savedInstanceState)
         runCatching { MobilePushBridge.captureTap(this, intent) }
-        if (intent?.action == HermesAutoNotifications.OPEN) runCatching { HermesAutoNotifications.receive(this, intent) }
+        if (intent?.action == HermesAutoNotifications.OPEN ||
+            intent?.action == HermesAutoNotifications.BUBBLE_OPEN) runCatching { HermesAutoNotifications.receive(this, intent) }
     }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
@@ -191,7 +192,8 @@ class MainActivity : FlutterActivity() {
         setIntent(intent)
         WindowViewport.refresh(window.decorView)
         runCatching { MobilePushBridge.captureTap(this, intent) }
-        if (intent?.action == HermesAutoNotifications.OPEN) runCatching { HermesAutoNotifications.receive(this, intent) }
+        if (intent?.action == HermesAutoNotifications.OPEN ||
+            intent?.action == HermesAutoNotifications.BUBBLE_OPEN) runCatching { HermesAutoNotifications.receive(this, intent) }
         launchActionFor(intent)?.let { action ->
             launchChannel?.invokeMethod("launchAction", action)
             return
