@@ -28,6 +28,7 @@ import '../../core/services/attachment_controller.dart' show attachmentMimeType;
 import '../../core/services/attachment_draft_service.dart';
 import '../../core/services/voice_composer_adapter.dart';
 import '../data/chat_controller.dart';
+import '../data/nextgen_bots.dart';
 import '../data/nextgen_gateway.dart';
 import '../data/read_aloud.dart';
 import '../data/slash_catalog.dart';
@@ -53,6 +54,7 @@ class NgChatView extends StatefulWidget {
     required this.onOpenSidebar,
     this.onOpenDestinations,
     this.sessions,
+    this.bots,
     required this.onNewChat,
     this.readAloudFactory,
   });
@@ -65,6 +67,11 @@ class NgChatView extends StatefulWidget {
 
   /// The sidebar's list, for a dot on its button while other chats are unread.
   final NgSessionsModel? sessions;
+
+  /// Live bot roster. The chat header uses it so an avatar that arrives after
+  /// the chat opened still replaces the generated face.
+  final NgBotsModel? bots;
+
   final VoidCallback onNewChat;
 
   /// Test hook: supplies the read-aloud controller (e.g. a fake speaker).
@@ -556,21 +563,42 @@ class _NgChatViewState extends State<NgChatView> {
     final c = NgColors.of(context);
     final scope = NgScope.of(context);
     final gateway = scope.gateway;
+    final bots = widget.bots;
     return ListenableBuilder(
-      listenable: gateway,
+      listenable: bots == null ? gateway : Listenable.merge([gateway, bots]),
       builder: (context, _) {
         final state = gateway.state;
-        final identity = chat.identity;
-        final isBot = identity?.isBot ?? false;
-        final botName = identity?.botName?.trim() ?? '';
-        final botDescription = identity?.botDescription?.trim() ?? '';
-        // A chat opened from another profile must name that profile, not the
-        // connection's own.
+        final storedIdentity = chat.identity;
         final profileName =
-            identity?.profileName ??
+            storedIdentity?.profileName ??
             chat.sessionProfile ??
             gateway.profile ??
             'default';
+        final canonicalBot = bots?.botForCanonical(profileName, chat.storedId);
+        // A profile can own ordinary sessions beside its canonical Bot Chat.
+        // Only that canonical chat gets the bot's header and picture. A bot
+        // chat without a stored session yet still follows its roster entry.
+        final liveBot =
+            canonicalBot ??
+            (storedIdentity?.isBot == true
+                ? bots?.botNamed(profileName)
+                : null);
+        final isBot = storedIdentity?.isBot == true || canonicalBot != null;
+        final botName = isBot
+            ? (liveBot?.title.trim().isNotEmpty == true
+                  ? liveBot!.title.trim()
+                  : (storedIdentity?.botName?.trim() ?? ''))
+            : '';
+        final botDescription = isBot
+            ? (liveBot?.description.trim().isNotEmpty == true
+                  ? liveBot!.description.trim()
+                  : (storedIdentity?.botDescription?.trim() ?? ''))
+            : '';
+        final avatarBytes = isBot
+            ? (liveBot != null
+                  ? bots?.avatarBytes(liveBot.name)
+                  : storedIdentity?.avatarBytes)
+            : null;
         final headerTitle = isBot
             ? botName
             : ngProfileDisplayName(scope, profileName);
@@ -615,11 +643,7 @@ class _NgChatViewState extends State<NgChatView> {
               child: Row(
                 children: [
                   if (isBot) ...[
-                    NgAvatar(
-                      name: botName,
-                      bytes: identity?.avatarBytes,
-                      size: 36,
-                    ),
+                    NgAvatar(name: botName, bytes: avatarBytes, size: 36),
                     const SizedBox(width: 10),
                   ],
                   Expanded(
@@ -1772,9 +1796,7 @@ class _UserAttachmentTile extends StatelessWidget {
         if (_failed)
           ColoredBox(
             color: c.scrim,
-            child: Center(
-              child: Icon(Icons.error_outline, color: c.onScrim),
-            ),
+            child: Center(child: Icon(Icons.error_outline, color: c.onScrim)),
           ),
       ],
     ),

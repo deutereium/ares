@@ -957,6 +957,24 @@ class NgBotsModel extends ChangeNotifier {
 
   Uint8List? avatarBytes(String name) => _avatars[name];
 
+  /// The bot whose canonical Bot Chat is [sessionId] on [profile]. Ordinary
+  /// sessions on a bot's profile do not match.
+  NgBot? botForCanonical(String? profile, String? sessionId) {
+    if (profile == null || sessionId == null) return null;
+    for (final bot in _bots) {
+      if (bot.name == profile && bot.sessionId == sessionId) return bot;
+    }
+    return null;
+  }
+
+  NgBot? botNamed(String? profile) {
+    if (profile == null) return null;
+    for (final bot in _bots) {
+      if (bot.name == profile) return bot;
+    }
+    return null;
+  }
+
   Future<void> _hydrateAvatar(NgBot bot) async {
     final cached = await NgAvatarCache.read(scope.connection.id, bot.name);
     if (cached != null) {

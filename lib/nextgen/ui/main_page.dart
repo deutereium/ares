@@ -141,7 +141,7 @@ class _NgMainPageState extends State<_NgMainContent>
       request.sessionId,
       '',
       sessionProfile: request.sessionProfile,
-      identity: _identityForProfile(request.sessionProfile),
+      identity: _identityForProfile(request.sessionProfile, request.sessionId),
     );
   }
 
@@ -192,7 +192,7 @@ class _NgMainPageState extends State<_NgMainContent>
         '',
         initial: true,
         sessionProfile: profile,
-        identity: _identityForProfile(profile),
+        identity: _identityForProfile(profile, last),
       );
       _listenForRequests(scope);
     } else {
@@ -469,10 +469,9 @@ class _NgMainPageState extends State<_NgMainContent>
 
   /// The bot identity a profile-named chat shows in its header, when the bot
   /// list is already loaded. Opening still works without it.
-  NgChatIdentity? _identityForProfile(String? profile) {
-    if (profile == null) return null;
-    final bot = _bots?.bots.where((b) => b.name == profile).firstOrNull;
-    if (bot == null) return null;
+  NgChatIdentity? _identityForProfile(String? profile, String? sessionId) {
+    final bot = _bots?.botForCanonical(profile, sessionId);
+    if (bot == null || profile == null) return null;
     return NgChatIdentity(
       profileName: profile,
       botName: bot.title.isNotEmpty ? bot.title : bot.name,
@@ -963,6 +962,7 @@ class _NgMainPageState extends State<_NgMainContent>
                   onOpenDestinations: () =>
                       _scaffold.currentState?.openEndDrawer(),
                   sessions: _sessions,
+                  bots: _bots,
                   onNewChat: _newChat,
                 ),
         ),

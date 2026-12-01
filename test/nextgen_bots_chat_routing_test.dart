@@ -41,6 +41,21 @@ const _canonicalReady = {
   },
 };
 
+final _avatarPng = base64Decode(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk'
+  '+A8AAQUBAScY42YAAAAASUVORK5CYII=',
+);
+
+Map<String, dynamic> _botRow({String name = 'work-bot'}) => {
+  'name': name,
+  'description': 'Does the chores',
+  'has_avatar': true,
+  'canonical_session': {'resolved_id': 'bot-stored'},
+  'ui_meta': {
+    'hermes-bots': {'title': 'Helper'},
+  },
+};
+
 class _RoutingGateway extends NextGenGateway {
   _RoutingGateway({bool authority = true}) : super(_conn()) {
     if (authority) readyFrame = _canonicalReady;
@@ -105,9 +120,7 @@ class _HistoryApi extends DashboardApiClient {
     String? profile,
   }) async {
     reads.add((id: sessionId, profile: profile));
-    return Uint8List.fromList(
-      utf8.encode(jsonEncode({'messages': rows})),
-    );
+    return Uint8List.fromList(utf8.encode(jsonEncode({'messages': rows})));
   }
 }
 
@@ -191,76 +204,78 @@ void main() {
       );
     });
 
-    test('a new bot chat creates a hidden Bot Chat on the bot profile', () async {
-      final gateway = _RoutingGateway();
-      gateway.onCall = (method, params) async {
-        if (method == 'session.create') {
-          return {
-            'session_id': 'rt-new',
-            'stored_session_id': 'stored-new',
-          };
-        }
-        if (method == 'prompt.submit') return {'status': 'started'};
-        return const {};
-      };
-      final chat = NgChatController(
-        gateway,
-        sessionProfile: 'work-bot',
-        identity: const NgChatIdentity(botName: 'Helper'),
-      );
-      addTearDown(() {
-        chat.dispose();
-        gateway.dispose();
-      });
+    test(
+      'a new bot chat creates a hidden Bot Chat on the bot profile',
+      () async {
+        final gateway = _RoutingGateway();
+        gateway.onCall = (method, params) async {
+          if (method == 'session.create') {
+            return {'session_id': 'rt-new', 'stored_session_id': 'stored-new'};
+          }
+          if (method == 'prompt.submit') return {'status': 'started'};
+          return const {};
+        };
+        final chat = NgChatController(
+          gateway,
+          sessionProfile: 'work-bot',
+          identity: const NgChatIdentity(botName: 'Helper'),
+        );
+        addTearDown(() {
+          chat.dispose();
+          gateway.dispose();
+        });
 
-      expect(await chat.send('hello'), isTrue);
-      final create = gateway.callsTo('session.create').single.params;
-      expect(create['profile'], 'work-bot');
-      expect(create['title'], 'Bot Chat');
-      expect(create['hidden'], isTrue);
-      expect(create['follow_profile_config'], isTrue);
-      expect(
-        gateway.callsTo('prompt.submit').single.params['profile'],
-        'work-bot',
-      );
-    });
+        expect(await chat.send('hello'), isTrue);
+        final create = gateway.callsTo('session.create').single.params;
+        expect(create['profile'], 'work-bot');
+        expect(create['title'], 'Bot Chat');
+        expect(create['hidden'], isTrue);
+        expect(create['follow_profile_config'], isTrue);
+        expect(
+          gateway.callsTo('prompt.submit').single.params['profile'],
+          'work-bot',
+        );
+      },
+    );
 
-    test('a new chat on another profile stays a visible ordinary chat', () async {
-      final gateway = _RoutingGateway();
-      gateway.onCall = (method, params) async {
-        if (method == 'session.create') {
-          return {
-            'session_id': 'rt-plain',
-            'stored_session_id': 'stored-plain',
-          };
-        }
-        if (method == 'prompt.submit') return {'status': 'started'};
-        return const {};
-      };
-      final chat = NgChatController(
-        gateway,
-        sessionProfile: 'work',
-      );
-      addTearDown(() {
-        chat.dispose();
-        gateway.dispose();
-      });
+    test(
+      'a new chat on another profile stays a visible ordinary chat',
+      () async {
+        final gateway = _RoutingGateway();
+        gateway.onCall = (method, params) async {
+          if (method == 'session.create') {
+            return {
+              'session_id': 'rt-plain',
+              'stored_session_id': 'stored-plain',
+            };
+          }
+          if (method == 'prompt.submit') return {'status': 'started'};
+          return const {};
+        };
+        final chat = NgChatController(gateway, sessionProfile: 'work');
+        addTearDown(() {
+          chat.dispose();
+          gateway.dispose();
+        });
 
-      expect(await chat.send('hello'), isTrue);
-      final create = gateway.callsTo('session.create').single.params;
-      expect(create['profile'], 'work');
-      expect(create.containsKey('title'), isFalse);
-      expect(create.containsKey('hidden'), isFalse);
-      expect(create.containsKey('follow_profile_config'), isFalse);
-      expect(
-        gateway.callsTo('prompt.submit').single.params['profile'],
-        'work',
-      );
-    });
+        expect(await chat.send('hello'), isTrue);
+        final create = gateway.callsTo('session.create').single.params;
+        expect(create['profile'], 'work');
+        expect(create.containsKey('title'), isFalse);
+        expect(create.containsKey('hidden'), isFalse);
+        expect(create.containsKey('follow_profile_config'), isFalse);
+        expect(
+          gateway.callsTo('prompt.submit').single.params['profile'],
+          'work',
+        );
+      },
+    );
   });
 
   group('sidebar tab', () {
-    testWidgets('is driven from outside and survives a rebuild', (tester) async {
+    testWidgets('is driven from outside and survives a rebuild', (
+      tester,
+    ) async {
       final gateway = _RoutingGateway();
       gateway.onCall = (method, params) async {
         if (method == 'profiles.list') return {'profiles': const []};
@@ -338,11 +353,7 @@ void main() {
         MaterialApp(
           theme: nextGenTheme(Brightness.light, NextGenLook.instance),
           home: _scope(
-            NgChatView(
-              chat: chat,
-              onOpenSidebar: () {},
-              onNewChat: () {},
-            ),
+            NgChatView(chat: chat, onOpenSidebar: () {}, onNewChat: () {}),
             gateway,
           ),
         ),
@@ -368,8 +379,104 @@ void main() {
         MaterialApp(
           theme: nextGenTheme(Brightness.light, NextGenLook.instance),
           home: _scope(
+            NgChatView(chat: chat, onOpenSidebar: () {}, onNewChat: () {}),
+            gateway,
+          ),
+        ),
+      );
+      await tester.pump();
+
+      expect(find.text('default'), findsOneWidget);
+      expect(find.text('Roadmap'), findsOneWidget);
+    });
+
+    testWidgets('a cold bot chat picks up the avatar when the roster loads', (
+      tester,
+    ) async {
+      final gateway = _RoutingGateway();
+      addTearDown(gateway.dispose);
+      final bots = NgBotsModel(_scope(const SizedBox.shrink(), gateway));
+      addTearDown(bots.dispose);
+      final chat = NgChatController(
+        gateway,
+        sessionId: 'bot-stored',
+        sessionProfile: 'work-bot',
+        title: 'Bot Chat',
+      );
+      addTearDown(chat.dispose);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: nextGenTheme(Brightness.light, NextGenLook.instance),
+          home: _scope(
             NgChatView(
               chat: chat,
+              bots: bots,
+              onOpenSidebar: () {},
+              onNewChat: () {},
+            ),
+            gateway,
+          ),
+        ),
+      );
+      await tester.pump();
+      expect(find.byType(NgAvatar), findsNothing);
+
+      gateway.onCall = (method, params) async => switch (method) {
+        'profiles.list' => {
+          'profiles': [_botRow()],
+        },
+        'groups.list' => {'rooms': const []},
+        'profiles.get_asset' => {
+          'found': true,
+          'data': 'data:image/png;base64,${base64Encode(_avatarPng)}',
+        },
+        _ => <String, dynamic>{},
+      };
+      await bots.refresh();
+      await tester.runAsync(() async {
+        for (var i = 0; i < 100 && bots.avatarBytes('work-bot') == null; i++) {
+          await Future<void>.delayed(const Duration(milliseconds: 10));
+        }
+      });
+      await tester.pump();
+
+      expect(find.text('Helper'), findsOneWidget);
+      final avatar = tester.widget<NgAvatar>(find.byType(NgAvatar));
+      expect(avatar.bytes, _avatarPng);
+    });
+
+    testWidgets('a session on a bot profile keeps the profile header', (
+      tester,
+    ) async {
+      final gateway = _RoutingGateway();
+      addTearDown(gateway.dispose);
+      final bots = NgBotsModel(_scope(const SizedBox.shrink(), gateway));
+      addTearDown(bots.dispose);
+      gateway.onCall = (method, params) async => switch (method) {
+        'profiles.list' => {
+          'profiles': [_botRow()],
+        },
+        'groups.list' => {'rooms': const []},
+        _ => <String, dynamic>{},
+      };
+      await bots.refresh();
+
+      final chat = NgChatController(
+        gateway,
+        sessionId: 'ordinary',
+        sessionProfile: 'work-bot',
+        title: 'Roadmap',
+      );
+      addTearDown(chat.dispose);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: nextGenTheme(Brightness.light, NextGenLook.instance),
+          home: _scope(
+            NgChatView(
+              chat: chat,
+              bots: bots,
               onOpenSidebar: () {},
               onNewChat: () {},
             ),
@@ -379,8 +486,9 @@ void main() {
       );
       await tester.pump();
 
-      expect(find.text('default'), findsOneWidget);
+      expect(find.text('Helper'), findsNothing);
       expect(find.text('Roadmap'), findsOneWidget);
+      expect(find.byType(NgAvatar), findsNothing);
     });
   });
 }
