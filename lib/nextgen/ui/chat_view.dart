@@ -1037,6 +1037,7 @@ class _NgChatViewState extends State<NgChatView> {
         readAloud: _readAloud,
       ),
       NgSystemItem() => _SystemCard(item: item),
+      NgReviewItem() => _ReviewRow(item: item),
       NgCommandItem() => _CommandCard(item: item),
       NgNoticeItem() => Padding(
         padding: const EdgeInsets.symmetric(vertical: 8),
@@ -1251,6 +1252,113 @@ class _NgChatViewState extends State<NgChatView> {
   static String _shortModel(String model) {
     final slash = model.lastIndexOf('/');
     return slash >= 0 ? model.substring(slash + 1) : model;
+  }
+}
+
+/// A landed self-improvement review: Desktop's legendary memory row. The
+/// label carries a slow gold→purple shine, the brain glyph glows purple, and
+/// the saved detail sits beside it.
+class _ReviewRow extends StatefulWidget {
+  const _ReviewRow({required this.item});
+
+  final NgReviewItem item;
+
+  @override
+  State<_ReviewRow> createState() => _ReviewRowState();
+}
+
+class _ReviewRowState extends State<_ReviewRow>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _shine = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 3400),
+  )..repeat(reverse: true);
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _shine.stop();
+      _shine.value = 0.5;
+    }
+  }
+
+  @override
+  void dispose() {
+    _shine.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = NgColors.of(context);
+    final item = widget.item;
+    final labelStyle = NgType.label.copyWith(
+      fontSize: 12.5,
+      fontWeight: FontWeight.w600,
+      height: 1.25,
+      color: c.reviewGold,
+    );
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 5),
+      child: Semantics(
+        container: true,
+        label: item.detail.isEmpty
+            ? item.label
+            : '${item.label}: ${item.detail}',
+        child: AnimatedBuilder(
+          animation: _shine,
+          builder: (context, _) {
+            final t = Curves.easeInOut.transform(_shine.value);
+            final glow = c.reviewGlow.withValues(alpha: 0.32 + 0.4 * t);
+            return Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.only(top: 1),
+                  child: Icon(
+                    Icons.psychology,
+                    size: 15,
+                    color: c.reviewIcon,
+                    shadows: [
+                      Shadow(color: glow, blurRadius: 8 + 4 * t),
+                      Shadow(color: glow, blurRadius: 3 + 2 * t),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 7),
+                Expanded(
+                  child: Wrap(
+                    spacing: 6,
+                    runSpacing: 2,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      ShaderMask(
+                        blendMode: BlendMode.srcIn,
+                        shaderCallback: (rect) => LinearGradient(
+                          begin: Alignment(-1.6 + 1.2 * t, 0),
+                          end: Alignment(1.6 + 1.2 * t, 0),
+                          colors: [c.reviewGold, c.reviewMid, c.reviewPurple],
+                        ).createShader(rect),
+                        child: Text(item.label, style: labelStyle),
+                      ),
+                      if (item.detail.isNotEmpty)
+                        Text(
+                          item.detail,
+                          style: NgType.caption.copyWith(
+                            color: c.reviewMeta,
+                            height: 1.35,
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ],
+            );
+          },
+        ),
+      ),
+    );
   }
 }
 

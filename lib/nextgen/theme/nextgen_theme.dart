@@ -104,6 +104,16 @@ class NgColors extends ThemeExtension<NgColors> {
   final Color success;
   final Color warning;
   final Color memory;
+
+  /// Legendary gold→purple treatment for a landed self-improvement review:
+  /// the travelling label gradient, its glyph, the detail, and the glow.
+  final Color reviewGold;
+  final Color reviewMid;
+  final Color reviewPurple;
+  final Color reviewIcon;
+  final Color reviewMeta;
+  final Color reviewGlow;
+
   final Color dangerSoft;
   final Color successSoft;
   final Color warningSoft;
@@ -145,6 +155,12 @@ class NgColors extends ThemeExtension<NgColors> {
     required this.success,
     required this.warning,
     required this.memory,
+    required this.reviewGold,
+    required this.reviewMid,
+    required this.reviewPurple,
+    required this.reviewIcon,
+    required this.reviewMeta,
+    required this.reviewGlow,
     required this.dangerSoft,
     required this.successSoft,
     required this.warningSoft,
@@ -204,6 +220,12 @@ class NgColors extends ThemeExtension<NgColors> {
           success: success,
           warning: warning,
           memory: const Color(0xFF7C3AED),
+          reviewGold: const Color(0xFFB45309),
+          reviewMid: const Color(0xFF8B5CF6),
+          reviewPurple: const Color(0xFF6D28D9),
+          reviewIcon: const Color(0xFF7C3AED),
+          reviewMeta: const Color(0xFF6D28D9),
+          reviewGlow: const Color(0x4D7C3AED),
           dangerSoft: danger.withValues(alpha: 0.09),
           successSoft: success.withValues(alpha: 0.10),
           warningSoft: warning.withValues(alpha: 0.10),
@@ -241,6 +263,12 @@ class NgColors extends ThemeExtension<NgColors> {
         success: success,
         warning: warning,
         memory: const Color(0xFF7C3AED),
+        reviewGold: const Color(0xFFB45309),
+        reviewMid: const Color(0xFF8B5CF6),
+        reviewPurple: const Color(0xFF6D28D9),
+        reviewIcon: const Color(0xFF7C3AED),
+        reviewMeta: const Color(0xFF6D28D9),
+        reviewGlow: const Color(0x4D7C3AED),
         dangerSoft: danger.withValues(alpha: 0.09),
         successSoft: success.withValues(alpha: 0.10),
         warningSoft: warning.withValues(alpha: 0.10),
@@ -281,6 +309,12 @@ class NgColors extends ThemeExtension<NgColors> {
         success: success,
         warning: warning,
         memory: const Color(0xFFB69CFF),
+        reviewGold: const Color(0xFFE7C060),
+        reviewMid: const Color(0xFFB78BE8),
+        reviewPurple: const Color(0xFFC4B5FD),
+        reviewIcon: const Color(0xFFD8B4FE),
+        reviewMeta: const Color(0xFFB9A7E6),
+        reviewGlow: const Color(0x6BA78BFA),
         dangerSoft: danger.withValues(alpha: 0.14),
         successSoft: success.withValues(alpha: 0.13),
         warningSoft: warning.withValues(alpha: 0.13),
@@ -322,6 +356,12 @@ class NgColors extends ThemeExtension<NgColors> {
       success: success,
       warning: warning,
       memory: const Color(0xFFB69CFF),
+      reviewGold: const Color(0xFFE7C060),
+      reviewMid: const Color(0xFFB78BE8),
+      reviewPurple: const Color(0xFFC4B5FD),
+      reviewIcon: const Color(0xFFD8B4FE),
+      reviewMeta: const Color(0xFFB9A7E6),
+      reviewGlow: const Color(0x6BA78BFA),
       dangerSoft: danger.withValues(alpha: 0.14),
       successSoft: success.withValues(alpha: 0.13),
       warningSoft: warning.withValues(alpha: 0.13),
@@ -366,6 +406,12 @@ class NgColors extends ThemeExtension<NgColors> {
       success: l(success, other.success),
       warning: l(warning, other.warning),
       memory: l(memory, other.memory),
+      reviewGold: l(reviewGold, other.reviewGold),
+      reviewMid: l(reviewMid, other.reviewMid),
+      reviewPurple: l(reviewPurple, other.reviewPurple),
+      reviewIcon: l(reviewIcon, other.reviewIcon),
+      reviewMeta: l(reviewMeta, other.reviewMeta),
+      reviewGlow: l(reviewGlow, other.reviewGlow),
       dangerSoft: l(dangerSoft, other.dangerSoft),
       successSoft: l(successSoft, other.successSoft),
       warningSoft: l(warningSoft, other.warningSoft),

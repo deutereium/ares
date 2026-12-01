@@ -413,6 +413,25 @@ void main() {
         'Switched to fallback model',
       );
     });
+
+    test('a self-improvement review becomes a legendary row', () async {
+      gateway.debugEmit(
+        StreamEvent(
+          type: 'review.summary',
+          data: const {
+            'text':
+                '💾 Self-improvement review: saved a preference · updated a skill',
+          },
+          sessionId: 'rt',
+        ),
+      );
+      await pumpEventQueue();
+      final review = chat.items.whereType<NgReviewItem>().single;
+      expect(review.label, 'Self-improvement review');
+      expect(review.detail, 'saved a preference · updated a skill');
+      expect(chat.items.whereType<NgSystemItem>(), isEmpty);
+      expect(chat.items.whereType<NgNoticeItem>(), isEmpty);
+    });
   });
 
   group('delivered files', () {

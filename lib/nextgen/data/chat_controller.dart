@@ -323,6 +323,38 @@ class NgNoticeItem extends NgItem {
   NgNoticeItem(super.key, this.text, {this.error = false, this.time});
 }
 
+/// A landed self-improvement review: the agent saved something to memory or
+/// skills after a turn. Desktop paints this as its legendary gold→purple row
+/// (brain glyph, gradient label, purple detail), never as a background card.
+class NgReviewItem extends NgItem {
+  final String label;
+  final String detail;
+  DateTime? time;
+  NgReviewItem(
+    super.key, {
+    required this.label,
+    required this.detail,
+    this.time,
+  });
+}
+
+/// The gateway's review summary line, e.g.
+/// `💾 Self-improvement review: saved a preference · updated a skill`.
+/// Returns null for anything that is not a `<label>review: <detail>` line.
+final _ngReviewLine = RegExp(r'^([^\n:]*?[Rr]eview):\s*([\s\S]*)$');
+
+NgReviewItem? ngReviewItemFor(String key, String text, {DateTime? time}) {
+  final match = _ngReviewLine.firstMatch(text.trim());
+  if (match == null) return null;
+  final label = match
+      .group(1)!
+      .replaceFirst(RegExp(r'^[^\p{L}\p{N}]+', unicode: true), '')
+      .trim();
+  final detail = match.group(2)!.trim();
+  if (label.isEmpty || detail.isEmpty) return null;
+  return NgReviewItem(key, label: label, detail: detail, time: time);
+}
+
 /// What a collapsed system card is about.
 enum NgSystemKind { task, process, note, summary }
 
@@ -1147,6 +1179,11 @@ class NgChatController extends ChangeNotifier {
     final trimmed = text.trim();
     if (trimmed.isEmpty) return;
     final at = time ?? DateTime.now();
+    final review = ngReviewItemFor(_key('r'), trimmed, time: at);
+    if (review != null) {
+      items.add(review);
+      return;
+    }
     final report = ngSystemItemFor(_key('s'), {
       'role': 'user',
       'content': trimmed,
@@ -2018,6 +2055,9 @@ class NgChatController extends ChangeNotifier {
       case 'notice':
         final message = s('message')?.trim();
         if (message != null && message.isNotEmpty) _addNotice(message);
+      case 'review.summary':
+        final message = s('text')?.trim();
+        if (message != null && message.isNotEmpty) _addNotice(message);
       case 'error':
         error = s('message') ?? ngL.ng_the_turn_failed;
         _finishTurn(failed: true);
@@ -2065,7 +2105,8 @@ class NgChatController extends ChangeNotifier {
           'session.updated' ||
           'session.info' ||
           'session.title' ||
-          'notice':
+          'notice' ||
+          'review.summary':
         _changedNow();
       default:
         _changed();
