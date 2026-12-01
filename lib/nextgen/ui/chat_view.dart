@@ -1748,7 +1748,7 @@ class _UserAttachmentTile extends StatelessWidget {
         ),
         if (_uploading)
           ColoredBox(
-            color: Colors.black.withValues(alpha: 0.35),
+            color: c.scrim,
             child: Center(
               child: SizedBox(
                 width: 22,
@@ -1756,16 +1756,16 @@ class _UserAttachmentTile extends StatelessWidget {
                 child: CircularProgressIndicator(
                   strokeWidth: 2,
                   value: draft.uploadProgress,
-                  color: Colors.white,
+                  color: c.onScrim,
                 ),
               ),
             ),
           ),
         if (_failed)
-          const ColoredBox(
-            color: Colors.black38,
+          ColoredBox(
+            color: c.scrim,
             child: Center(
-              child: Icon(Icons.error_outline, color: Colors.white),
+              child: Icon(Icons.error_outline, color: c.onScrim),
             ),
           ),
       ],

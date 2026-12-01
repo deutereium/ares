@@ -117,6 +117,10 @@ class NgColors extends ThemeExtension<NgColors> {
   final Color dangerSoft;
   final Color successSoft;
   final Color warningSoft;
+
+  /// A dimming layer over media, and the content drawn on top of it.
+  final Color scrim;
+  final Color onScrim;
   final bool glow;
 
   /// Whether surfaces use the translucent glass treatment instead of solid
@@ -164,6 +168,8 @@ class NgColors extends ThemeExtension<NgColors> {
     required this.dangerSoft,
     required this.successSoft,
     required this.warningSoft,
+    required this.scrim,
+    required this.onScrim,
     required this.glow,
     this.glass = false,
     required this.glassTop,
@@ -229,6 +235,8 @@ class NgColors extends ThemeExtension<NgColors> {
           dangerSoft: danger.withValues(alpha: 0.09),
           successSoft: success.withValues(alpha: 0.10),
           warningSoft: warning.withValues(alpha: 0.10),
+          scrim: const Color(0x59000000),
+          onScrim: Colors.white,
           glow: glow,
           glass: true,
           glassTop: Colors.white.withValues(alpha: 0.55),
@@ -272,6 +280,8 @@ class NgColors extends ThemeExtension<NgColors> {
         dangerSoft: danger.withValues(alpha: 0.09),
         successSoft: success.withValues(alpha: 0.10),
         warningSoft: warning.withValues(alpha: 0.10),
+        scrim: const Color(0x59000000),
+        onScrim: Colors.white,
         glow: glow,
         glassTop: Colors.white,
         glassBottom: Colors.white,
@@ -318,6 +328,8 @@ class NgColors extends ThemeExtension<NgColors> {
         dangerSoft: danger.withValues(alpha: 0.14),
         successSoft: success.withValues(alpha: 0.13),
         warningSoft: warning.withValues(alpha: 0.13),
+        scrim: const Color(0x73000000),
+        onScrim: Colors.white,
         glow: glow,
         glass: true,
         glassTop: Colors.white.withValues(alpha: 0.035),
@@ -365,6 +377,8 @@ class NgColors extends ThemeExtension<NgColors> {
       dangerSoft: danger.withValues(alpha: 0.14),
       successSoft: success.withValues(alpha: 0.13),
       warningSoft: warning.withValues(alpha: 0.13),
+      scrim: const Color(0x73000000),
+      onScrim: Colors.white,
       glow: glow,
       glassTop: surface,
       glassBottom: surface,
@@ -415,6 +429,8 @@ class NgColors extends ThemeExtension<NgColors> {
       dangerSoft: l(dangerSoft, other.dangerSoft),
       successSoft: l(successSoft, other.successSoft),
       warningSoft: l(warningSoft, other.warningSoft),
+      scrim: l(scrim, other.scrim),
+      onScrim: l(onScrim, other.onScrim),
       glow: t < 0.5 ? glow : other.glow,
       glass: t < 0.5 ? glass : other.glass,
       glassTop: l(glassTop, other.glassTop),
