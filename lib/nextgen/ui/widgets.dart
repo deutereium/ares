@@ -122,6 +122,30 @@ class NgGlassPane extends StatelessWidget {
   }
 }
 
+/// Paints [color] over a frosted backdrop when the glass style is active.
+///
+/// Unlike [NgGlassPane] this owns its background colour, so whole page
+/// surfaces (drawers, panels) can be translucent and blurred in one step.
+class NgGlassSurface extends StatelessWidget {
+  const NgGlassSurface({
+    super.key,
+    required this.child,
+    required this.color,
+    this.borderRadius = BorderRadius.zero,
+  });
+
+  final Widget child;
+  final Color color;
+  final BorderRadius borderRadius;
+
+  @override
+  Widget build(BuildContext context) {
+    final body = ColoredBox(color: color, child: child);
+    if (!NgColors.of(context).glass) return body;
+    return NgGlassPane(borderRadius: borderRadius, child: body);
+  }
+}
+
 class NgCard extends StatelessWidget {
   const NgCard({
     super.key,
@@ -481,37 +505,48 @@ class NgField extends StatelessWidget {
             padding: const EdgeInsets.only(left: 4, bottom: 6),
             child: Text(label!, style: NgType.label.copyWith(color: c.text2)),
           ),
-        TextField(
-          controller: controller,
-          obscureText: obscure,
-          autocorrect: false,
-          enableSuggestions: !obscure,
-          keyboardType: keyboardType,
-          autofocus: autofocus,
-          autofillHints: autofillHints,
-          textInputAction: textInputAction,
-          onSubmitted: onSubmitted,
-          onChanged: onChanged,
-          style: NgType.body.copyWith(color: c.text),
-          decoration: InputDecoration(
-            hintText: hint,
-            hintStyle: NgType.body.copyWith(color: c.textMuted),
-            filled: true,
-            fillColor: c.input,
-            suffixIcon: suffix,
-            errorText: errorText,
-            contentPadding: const EdgeInsets.symmetric(
-              horizontal: 16,
-              vertical: 14,
-            ),
-            border: border,
-            enabledBorder: border,
-            focusedBorder: border.copyWith(
-              borderSide: BorderSide(color: c.accent, width: 1.5),
+        _glass(
+          c,
+          TextField(
+            controller: controller,
+            obscureText: obscure,
+            autocorrect: false,
+            enableSuggestions: !obscure,
+            keyboardType: keyboardType,
+            autofocus: autofocus,
+            autofillHints: autofillHints,
+            textInputAction: textInputAction,
+            onSubmitted: onSubmitted,
+            onChanged: onChanged,
+            style: NgType.body.copyWith(color: c.text),
+            decoration: InputDecoration(
+              hintText: hint,
+              hintStyle: NgType.body.copyWith(color: c.textMuted),
+              filled: true,
+              fillColor: c.input,
+              suffixIcon: suffix,
+              errorText: errorText,
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 16,
+                vertical: 14,
+              ),
+              border: border,
+              enabledBorder: border,
+              focusedBorder: border.copyWith(
+                borderSide: BorderSide(color: c.accent, width: 1.5),
+              ),
             ),
           ),
         ),
       ],
+    );
+  }
+
+  Widget _glass(NgColors c, Widget field) {
+    if (!c.glass) return field;
+    return NgGlassPane(
+      borderRadius: BorderRadius.circular(NgRadii.md),
+      child: field,
     );
   }
 }
@@ -534,7 +569,7 @@ class NgSegmented<T> extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = NgColors.of(context);
-    return Container(
+    final control = Container(
       padding: const EdgeInsets.all(3),
       decoration: BoxDecoration(
         color: c.well,
@@ -566,6 +601,11 @@ class NgSegmented<T> extends StatelessWidget {
             ),
         ],
       ),
+    );
+    if (!c.glass) return control;
+    return NgGlassPane(
+      borderRadius: BorderRadius.circular(NgRadii.full),
+      child: control,
     );
   }
 }
@@ -706,16 +746,73 @@ Future<T?> showNgSheet<T>(
   bool scrollControlled = true,
 }) {
   final c = NgColors.of(context);
+  const radius = BorderRadius.vertical(top: Radius.circular(NgRadii.xl));
+  if (!c.glass) {
+    return showModalBottomSheet<T>(
+      context: context,
+      isScrollControlled: scrollControlled,
+      useSafeArea: true,
+      showDragHandle: true,
+      backgroundColor: c.sheet,
+      shape: const RoundedRectangleBorder(borderRadius: radius),
+      builder: builder,
+    );
+  }
   return showModalBottomSheet<T>(
     context: context,
     isScrollControlled: scrollControlled,
     useSafeArea: true,
-    showDragHandle: true,
-    backgroundColor: c.sheet,
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(NgRadii.xl)),
+    showDragHandle: false,
+    backgroundColor: Colors.transparent,
+    barrierColor: Theme.of(context).colorScheme.scrim.withValues(alpha: 0.42),
+    shape: const RoundedRectangleBorder(borderRadius: radius),
+    builder: (sheetContext) => NgGlassPane(
+      borderRadius: radius,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: c.sheet,
+          borderRadius: radius,
+          border: Border(top: BorderSide(color: c.strokeStrong)),
+        ),
+        child: Stack(
+          children: [
+            Padding(
+              padding: const EdgeInsets.only(top: 18),
+              child: builder(sheetContext),
+            ),
+            Positioned(
+              top: 8,
+              left: 0,
+              right: 0,
+              child: Center(
+                child: Container(
+                  width: 32,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: c.strokeStrong,
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
     ),
-    builder: builder,
+  );
+}
+
+/// A dialog that frosts whatever is behind it in the glass style.
+Future<T?> showNgDialog<T>(BuildContext context, WidgetBuilder builder) {
+  final c = NgColors.of(context);
+  if (!c.glass) return showDialog<T>(context: context, builder: builder);
+  return showDialog<T>(
+    context: context,
+    barrierColor: Theme.of(context).colorScheme.scrim.withValues(alpha: 0.42),
+    builder: (dialogContext) => NgGlassPane(
+      borderRadius: BorderRadius.circular(NgRadii.lg),
+      child: builder(dialogContext),
+    ),
   );
 }
 
@@ -736,9 +833,9 @@ Future<String?> ngPromptText(
   String? confirm,
 }) async {
   final controller = TextEditingController(text: initial);
-  final result = await showDialog<String>(
-    context: context,
-    builder: (context) => AlertDialog(
+  final result = await showNgDialog<String>(
+    context,
+    (context) => AlertDialog(
       title: Text(title),
       content: TextField(
         controller: controller,
@@ -769,9 +866,9 @@ Future<bool> ngConfirm(
   String? confirm,
 }) async {
   final c = NgColors.of(context);
-  final ok = await showDialog<bool>(
-    context: context,
-    builder: (context) => AlertDialog(
+  final ok = await showNgDialog<bool>(
+    context,
+    (context) => AlertDialog(
       title: Text(title),
       content: Text(body),
       actions: [

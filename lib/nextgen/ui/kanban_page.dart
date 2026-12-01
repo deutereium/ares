@@ -741,77 +741,69 @@ class _NewTaskSheetState extends State<_NewTaskSheet> {
     required String title,
     required Set<String> selected,
   }) async {
-    final picked = await showDialog<Set<String>>(
-      context: context,
-      builder: (context) {
-        final local = Set<String>.of(selected);
-        return StatefulBuilder(
-          builder: (context, setLocal) {
-            final c = NgColors.of(context);
-            return AlertDialog(
-              backgroundColor: c.surface,
-              title: Text(title, style: NgType.title.copyWith(color: c.text)),
-              content: SizedBox(
-                width: double.maxFinite,
-                child: widget.tasks.isEmpty
-                    ? Text(
-                        'No other tasks yet.',
-                        style: NgType.bodySmall.copyWith(color: c.text3),
-                      )
-                    : SingleChildScrollView(
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            for (final task in widget.tasks)
-                              CheckboxListTile(
-                                value: local.contains(task.id),
-                                dense: true,
-                                contentPadding: EdgeInsets.zero,
-                                controlAffinity:
-                                    ListTileControlAffinity.leading,
-                                title: Text(
-                                  task.title,
-                                  maxLines: 2,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: NgType.bodySmall.copyWith(
-                                    color: c.text,
-                                  ),
-                                ),
-                                subtitle: Text(
-                                  task.status,
-                                  style: NgType.caption.copyWith(
-                                    color: c.text3,
-                                  ),
-                                ),
-                                onChanged: (value) {
-                                  setLocal(() {
-                                    if (value == true) {
-                                      local.add(task.id);
-                                    } else {
-                                      local.remove(task.id);
-                                    }
-                                  });
-                                },
+    final picked = await showNgDialog<Set<String>>(context, (context) {
+      final local = Set<String>.of(selected);
+      return StatefulBuilder(
+        builder: (context, setLocal) {
+          final c = NgColors.of(context);
+          return AlertDialog(
+            backgroundColor: c.surface,
+            title: Text(title, style: NgType.title.copyWith(color: c.text)),
+            content: SizedBox(
+              width: double.maxFinite,
+              child: widget.tasks.isEmpty
+                  ? Text(
+                      'No other tasks yet.',
+                      style: NgType.bodySmall.copyWith(color: c.text3),
+                    )
+                  : SingleChildScrollView(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          for (final task in widget.tasks)
+                            CheckboxListTile(
+                              value: local.contains(task.id),
+                              dense: true,
+                              contentPadding: EdgeInsets.zero,
+                              controlAffinity: ListTileControlAffinity.leading,
+                              title: Text(
+                                task.title,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: NgType.bodySmall.copyWith(color: c.text),
                               ),
-                          ],
-                        ),
+                              subtitle: Text(
+                                task.status,
+                                style: NgType.caption.copyWith(color: c.text3),
+                              ),
+                              onChanged: (value) {
+                                setLocal(() {
+                                  if (value == true) {
+                                    local.add(task.id);
+                                  } else {
+                                    local.remove(task.id);
+                                  }
+                                });
+                              },
+                            ),
+                        ],
                       ),
+                    ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(context).pop(),
+                child: Text(ngL.ng_cancel),
               ),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.of(context).pop(),
-                  child: Text(ngL.ng_cancel),
-                ),
-                FilledButton(
-                  onPressed: () => Navigator.of(context).pop(local),
-                  child: Text(ngL.ng_save),
-                ),
-              ],
-            );
-          },
-        );
-      },
-    );
+              FilledButton(
+                onPressed: () => Navigator.of(context).pop(local),
+                child: Text(ngL.ng_save),
+              ),
+            ],
+          );
+        },
+      );
+    });
     if (picked != null) {
       setState(
         () => selected

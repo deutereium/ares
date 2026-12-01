@@ -173,9 +173,9 @@ class _ModelSheetState extends State<_ModelSheet> {
       if (!mounted) return;
       if (result is NgModelSwitchNeedsConfirmation) {
         final confirmMessage = result.message;
-        final confirmed = await showDialog<bool>(
-          context: context,
-          builder: (dialog) => AlertDialog(
+        final confirmed = await showNgDialog<bool>(
+          context,
+          (dialog) => AlertDialog(
             title: Text(ngL.ng_confirm_model_switch),
             content: Text(confirmMessage),
             actions: [

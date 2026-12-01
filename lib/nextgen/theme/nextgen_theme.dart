@@ -178,14 +178,14 @@ class NgColors extends ThemeExtension<NgColors> {
       if (glass) {
         return NgColors(
           background: const Color(0xFFEFF1F6),
-          surface: Colors.white.withValues(alpha: 0.50),
-          surface2: Colors.white.withValues(alpha: 0.62),
-          surface3: Colors.white.withValues(alpha: 0.80),
-          well: Colors.white.withValues(alpha: 0.40),
+          surface: Colors.white.withValues(alpha: 0.26),
+          surface2: Colors.white.withValues(alpha: 0.36),
+          surface3: Colors.white.withValues(alpha: 0.50),
+          well: Colors.white.withValues(alpha: 0.22),
           thumb: Colors.white,
-          sheet: const Color(0xF7FFFFFF),
-          input: Colors.white.withValues(alpha: 0.50),
-          sidebar: const Color(0xF7FFFFFF),
+          sheet: const Color(0xC8FFFFFF),
+          input: Colors.white.withValues(alpha: 0.26),
+          sidebar: const Color(0xC8FFFFFF),
           userBubble: a.accent,
           onUserBubble: a.onAccent,
           text: const Color(0xFF0A0A0C),
@@ -198,8 +198,8 @@ class NgColors extends ThemeExtension<NgColors> {
           accentSoft: a.soft,
           inverse: const Color(0xFF0A0A0C),
           onInverse: Colors.white,
-          stroke: line.withValues(alpha: 0.10),
-          strokeStrong: line.withValues(alpha: 0.18),
+          stroke: line.withValues(alpha: 0.09),
+          strokeStrong: line.withValues(alpha: 0.16),
           danger: danger,
           success: success,
           warning: warning,
@@ -209,8 +209,8 @@ class NgColors extends ThemeExtension<NgColors> {
           warningSoft: warning.withValues(alpha: 0.10),
           glow: glow,
           glass: true,
-          glassTop: Colors.white.withValues(alpha: 0.80),
-          glassBottom: Colors.white.withValues(alpha: 0.35),
+          glassTop: Colors.white.withValues(alpha: 0.55),
+          glassBottom: Colors.white.withValues(alpha: 0.18),
         );
       }
       return NgColors(
@@ -255,15 +255,15 @@ class NgColors extends ThemeExtension<NgColors> {
     if (glass) {
       return NgColors(
         background: const Color(0xFF08080A),
-        surface: Colors.white.withValues(alpha: 0.03),
-        surface2: Colors.white.withValues(alpha: 0.05),
-        surface3: Colors.white.withValues(alpha: 0.07),
-        well: Colors.white.withValues(alpha: 0.02),
-        thumb: Colors.white.withValues(alpha: 0.14),
-        sheet: const Color(0xF2141418),
-        input: Colors.white.withValues(alpha: 0.015),
-        sidebar: const Color(0xF20B0B0E),
-        userBubble: Colors.white.withValues(alpha: 0.06),
+        surface: Colors.white.withValues(alpha: 0.014),
+        surface2: Colors.white.withValues(alpha: 0.026),
+        surface3: Colors.white.withValues(alpha: 0.040),
+        well: Colors.white.withValues(alpha: 0.008),
+        thumb: Colors.white.withValues(alpha: 0.08),
+        sheet: const Color(0xA8141418),
+        input: Colors.white.withValues(alpha: 0.006),
+        sidebar: const Color(0xA80B0B0E),
+        userBubble: Colors.white.withValues(alpha: 0.032),
         onUserBubble: const Color(0xFFF4F4F6),
         text: const Color(0xFFF4F4F6),
         text2: const Color(0xFFD4D4D8),
@@ -286,8 +286,8 @@ class NgColors extends ThemeExtension<NgColors> {
         warningSoft: warning.withValues(alpha: 0.13),
         glow: glow,
         glass: true,
-        glassTop: Colors.white.withValues(alpha: 0.05),
-        glassBottom: Colors.white.withValues(alpha: 0.012),
+        glassTop: Colors.white.withValues(alpha: 0.035),
+        glassBottom: Colors.white.withValues(alpha: 0.008),
       );
     }
     final bg = pureBlack ? Colors.black : const Color(0xFF0A0A0C);
@@ -390,7 +390,7 @@ abstract final class NgRadii {
 /// NextGen glass effects.
 abstract final class NgGlass {
   /// Backdrop blur radius for translucent glass panes.
-  static const blur = 22.0;
+  static const blur = 26.0;
 }
 
 /// NextGen type scale (Geist; hierarchy from size and colour steps).

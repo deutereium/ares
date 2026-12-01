@@ -112,9 +112,9 @@ class _NgModelsPageState extends State<NgModelsPage> {
     var result = await run(false);
     if (!mounted || !identical(c, _c)) return;
     if (result case NgModelNeedsConfirmation(:final message)) {
-      final agreed = await showDialog<bool>(
-        context: context,
-        builder: (dialog) => AlertDialog(
+      final agreed = await showNgDialog<bool>(
+        context,
+        (dialog) => AlertDialog(
           title: Text(ngL.ng_confirm_model_switch),
           content: Text(message),
           actions: [

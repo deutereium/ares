@@ -836,32 +836,37 @@ class _NgChatViewState extends State<NgChatView> {
     );
   }
 
-  Widget _errorBar(NgColors c) => Container(
-    width: double.infinity,
-    margin: const EdgeInsets.fromLTRB(12, 0, 12, 6),
-    padding: const EdgeInsets.fromLTRB(14, 8, 4, 8),
-    decoration: BoxDecoration(
-      color: c.dangerSoft,
+  Widget _errorBar(NgColors c) => Padding(
+    padding: const EdgeInsets.fromLTRB(12, 0, 12, 6),
+    child: NgGlassPane(
       borderRadius: BorderRadius.circular(NgRadii.md),
-    ),
-    child: Row(
-      children: [
-        Expanded(
-          child: Text(
-            chat.error!,
-            style: NgType.bodySmall.copyWith(color: c.text),
-          ),
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.fromLTRB(14, 8, 4, 8),
+        decoration: BoxDecoration(
+          color: c.dangerSoft,
+          borderRadius: BorderRadius.circular(NgRadii.md),
         ),
-        if (chat.resumeError != null)
-          TextButton(
-            onPressed: () => unawaited(chat.retryResume()),
-            child: Text(ngL.ng_retry),
-          ),
-        IconButton(
-          icon: const Icon(Icons.close, size: 18),
-          onPressed: () => setState(() => chat.error = null),
+        child: Row(
+          children: [
+            Expanded(
+              child: Text(
+                chat.error!,
+                style: NgType.bodySmall.copyWith(color: c.text),
+              ),
+            ),
+            if (chat.resumeError != null)
+              TextButton(
+                onPressed: () => unawaited(chat.retryResume()),
+                child: Text(ngL.ng_retry),
+              ),
+            IconButton(
+              icon: const Icon(Icons.close, size: 18),
+              onPressed: () => setState(() => chat.error = null),
+            ),
+          ],
         ),
-      ],
+      ),
     ),
   );
 
@@ -873,30 +878,33 @@ class _NgChatViewState extends State<NgChatView> {
         for (final q in chat.queued)
           Padding(
             padding: const EdgeInsets.only(bottom: 4),
-            child: Container(
-              padding: const EdgeInsets.fromLTRB(12, 6, 4, 6),
-              decoration: BoxDecoration(
-                color: c.surface2,
-                borderRadius: BorderRadius.circular(NgRadii.md),
-              ),
-              child: Row(
-                children: [
-                  Icon(Icons.schedule_send, size: 16, color: c.text3),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      q.display ?? q.text,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: NgType.bodySmall.copyWith(color: c.text2),
+            child: NgGlassPane(
+              borderRadius: BorderRadius.circular(NgRadii.md),
+              child: Container(
+                padding: const EdgeInsets.fromLTRB(12, 6, 4, 6),
+                decoration: BoxDecoration(
+                  color: c.surface2,
+                  borderRadius: BorderRadius.circular(NgRadii.md),
+                ),
+                child: Row(
+                  children: [
+                    Icon(Icons.schedule_send, size: 16, color: c.text3),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        q.display ?? q.text,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: NgType.bodySmall.copyWith(color: c.text2),
+                      ),
                     ),
-                  ),
-                  IconButton(
-                    visualDensity: VisualDensity.compact,
-                    icon: const Icon(Icons.close, size: 16),
-                    onPressed: () => chat.unqueue(q),
-                  ),
-                ],
+                    IconButton(
+                      visualDensity: VisualDensity.compact,
+                      icon: const Icon(Icons.close, size: 16),
+                      onPressed: () => chat.unqueue(q),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
@@ -3654,56 +3662,64 @@ class _InputPanelState extends State<_InputPanel> {
     final r = widget.request;
     return SafeArea(
       top: false,
-      child: Container(
-        margin: const EdgeInsets.fromLTRB(12, 4, 12, 10),
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: c.surface,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(12, 4, 12, 10),
+        child: NgGlassPane(
           borderRadius: BorderRadius.circular(NgRadii.xl),
-          border: Border.all(color: c.accent.withValues(alpha: 0.5)),
-        ),
-        constraints: BoxConstraints(
-          maxHeight: MediaQuery.sizeOf(context).height * 0.6,
-        ),
-        child: SingleChildScrollView(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Row(
+          child: Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: c.surface,
+              borderRadius: BorderRadius.circular(NgRadii.xl),
+              border: Border.all(color: c.accent.withValues(alpha: 0.5)),
+            ),
+            constraints: BoxConstraints(
+              maxHeight: MediaQuery.sizeOf(context).height * 0.6,
+            ),
+            child: SingleChildScrollView(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(Icons.pan_tool_alt, size: 18, color: c.warning),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      r.title,
-                      style: NgType.heading.copyWith(color: c.text),
-                    ),
+                  Row(
+                    children: [
+                      Icon(Icons.pan_tool_alt, size: 18, color: c.warning),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          r.title,
+                          style: NgType.heading.copyWith(color: c.text),
+                        ),
+                      ),
+                    ],
                   ),
+                  if (r.body.isNotEmpty) ...[
+                    const SizedBox(height: 6),
+                    Text(
+                      r.body,
+                      style: NgType.bodySmall.copyWith(color: c.text2),
+                    ),
+                  ],
+                  if (r.command != null && r.command!.isNotEmpty) ...[
+                    const SizedBox(height: 10),
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        color: c.well,
+                        borderRadius: BorderRadius.circular(NgRadii.sm),
+                      ),
+                      child: SelectableText(
+                        r.command!,
+                        style: NgType.code.copyWith(color: c.text),
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: 14),
+                  ..._body(c, r),
                 ],
               ),
-              if (r.body.isNotEmpty) ...[
-                const SizedBox(height: 6),
-                Text(r.body, style: NgType.bodySmall.copyWith(color: c.text2)),
-              ],
-              if (r.command != null && r.command!.isNotEmpty) ...[
-                const SizedBox(height: 10),
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.all(10),
-                  decoration: BoxDecoration(
-                    color: c.well,
-                    borderRadius: BorderRadius.circular(NgRadii.sm),
-                  ),
-                  child: SelectableText(
-                    r.command!,
-                    style: NgType.code.copyWith(color: c.text),
-                  ),
-                ),
-              ],
-              const SizedBox(height: 14),
-              ..._body(c, r),
-            ],
+            ),
           ),
         ),
       ),
