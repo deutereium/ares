@@ -1,0 +1,86 @@
+name: Build Linux Desktop
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/build-linux.yml'
+      - 'lib/**'
+      - 'linux/**'
+      - 'assets/**'
+      - 'pubspec.yaml'
+      - 'pubspec.lock'
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Release bundle (x64)
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install Linux desktop dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev \
+            libsecret-1-dev libjsoncpp-dev \
+            libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.44.0'
+          channel: stable
+          cache: true
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Build Linux release
+        run: flutter build linux --release
+
+      - name: Package bundle
+        run: |
+          set -euo pipefail
+          bundle=build/linux/x64/release/bundle
+          file "$bundle/ares"
+          tar -C "$bundle" -czf ares-linux-x64.tar.gz .
+          sha256sum ares-linux-x64.tar.gz | tee ares-linux-x64.sha256
+          du -h ares-linux-x64.tar.gz
+
+      - name: Upload Linux bundle
+        uses: actions/upload-artifact@v7
+        with:
+          name: ares-linux-x64
+          path: |
+            ares-linux-x64.tar.gz
+            ares-linux-x64.sha256
+          retention-days: 14
+
+      - name: Send bundle to Telegram
+        continue-on-error: true
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: |
+          set -euo pipefail
+          short=$(git rev-parse --short HEAD)
+          sha=$(cut -d' ' -f1 ares-linux-x64.sha256)
+          curl --fail-with-body --silent --show-error \
+            -X POST "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendDocument" \
+            -F "chat_id=${TELEGRAM_CHAT_ID}" \
+            -F "document=@ares-linux-x64.tar.gz;filename=Ares-${short}-linux-x64.tar.gz" \
+            -F "caption=Ares ${short} Linux x64 | sha256 ${sha}"
