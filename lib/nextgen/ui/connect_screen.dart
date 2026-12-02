@@ -417,9 +417,14 @@ class _NgConnectScreenState extends State<NgConnectScreen> {
         body: NgGlow(
           child: SafeArea(
             top: false,
-            child: AnimatedSwitcher(
-              duration: const Duration(milliseconds: 200),
-              child: _signInStep ? _signInView(c) : _addressView(c),
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 560),
+                child: AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 200),
+                  child: _signInStep ? _signInView(c) : _addressView(c),
+                ),
+              ),
             ),
           ),
         ),
@@ -432,7 +437,7 @@ class _NgConnectScreenState extends State<NgConnectScreen> {
     final url = _url;
     return ListView(
       key: const ValueKey('address'),
-      padding: const EdgeInsets.fromLTRB(24, 8, 24, 32),
+      padding: const EdgeInsets.fromLTRB(24, 24, 24, 32),
       children: [
         Text(
           widget.firstRun ? ngL.ng_welcome_to_hermes : ngL.ng_add_a_gateway,
@@ -738,7 +743,7 @@ class _NgConnectScreenState extends State<NgConnectScreen> {
   Widget _profileStepView(NgColors c) {
     return ListView(
       key: const ValueKey('profile'),
-      padding: const EdgeInsets.fromLTRB(24, 8, 24, 32),
+      padding: const EdgeInsets.fromLTRB(24, 24, 24, 32),
       children: [
         Text(ngL.ng_profile, style: NgType.display.copyWith(color: c.text)),
         const SizedBox(height: 22),
@@ -772,7 +777,7 @@ class _NgConnectScreenState extends State<NgConnectScreen> {
         : ngL.ng_sign_in_to_in_your_browser(url.display);
     return ListView(
       key: const ValueKey('signin'),
-      padding: const EdgeInsets.fromLTRB(24, 8, 24, 32),
+      padding: const EdgeInsets.fromLTRB(24, 24, 24, 32),
       children: [
         Align(
           alignment: Alignment.centerLeft,

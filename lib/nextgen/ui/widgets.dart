@@ -755,6 +755,7 @@ Future<T?> showNgSheet<T>(
       showDragHandle: true,
       backgroundColor: c.sheet,
       shape: const RoundedRectangleBorder(borderRadius: radius),
+      constraints: const BoxConstraints(maxWidth: 560),
       builder: builder,
     );
   }
@@ -766,6 +767,7 @@ Future<T?> showNgSheet<T>(
     backgroundColor: Colors.transparent,
     barrierColor: Theme.of(context).colorScheme.scrim.withValues(alpha: 0.42),
     shape: const RoundedRectangleBorder(borderRadius: radius),
+    constraints: const BoxConstraints(maxWidth: 560),
     builder: (sheetContext) => NgGlassPane(
       borderRadius: radius,
       child: DecoratedBox(
