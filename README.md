@@ -327,6 +327,18 @@ sanitized implementation and validation record.
 NextGen adapts [Kyllene](https://github.com/Giton22/kyllene) by Giton22 (MIT).
 See [4.0.0 release notes](docs/releases/4.0.0.md).
 
+## What's new in v4.0.17
+
+- **Rolling versioned builds.** The APK and Linux build workflows publish
+  versioned assets to the moving `latest` release, and the app reads the
+  current version, commit and SHA-256 digest from the GitHub API.
+- **In-app updates on Linux.** A newer Linux bundle is downloaded, verified,
+  unpacked beside the running bundle and restarted into place.
+- **Branded launch screen.** NextGen shows the Ares mark while connecting.
+- **Cleaner sign-in.** The profile selector is gone from the sign-in screen.
+
+See [4.0.17 release notes](docs/releases/4.0.17.md).
+
 ## What's new in v4.0.16
 
 - **Chat menu with a mouse (#373).** In NextGen, right-click a chat, or use
@@ -363,14 +375,6 @@ See [4.0.16 release notes](docs/releases/4.0.16.md).
   replies appear as car-ready conversations you can answer or mark read.
 
 See [4.0.15 release notes](docs/releases/4.0.15.md).
-
-## What's new in v4.0.14
-
-- **German copy in the NextGen interface is fixed (#359).** The German
-  catalogue had carried Spanish wording through the NextGen screens; the
-  German translation now carries real German copy with regression tests.
-
-See [4.0.14 release notes](docs/releases/4.0.14.md).
 
 ## Features
 
