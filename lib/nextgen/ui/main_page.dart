@@ -907,6 +907,9 @@ class _NgMainPageState extends State<_NgMainContent>
     // drawer; narrow windows keep the mobile shell untouched.
     final isDesktop = MediaQuery.sizeOf(context).width >= 1000;
     final c = NgColors.of(context);
+    // A permanent sidebar is always visible, so keep its live updates on the
+    // short debounce the drawer uses while open.
+    if (isDesktop) _sessions?.drawerOpen = true;
 
     Widget sessionsSidebar({required bool embedded}) => NgSessionsSidebar(
       model: _sessions!,

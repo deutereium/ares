@@ -702,7 +702,14 @@ class _NgChatViewState extends State<NgChatView> {
                 child: Column(
                   children: [
                     if (!state.isConnected) _connectionBanner(c, gateway),
-                    Expanded(child: _transcript(c, _bottomInset)),
+                    Expanded(
+                      child: Center(
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 920),
+                          child: _transcript(c, _bottomInset),
+                        ),
+                      ),
+                    ),
                   ],
                 ),
               ),
@@ -725,39 +732,44 @@ class _NgChatViewState extends State<NgChatView> {
                     return true;
                   },
                   child: SizeChangedLayoutNotifier(
-                    child: Column(
-                      key: _bottomPanelKey,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        NgSessionDock(chat: chat),
-                        if (chat.error != null) _errorBar(c),
-                        if (chat.queued.isNotEmpty) _queue(c),
-                        if (chat.request != null)
-                          _InputPanel(chat: chat, request: chat.request!)
-                        else
-                          NgSlashCommandInfo(
-                            chat: chat,
-                            controller: _input,
-                            focusNode: _focus,
-                            catalog: _slashCatalog,
-                            // Commands run here now, so the card no longer
-                            // says they are sent as a message.
-                            showsSentAsMessageNote: false,
-                            suppressed: _suggestionsOpen,
-                            child: NgSlashSuggestions(
-                              chat: chat,
-                              controller: _input,
-                              focusNode: _focus,
-                              catalog: _slashCatalog,
-                              onOpenChanged: (open) {
-                                if (mounted) {
-                                  setState(() => _suggestionsOpen = open);
-                                }
-                              },
-                              child: _composer(c, state),
-                            ),
-                          ),
-                      ],
+                    child: Center(
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 920),
+                        child: Column(
+                          key: _bottomPanelKey,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            NgSessionDock(chat: chat),
+                            if (chat.error != null) _errorBar(c),
+                            if (chat.queued.isNotEmpty) _queue(c),
+                            if (chat.request != null)
+                              _InputPanel(chat: chat, request: chat.request!)
+                            else
+                              NgSlashCommandInfo(
+                                chat: chat,
+                                controller: _input,
+                                focusNode: _focus,
+                                catalog: _slashCatalog,
+                                // Commands run here now, so the card no longer
+                                // says they are sent as a message.
+                                showsSentAsMessageNote: false,
+                                suppressed: _suggestionsOpen,
+                                child: NgSlashSuggestions(
+                                  chat: chat,
+                                  controller: _input,
+                                  focusNode: _focus,
+                                  catalog: _slashCatalog,
+                                  onOpenChanged: (open) {
+                                    if (mounted) {
+                                      setState(() => _suggestionsOpen = open);
+                                    }
+                                  },
+                                  child: _composer(c, state),
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
                     ),
                   ),
                 ),
