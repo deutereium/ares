@@ -24,6 +24,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
 
 import '../models/client_certificate.dart';
+import 'local_secret_store.dart';
 import 'tls_client_factory.dart';
 
 /// Why an address isn't usable.
@@ -383,15 +384,22 @@ class _PlatformSignInSecretStore implements SignInSecretStore {
     migrateWithBackup: true,
     storageNamespace: 'hermes_android_sign_in',
   );
-  final _storage = const FlutterSecureStorage(aOptions: _options);
+  final FlutterSecureStorage? _storage = Platform.isLinux
+      ? null
+      : const FlutterSecureStorage(aOptions: _options);
 
   @override
-  Future<String?> read(String key) => _storage.read(key: key);
+  Future<String?> read(String key) => _storage == null
+      ? LocalSecretStore.instance.read(key)
+      : _storage.read(key: key);
   @override
-  Future<void> write(String key, String value) =>
-      _storage.write(key: key, value: value);
+  Future<void> write(String key, String value) => _storage == null
+      ? LocalSecretStore.instance.write(key, value)
+      : _storage.write(key: key, value: value);
   @override
-  Future<void> delete(String key) => _storage.delete(key: key);
+  Future<void> delete(String key) => _storage == null
+      ? LocalSecretStore.instance.delete(key)
+      : _storage.delete(key: key);
 }
 
 /// In-memory store used when the platform keystore isn't available (tests).

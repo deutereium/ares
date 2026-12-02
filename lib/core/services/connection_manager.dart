@@ -22,6 +22,7 @@ import 'connection_mutation_barrier.dart';
 import 'dashboard_api_client.dart';
 import 'desktop_gateway_client.dart';
 import 'hermes_sign_in.dart';
+import 'local_secret_store.dart';
 import 'tls_client_factory.dart';
 import 'main_model_route.dart';
 
@@ -52,18 +53,24 @@ class FlutterSecureCredentialStore implements CredentialStore {
     storageNamespace: 'hermes_android_connections',
   );
 
-  final FlutterSecureStorage _storage;
+  final FlutterSecureStorage? _storage;
   final Map<String, String> _cache = <String, String>{};
 
   FlutterSecureCredentialStore({FlutterSecureStorage? storage})
-    : _storage = storage ?? FlutterSecureStorage(aOptions: _androidOptions);
+    : _storage =
+          storage ??
+          (Platform.isLinux
+              ? null
+              : FlutterSecureStorage(aOptions: _androidOptions));
 
   @override
   String? readCached(String key) => _cache[key];
 
   @override
   Future<String?> read(String key) async {
-    final value = await _storage.read(key: key);
+    final value = _storage == null
+        ? await LocalSecretStore.instance.read(key)
+        : await _storage.read(key: key);
     if (value == null) {
       _cache.remove(key);
     } else {
@@ -74,12 +81,20 @@ class FlutterSecureCredentialStore implements CredentialStore {
 
   @override
   Future<void> write(String key, String value) async {
-    await _storage.write(key: key, value: value);
+    if (_storage == null) {
+      await LocalSecretStore.instance.write(key, value);
+    } else {
+      await _storage.write(key: key, value: value);
+    }
   }
 
   @override
   Future<void> delete(String key) async {
-    await _storage.delete(key: key);
+    if (_storage == null) {
+      await LocalSecretStore.instance.delete(key);
+    } else {
+      await _storage.delete(key: key);
+    }
     _cache.remove(key);
   }
 }
@@ -2854,7 +2869,8 @@ class DashboardClient {
     try {
       final decoded = jsonDecode(res.body);
       if (decoded is Map) {
-        final value = decoded['detail'] ?? decoded['message'] ?? decoded['error'];
+        final value =
+            decoded['detail'] ?? decoded['message'] ?? decoded['error'];
         if (value != null) detail = value.toString().trim();
       }
     } catch (_) {

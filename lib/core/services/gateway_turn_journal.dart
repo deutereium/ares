@@ -1,10 +1,12 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import '../models/gateway_turn_contract.dart';
 import 'gateway_turn_recovery.dart';
+import 'local_secret_store.dart';
 
 abstract interface class GatewayTurnJournalStore {
   Future<String?> read();
@@ -40,30 +42,46 @@ class FlutterSecureGatewayTurnJournalStore
   );
   static final Object _sharedSerializationAuthority = Object();
 
-  final FlutterSecureStorage _storage;
+  final FlutterSecureStorage? _storage;
 
   FlutterSecureGatewayTurnJournalStore({FlutterSecureStorage? storage})
-    : _storage = storage ?? FlutterSecureStorage(aOptions: _androidOptions);
+    : _storage =
+          storage ??
+          (Platform.isLinux
+              ? null
+              : FlutterSecureStorage(aOptions: _androidOptions));
 
   @override
   Object get journalSerializationAuthority => _sharedSerializationAuthority;
 
   @override
-  Future<String?> read() => _storage.read(key: _key);
+  Future<String?> read() => _storage == null
+      ? LocalSecretStore.instance.read(_key)
+      : _storage.read(key: _key);
 
   @override
-  Future<void> write(String value) => _storage.write(key: _key, value: value);
+  Future<void> write(String value) => _storage == null
+      ? LocalSecretStore.instance.write(_key, value)
+      : _storage.write(key: _key, value: value);
 
   @override
-  Future<void> delete() => _storage.delete(key: _key);
+  Future<void> delete() => _storage == null
+      ? LocalSecretStore.instance.delete(_key)
+      : _storage.delete(key: _key);
 
   @override
-  Future<String?> readLegacy() => _storage
-      .containsKey(key: _legacyKey)
-      .then((present) => present ? 'incompatible' : null);
+  Future<String?> readLegacy() => _storage == null
+      ? LocalSecretStore.instance
+            .containsKey(_legacyKey)
+            .then((present) => present ? 'incompatible' : null)
+      : _storage
+            .containsKey(key: _legacyKey)
+            .then((present) => present ? 'incompatible' : null);
 
   @override
-  Future<void> deleteLegacy() => _storage.delete(key: _legacyKey);
+  Future<void> deleteLegacy() => _storage == null
+      ? LocalSecretStore.instance.delete(_legacyKey)
+      : _storage.delete(key: _legacyKey);
 }
 
 class GatewayTurnJournalException implements Exception {
@@ -709,16 +727,14 @@ class GatewayTurnJournal {
       // is intentional backpressure.
       bool lastResortEvictable(GatewayTurnJournalEntry entry) =>
           entry.failure != null ||
-          nowMs - entry.updatedAtEpochMs >
-              activeRetention.inMilliseconds;
+          nowMs - entry.updatedAtEpochMs > activeRetention.inMilliseconds;
       final evictable = [...removable];
       if (evictable.length < removeCount) {
         final stale =
             data.entries
                 .where(
                   (entry) =>
-                      !evictable.contains(entry) &&
-                      lastResortEvictable(entry),
+                      !evictable.contains(entry) && lastResortEvictable(entry),
                 )
                 .toList()
               ..sort(
