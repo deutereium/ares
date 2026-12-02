@@ -411,7 +411,7 @@ Future<({String? profile})?> showNgNewChatProfilePicker(
             mainAxisSize: MainAxisSize.min,
             children: [
               Padding(
-                padding: const EdgeInsets.fromLTRB(12, 4, 12, 14),
+                padding: const EdgeInsets.fromLTRB(12, 12, 12, 14),
                 child: Row(
                   children: [
                     Container(

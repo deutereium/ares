@@ -1062,6 +1062,9 @@ class _NgMainPageState extends State<_NgMainContent>
           const SingleActivator(LogicalKeyboardKey.keyN, control: true):
               _newChat,
           const SingleActivator(LogicalKeyboardKey.keyN, meta: true): _newChat,
+          const SingleActivator(LogicalKeyboardKey.keyT, control: true):
+              _newChat,
+          const SingleActivator(LogicalKeyboardKey.keyT, meta: true): _newChat,
           const SingleActivator(LogicalKeyboardKey.keyB, control: true):
               toggleSessionsDrawer,
           const SingleActivator(LogicalKeyboardKey.keyB, meta: true):
