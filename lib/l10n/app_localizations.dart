@@ -7470,6 +7470,18 @@ abstract class AppLocalizations {
   /// **'Attach'**
   String get ng_attach;
 
+  /// No description provided for @ng_drop_files_to_attach.
+  ///
+  /// In en, this message translates to:
+  /// **'Drop files to attach'**
+  String get ng_drop_files_to_attach;
+
+  /// No description provided for @ng_folders_can_t_be_attached.
+  ///
+  /// In en, this message translates to:
+  /// **'Folders can\'t be attached'**
+  String get ng_folders_can_t_be_attached;
+
   /// No description provided for @ng_stop_dictation.
   ///
   /// In en, this message translates to:

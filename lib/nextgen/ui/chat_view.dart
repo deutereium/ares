@@ -38,6 +38,7 @@ import 'avatar.dart';
 import 'chat_pet.dart';
 import 'model_sheet.dart';
 import 'nextgen_scope.dart';
+import 'os_intake.dart';
 import 'profile_switcher.dart';
 import 'project_greeting.dart';
 import 'session_dock.dart';
@@ -130,6 +131,11 @@ class _NgChatViewState extends State<NgChatView> {
   final List<AttachmentDraft> _drafts = [];
   bool _preparing = false;
   final _imagePicker = ImagePicker();
+
+  /// OS intake (drops, clipboard files) runs one at a time so slot limits and
+  /// the draft list stay consistent.
+  final List<OsIntakeFile> _intake = [];
+  bool _intakeRunning = false;
 
   VoiceComposerAdapter? _voice;
   bool _listening = false;
@@ -346,6 +352,111 @@ class _NgChatViewState extends State<NgChatView> {
       if (mounted) setState(() => _preparing = false);
     }
     if (errors.isNotEmpty && mounted) ngToast(context, errors.first);
+  }
+
+  String _extensionOf(String name) {
+    final dot = name.lastIndexOf('.');
+    return dot < 0 || dot == name.length - 1
+        ? ''
+        : name.substring(dot + 1).toLowerCase();
+  }
+
+  /// Queues OS files (dropped or pasted) and prepares them into drafts, one
+  /// at a time, respecting the same slot and size limits as the picker.
+  Future<void> _acceptOsFiles(List<OsIntakeFile> files) async {
+    if (files.isEmpty) return;
+    _intake.addAll(files);
+    if (_intakeRunning) return;
+    _intakeRunning = true;
+    if (mounted) setState(() => _preparing = true);
+    final errors = <String>[];
+    try {
+      while (_intake.isNotEmpty) {
+        final file = _intake.removeAt(0);
+        if (!mounted) return;
+        if (_slotsLeft <= 0) {
+          errors.add(
+            ngL.ng_you_can_attach_up_to_files(maxRemoteAttachmentDrafts),
+          );
+          break;
+        }
+        await withDroppedFileAccess(file, () async {
+          if (file.directory) {
+            errors.add(ngL.ng_folders_can_t_be_attached);
+            return;
+          }
+          try {
+            final draft = await chat.attachmentService.prepareGenericFile(
+              sourcePath: file.path,
+              displayName: file.name,
+              mediaType:
+                  attachmentMimeType(_extensionOf(file.name)) ??
+                  'application/octet-stream',
+              existingDrafts: _drafts,
+              maxFileBytes: maxNextGenAttachmentBytes,
+              maxTotalBytes: maxNextGenAttachmentDraftBytes,
+            );
+            if (mounted) setState(() => _drafts.add(draft));
+          } on AttachmentDraftException catch (e) {
+            errors.add(e.message);
+          } catch (e) {
+            errors.add(ngL.ng_couldn_t_prepare_that_file(e));
+          }
+        });
+      }
+    } finally {
+      _intakeRunning = false;
+      if (mounted) setState(() => _preparing = false);
+    }
+    if (errors.isNotEmpty && mounted) ngToast(context, errors.first);
+  }
+
+  /// A pasted image or clipboard files become attachment drafts.
+  Future<void> _acceptClipboardAttachment(ClipboardAttachment found) async {
+    final image = found.image;
+    if (image != null) {
+      await _acceptImageBytes(image, 'image/png');
+      return;
+    }
+    if (found.files.isNotEmpty) {
+      await _acceptOsFiles(await osIntakeFilesFor(found.files));
+    }
+  }
+
+  Future<void> _acceptImageBytes(Uint8List bytes, String mimeType) async {
+    if (_slotsLeft <= 0) {
+      ngToast(
+        context,
+        ngL.ng_you_can_attach_up_to_files(maxRemoteAttachmentDrafts),
+      );
+      return;
+    }
+    if (mounted) setState(() => _preparing = true);
+    String? staged;
+    try {
+      staged = await stageComposerImageBytes(bytes, mimeType: mimeType);
+      final extension = switch (mimeType) {
+        'image/jpeg' => 'jpg',
+        'image/webp' => 'webp',
+        'image/gif' => 'gif',
+        _ => 'png',
+      };
+      final draft = await chat.attachmentService.prepareImage(
+        sourcePath: staged,
+        displayName: 'pasted-image.$extension',
+        existingDrafts: _drafts,
+        mode: AttachmentDraftMode.remoteGateway,
+        maxTotalBytes: maxNextGenAttachmentDraftBytes,
+      );
+      if (mounted) setState(() => _drafts.add(draft));
+    } on AttachmentDraftException catch (e) {
+      if (mounted) ngToast(context, e.message);
+    } catch (e) {
+      if (mounted) ngToast(context, ngL.ng_couldn_t_prepare_that_file(e));
+    } finally {
+      if (staged != null) await discardStagedComposerImage(staged);
+      if (mounted && !_intakeRunning) setState(() => _preparing = false);
+    }
   }
 
   Future<void> _removeDraft(AttachmentDraft draft) async {
@@ -1167,7 +1278,9 @@ class _NgChatViewState extends State<NgChatView> {
       top: false,
       child: Padding(
         padding: const EdgeInsets.fromLTRB(12, 4, 12, 10),
-        child: NgGlassPane(
+        child: OsFileDropTarget(
+          onFiles: _acceptOsFiles,
+          child: NgGlassPane(
           borderRadius: BorderRadius.circular(NgRadii.xl),
           child: Container(
             decoration: BoxDecoration(
@@ -1227,10 +1340,18 @@ class _NgChatViewState extends State<NgChatView> {
                       ],
                     ),
                   ),
-                TextField(
+                ClipboardAttachmentPaste(
+                  owner: widget.chat,
+                  onAttachment: _acceptClipboardAttachment,
+                  child: TextField(
                   key: const ValueKey('ng-composer-field'),
                   controller: _input,
                   focusNode: _focus,
+                  contextMenuBuilder:
+                      ClipboardAttachmentPaste.contextMenuBuilder,
+                  contentInsertionConfiguration: composerImageInsertion(
+                    _acceptImageBytes,
+                  ),
                   onTap: () {
                     // Android can hide the keyboard with Back while this node
                     // retains focus. Explicitly show it on every composer tap.
@@ -1261,6 +1382,7 @@ class _NgChatViewState extends State<NgChatView> {
                     focusedErrorBorder: InputBorder.none,
                     contentPadding: const EdgeInsets.fromLTRB(12, 12, 12, 6),
                   ),
+                ),
                 ),
                 Row(
                   children: [
@@ -1323,6 +1445,7 @@ class _NgChatViewState extends State<NgChatView> {
               ],
             ),
           ),
+        ),
         ),
       ),
     );
