@@ -844,7 +844,11 @@ class NgSessionsSidebar extends StatefulWidget {
     this.onOpenGroup,
     this.selectedTab,
     this.onTabChanged,
+    this.embedded = false,
   });
+
+  /// Shown permanently in a wide window's shell rather than inside a [Drawer].
+  final bool embedded;
 
   final NgSessionsModel model;
   final String? currentSessionId;
@@ -1194,238 +1198,237 @@ class _NgSessionsSidebarState extends State<NgSessionsSidebar> {
   @override
   Widget build(BuildContext context) {
     final c = NgColors.of(context);
-    final scope = NgScope.of(context);
+    final content = _content(c);
+    if (widget.embedded) return SizedBox(width: 330, child: content);
     return Drawer(
       backgroundColor: Colors.transparent,
       width: 330,
       shape: const RoundedRectangleBorder(),
-      child: NgGlassSurface(
-        color: c.sidebar,
-        child: NgGlow(
-          child: SafeArea(
-            child: ListenableBuilder(
-              listenable: Listenable.merge([
-                widget.model,
-                _bots!,
-                scope.gateway,
-              ]),
-              builder: (context, _) {
-                final needsYou = scope.gateway.needsYou;
-                final all = widget.model.sessions;
-                final chats = all.where(widget.model.includesChat).toList();
-                final filtered = switch (_filter) {
-                  NgSidebarFilter.all => chats,
-                  NgSidebarFilter.running =>
-                    chats.where((s) => widget.model.isRunning(s)).toList(),
-                  NgSidebarFilter.needsYou =>
-                    chats
-                        .where(
-                          (s) =>
-                              needsYou.contains(s.id) ||
-                              widget.model.isUnread(s),
-                        )
-                        .toList(),
-                  NgSidebarFilter.crons =>
-                    all.where((s) => isCronSession(s)).toList(),
-                };
-                final visible = filtered.take(_visible).toList();
-                final pinned =
-                    _filter == NgSidebarFilter.all && widget.model.query.isEmpty
-                    ? visible.where((s) => s.pinned).toList()
-                    : <Session>[];
-                final rest = visible.where((s) => !pinned.contains(s)).toList();
-                final hasLocalMore = filtered.length > _visible;
-                return Column(
-                  children: [
-                    Padding(
-                      // The compact search is 3px shorter than the full-width
-                      // field it replaced; the extra bottom space keeps the chat
-                      // list at exactly the same offset.
-                      padding: const EdgeInsets.fromLTRB(14, 12, 14, 9),
-                      child: Row(
-                        children: [
-                          _searchField(c),
-                          const SizedBox(width: 8),
-                          _tabToggle(c),
-                          if (widget.onOpenDestinations != null) ...[
-                            const SizedBox(width: 2),
-                            IconButton(
-                              key: const Key('ng-destinations-button-sidebar'),
-                              tooltip: ngL.ng_destinations,
-                              visualDensity: VisualDensity.compact,
-                              icon: const Icon(Icons.more_horiz, size: 20),
-                              onPressed: widget.onOpenDestinations,
-                            ),
-                          ],
+      child: content,
+    );
+  }
+
+  Widget _content(NgColors c) {
+    final scope = NgScope.of(context);
+    return NgGlassSurface(
+      color: c.sidebar,
+      child: NgGlow(
+        child: SafeArea(
+          child: ListenableBuilder(
+            listenable: Listenable.merge([widget.model, _bots!, scope.gateway]),
+            builder: (context, _) {
+              final needsYou = scope.gateway.needsYou;
+              final all = widget.model.sessions;
+              final chats = all.where(widget.model.includesChat).toList();
+              final filtered = switch (_filter) {
+                NgSidebarFilter.all => chats,
+                NgSidebarFilter.running =>
+                  chats.where((s) => widget.model.isRunning(s)).toList(),
+                NgSidebarFilter.needsYou =>
+                  chats
+                      .where(
+                        (s) =>
+                            needsYou.contains(s.id) || widget.model.isUnread(s),
+                      )
+                      .toList(),
+                NgSidebarFilter.crons =>
+                  all.where((s) => isCronSession(s)).toList(),
+              };
+              final visible = filtered.take(_visible).toList();
+              final pinned =
+                  _filter == NgSidebarFilter.all && widget.model.query.isEmpty
+                  ? visible.where((s) => s.pinned).toList()
+                  : <Session>[];
+              final rest = visible.where((s) => !pinned.contains(s)).toList();
+              final hasLocalMore = filtered.length > _visible;
+              return Column(
+                children: [
+                  Padding(
+                    // The compact search is 3px shorter than the full-width
+                    // field it replaced; the extra bottom space keeps the chat
+                    // list at exactly the same offset.
+                    padding: const EdgeInsets.fromLTRB(14, 12, 14, 9),
+                    child: Row(
+                      children: [
+                        _searchField(c),
+                        const SizedBox(width: 8),
+                        _tabToggle(c),
+                        if (widget.onOpenDestinations != null) ...[
+                          const SizedBox(width: 2),
+                          IconButton(
+                            key: const Key('ng-destinations-button-sidebar'),
+                            tooltip: ngL.ng_destinations,
+                            visualDensity: VisualDensity.compact,
+                            icon: const Icon(Icons.more_horiz, size: 20),
+                            onPressed: widget.onOpenDestinations,
+                          ),
                         ],
-                      ),
+                      ],
                     ),
-                    Expanded(
-                      child: Stack(
-                        children: [
-                          Positioned.fill(
-                            child: _tab == NgSidebarTab.bots
-                                ? NgBotsPane(
-                                    model: _bots!,
-                                    onOpenBot: widget.onOpenBot ?? (_) {},
-                                    onOpenGroup: widget.onOpenGroup ?? (_) {},
-                                  )
-                                : RefreshIndicator(
-                                    onRefresh: widget.model.refresh,
-                                    child: ListView(
-                                      controller: _scroll,
-                                      padding: const EdgeInsets.fromLTRB(
-                                        10,
-                                        4,
-                                        10,
-                                        96,
-                                      ),
-                                      children: [
-                                        const SizedBox(height: 8),
-                                        _filters(
-                                          c,
-                                          chats
-                                              .where(
-                                                (s) =>
-                                                    needsYou.contains(s.id) ||
-                                                    widget.model.isUnread(s),
-                                              )
-                                              .length,
-                                        ),
-                                        if (pinned.isNotEmpty) ...[
-                                          NgSectionLabel(ngL.ng_pinned),
-                                          for (final s in pinned)
-                                            _tile(c, s, needsYou),
-                                        ],
-                                        if (pinned.isNotEmpty &&
-                                            rest.isNotEmpty)
-                                          NgSectionLabel(ngL.ng_recent),
-                                        if (widget.model.loading && all.isEmpty)
-                                          const NgSkeletonList(rows: 7)
-                                        else if (widget.model.error != null &&
-                                            all.isEmpty)
-                                          Padding(
-                                            padding: const EdgeInsets.all(16),
-                                            child: Text(
-                                              widget.model.error!,
-                                              style: NgType.bodySmall.copyWith(
-                                                color: c.danger,
-                                              ),
-                                            ),
-                                          )
-                                        else if (!widget.model.loading &&
-                                            filtered.isEmpty)
-                                          Padding(
-                                            padding: const EdgeInsets.all(24),
-                                            child: Text(
-                                              switch (_filter) {
-                                                _
-                                                    when widget
-                                                        .model
-                                                        .query
-                                                        .isNotEmpty =>
-                                                  ngL.ng_no_chats_match,
-                                                NgSidebarFilter.all =>
-                                                  ngL.ng_no_chats_yet,
-                                                NgSidebarFilter.running =>
-                                                  ngL.ng_nothing_is_running,
-                                                NgSidebarFilter.needsYou =>
-                                                  ngL.ng_nothing_is_waiting_on_you,
-                                                NgSidebarFilter.crons =>
-                                                  AppLocalizations.of(
-                                                        context,
-                                                      )?.cron_conversations_empty ??
-                                                      'Conversations from scheduled jobs appear here, including older runs.',
-                                              },
-                                              textAlign: TextAlign.center,
-                                              style: NgType.bodySmall.copyWith(
-                                                color: c.text3,
-                                              ),
-                                            ),
-                                          ),
-                                        for (final s in rest)
-                                          _tile(c, s, needsYou),
-                                        // A short list has no scroll extent, so
-                                        // scroll-only paging cannot grow it; offer
-                                        // an explicit read on. Ten rows show first;
-                                        // each tap reveals ten more, and only then
-                                        // asks the gateway for another page.
-                                        if ((hasLocalMore ||
-                                                widget.model.hasMore) &&
-                                            !widget.model.loadingMore &&
-                                            widget.model.query.isEmpty)
-                                          Padding(
-                                            padding: const EdgeInsets.symmetric(
-                                              vertical: 6,
-                                            ),
-                                            child: Center(
-                                              child: TextButton.icon(
-                                                key: const Key(
-                                                  'ng-sessions-load-more',
-                                                ),
-                                                onPressed: () {
-                                                  setState(
-                                                    () => _visible += _rowCap,
-                                                  );
-                                                  if (!hasLocalMore &&
-                                                      widget.model.hasMore) {
-                                                    unawaited(
-                                                      widget.model.loadMore(),
-                                                    );
-                                                  }
-                                                },
-                                                icon: const Icon(
-                                                  Icons.expand_more,
-                                                  size: 18,
-                                                ),
-                                                label: Text(
-                                                  AppLocalizations.of(
-                                                        context,
-                                                      )?.load_more ??
-                                                      'Load more…',
-                                                ),
-                                              ),
-                                            ),
-                                          ),
-                                        if (widget.model.loadingMore)
-                                          const Padding(
-                                            padding: EdgeInsets.all(16),
-                                            child: Center(
-                                              child: SizedBox(
-                                                width: 20,
-                                                height: 20,
-                                                child:
-                                                    CircularProgressIndicator(
-                                                      strokeWidth: 2,
-                                                    ),
-                                              ),
-                                            ),
-                                          ),
-                                      ],
+                  ),
+                  Expanded(
+                    child: Stack(
+                      children: [
+                        Positioned.fill(
+                          child: _tab == NgSidebarTab.bots
+                              ? NgBotsPane(
+                                  model: _bots!,
+                                  onOpenBot: widget.onOpenBot ?? (_) {},
+                                  onOpenGroup: widget.onOpenGroup ?? (_) {},
+                                )
+                              : RefreshIndicator(
+                                  onRefresh: widget.model.refresh,
+                                  child: ListView(
+                                    controller: _scroll,
+                                    padding: const EdgeInsets.fromLTRB(
+                                      10,
+                                      4,
+                                      10,
+                                      96,
                                     ),
+                                    children: [
+                                      const SizedBox(height: 8),
+                                      _filters(
+                                        c,
+                                        chats
+                                            .where(
+                                              (s) =>
+                                                  needsYou.contains(s.id) ||
+                                                  widget.model.isUnread(s),
+                                            )
+                                            .length,
+                                      ),
+                                      if (pinned.isNotEmpty) ...[
+                                        NgSectionLabel(ngL.ng_pinned),
+                                        for (final s in pinned)
+                                          _tile(c, s, needsYou),
+                                      ],
+                                      if (pinned.isNotEmpty && rest.isNotEmpty)
+                                        NgSectionLabel(ngL.ng_recent),
+                                      if (widget.model.loading && all.isEmpty)
+                                        const NgSkeletonList(rows: 7)
+                                      else if (widget.model.error != null &&
+                                          all.isEmpty)
+                                        Padding(
+                                          padding: const EdgeInsets.all(16),
+                                          child: Text(
+                                            widget.model.error!,
+                                            style: NgType.bodySmall.copyWith(
+                                              color: c.danger,
+                                            ),
+                                          ),
+                                        )
+                                      else if (!widget.model.loading &&
+                                          filtered.isEmpty)
+                                        Padding(
+                                          padding: const EdgeInsets.all(24),
+                                          child: Text(
+                                            switch (_filter) {
+                                              _
+                                                  when widget
+                                                      .model
+                                                      .query
+                                                      .isNotEmpty =>
+                                                ngL.ng_no_chats_match,
+                                              NgSidebarFilter.all =>
+                                                ngL.ng_no_chats_yet,
+                                              NgSidebarFilter.running =>
+                                                ngL.ng_nothing_is_running,
+                                              NgSidebarFilter.needsYou =>
+                                                ngL.ng_nothing_is_waiting_on_you,
+                                              NgSidebarFilter.crons =>
+                                                AppLocalizations.of(
+                                                      context,
+                                                    )?.cron_conversations_empty ??
+                                                    'Conversations from scheduled jobs appear here, including older runs.',
+                                            },
+                                            textAlign: TextAlign.center,
+                                            style: NgType.bodySmall.copyWith(
+                                              color: c.text3,
+                                            ),
+                                          ),
+                                        ),
+                                      for (final s in rest)
+                                        _tile(c, s, needsYou),
+                                      // A short list has no scroll extent, so
+                                      // scroll-only paging cannot grow it; offer
+                                      // an explicit read on. Ten rows show first;
+                                      // each tap reveals ten more, and only then
+                                      // asks the gateway for another page.
+                                      if ((hasLocalMore ||
+                                              widget.model.hasMore) &&
+                                          !widget.model.loadingMore &&
+                                          widget.model.query.isEmpty)
+                                        Padding(
+                                          padding: const EdgeInsets.symmetric(
+                                            vertical: 6,
+                                          ),
+                                          child: Center(
+                                            child: TextButton.icon(
+                                              key: const Key(
+                                                'ng-sessions-load-more',
+                                              ),
+                                              onPressed: () {
+                                                setState(
+                                                  () => _visible += _rowCap,
+                                                );
+                                                if (!hasLocalMore &&
+                                                    widget.model.hasMore) {
+                                                  unawaited(
+                                                    widget.model.loadMore(),
+                                                  );
+                                                }
+                                              },
+                                              icon: const Icon(
+                                                Icons.expand_more,
+                                                size: 18,
+                                              ),
+                                              label: Text(
+                                                AppLocalizations.of(
+                                                      context,
+                                                    )?.load_more ??
+                                                    'Load more…',
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                      if (widget.model.loadingMore)
+                                        const Padding(
+                                          padding: EdgeInsets.all(16),
+                                          child: Center(
+                                            child: SizedBox(
+                                              width: 20,
+                                              height: 20,
+                                              child: CircularProgressIndicator(
+                                                strokeWidth: 2,
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                    ],
                                   ),
-                          ),
-                          Positioned(
-                            left: 0,
-                            right: 0,
-                            bottom: 12,
-                            child: Align(
-                              // Centred like Android's bottom navigation pill.
-                              alignment: Alignment.bottomCenter,
-                              child: Transform.scale(
-                                scale: 0.8,
-                                child: _newChatPill(c),
-                              ),
+                                ),
+                        ),
+                        Positioned(
+                          left: 0,
+                          right: 0,
+                          bottom: 12,
+                          child: Align(
+                            // Centred like Android's bottom navigation pill.
+                            alignment: Alignment.bottomCenter,
+                            child: Transform.scale(
+                              scale: 0.8,
+                              child: _newChatPill(c),
                             ),
                           ),
-                        ],
-                      ),
+                        ),
+                      ],
                     ),
-                    _backendStatus(c, scope),
-                  ],
-                );
-              },
-            ),
+                  ),
+                  _backendStatus(c, scope),
+                ],
+              );
+            },
           ),
         ),
       ),

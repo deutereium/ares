@@ -60,7 +60,10 @@ class NgChatView extends StatefulWidget {
   });
 
   final NgChatController chat;
-  final VoidCallback onOpenSidebar;
+
+  /// Opens the sessions drawer on narrow windows. Null on wide desktop
+  /// windows, where the session list is permanently shown beside the chat.
+  final VoidCallback? onOpenSidebar;
 
   /// Opens the right sidebar (destination shortcuts) from the top bar.
   final VoidCallback? onOpenDestinations;
@@ -611,33 +614,35 @@ class _NgChatViewState extends State<NgChatView> {
           appBar: AppBar(
             backgroundColor: c.background,
             surfaceTintColor: Colors.transparent,
-            leading: ListenableBuilder(
-              listenable: widget.sessions == null
-                  ? const _NoListenable()
-                  : Listenable.merge([widget.sessions, gateway]),
-              builder: (context, _) {
-                final unread = widget.sessions?.unreadCount ?? 0;
-                final dot = switch (widget.sessions?.topAttention) {
-                  NgChatAttention.waiting => c.warning,
-                  NgChatAttention.finished => c.success,
-                  _ => c.accent,
-                };
-                return IconButton(
-                  key: const ValueKey('ng-sidebar-button'),
-                  tooltip: unread > 0
-                      ? ngL.ng_chats_unread(unread)
-                      : ngL.ng_chats,
-                  icon: Badge(
-                    isLabelVisible: unread > 0,
-                    smallSize: 8,
-                    backgroundColor: dot,
-                    child: const Icon(Icons.menu),
+            leading: widget.onOpenSidebar == null
+                ? null
+                : ListenableBuilder(
+                    listenable: widget.sessions == null
+                        ? const _NoListenable()
+                        : Listenable.merge([widget.sessions, gateway]),
+                    builder: (context, _) {
+                      final unread = widget.sessions?.unreadCount ?? 0;
+                      final dot = switch (widget.sessions?.topAttention) {
+                        NgChatAttention.waiting => c.warning,
+                        NgChatAttention.finished => c.success,
+                        _ => c.accent,
+                      };
+                      return IconButton(
+                        key: const ValueKey('ng-sidebar-button'),
+                        tooltip: unread > 0
+                            ? ngL.ng_chats_unread(unread)
+                            : ngL.ng_chats,
+                        icon: Badge(
+                          isLabelVisible: unread > 0,
+                          smallSize: 8,
+                          backgroundColor: dot,
+                          child: const Icon(Icons.menu),
+                        ),
+                        onPressed: widget.onOpenSidebar,
+                      );
+                    },
                   ),
-                  onPressed: widget.onOpenSidebar,
-                );
-              },
-            ),
-            titleSpacing: 0,
+            titleSpacing: widget.onOpenSidebar == null ? 16 : 0,
             title: GestureDetector(
               onTap: chat.isNew || isBot ? null : _rename,
               child: Row(

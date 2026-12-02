@@ -4,6 +4,7 @@ import 'dart:collection';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../core/models/hermes_project.dart';
 import '../../core/models/session.dart';
@@ -30,6 +31,7 @@ import 'scheduled_page.dart';
 import 'sessions_sidebar.dart';
 import 'settings_page.dart';
 import 'slash_suggestions.dart';
+import '../theme/nextgen_theme.dart';
 import 'widgets.dart';
 import '../nextgen_l10n.dart';
 
@@ -899,72 +901,120 @@ class _NgMainPageState extends State<_NgMainContent>
   @override
   Widget build(BuildContext context) {
     final chat = _chat;
-    final prefs = NgScope.of(context).prefs;
+    final scope = NgScope.of(context);
+    final prefs = scope.prefs;
+    // A wide window shows the session list permanently instead of behind a
+    // drawer; narrow windows keep the mobile shell untouched.
+    final isDesktop = MediaQuery.sizeOf(context).width >= 1000;
+    final c = NgColors.of(context);
+
+    Widget sessionsSidebar({required bool embedded}) => NgSessionsSidebar(
+      model: _sessions!,
+      bots: _bots!,
+      currentSessionId: chat?.storedId,
+      embedded: embedded,
+      onOpen: _open,
+      onNewChat: _newChatOn,
+      onNewGroupChat: _newGroupChat,
+      onDestination: _go,
+      onOpenDestinations: () => _scaffold.currentState?.openEndDrawer(),
+      onOpenBot: _openBot,
+      onOpenGroup: _openGroup,
+      selectedTab: _sidebarTab,
+      onTabChanged: (tab) {
+        setState(() => _sidebarTab = tab);
+        unawaited(NextGenPreferences.setSidebarTabName(prefs, tab.name));
+      },
+    );
+
+    final chatBody = AnimatedSwitcher(
+      duration: const Duration(milliseconds: 220),
+      switchInCurve: Curves.easeOutCubic,
+      switchOutCurve: Curves.easeInCubic,
+      layoutBuilder: (current, previous) =>
+          Stack(fit: StackFit.expand, children: [...previous, ?current]),
+      transitionBuilder: (child, animation) => FadeTransition(
+        opacity: animation,
+        child: SlideTransition(
+          position: Tween<Offset>(
+            begin: const Offset(0.02, 0),
+            end: Offset.zero,
+          ).animate(animation),
+          child: child,
+        ),
+      ),
+      child: chat == null
+          ? const SizedBox.shrink()
+          : NgChatView(
+              key: ObjectKey(chat),
+              chat: chat,
+              onOpenSidebar: isDesktop
+                  ? null
+                  : () => _scaffold.currentState?.openDrawer(),
+              onOpenDestinations: () => _scaffold.currentState?.openEndDrawer(),
+              sessions: _sessions,
+              bots: _bots,
+              onNewChat: _newChat,
+            ),
+    );
+
+    // Ctrl+B opens the sessions drawer on narrow windows and closes it again;
+    // on a wide window the list is already in place, so it does nothing.
+    void toggleSessionsDrawer() {
+      if (isDesktop) return;
+      final scaffold = _scaffold.currentState;
+      if (scaffold == null) return;
+      if (scaffold.isDrawerOpen) {
+        scaffold.closeDrawer();
+      } else {
+        scaffold.openDrawer();
+      }
+    }
+
     // Back opens the sidebar; back again with the sidebar open closes it.
     // Pushed pages (settings, scheduled...) still pop normally first.
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, _) => _onBack(didPop),
-      child: Scaffold(
-        key: _scaffold,
-        // Both sidebars open from their screen edge: swipe right for chats,
-        // swipe left for destinations.
-        drawerEnableOpenDragGesture: true,
-        endDrawerEnableOpenDragGesture: true,
-        drawerEdgeDragWidth: 48,
-        onDrawerChanged: (open) {
-          _sessions?.drawerOpen = open;
-          if (open) {
-            unawaited(_sessions?.refresh());
-            unawaited(_bots?.refresh());
-          }
+      child: CallbackShortcuts(
+        bindings: {
+          const SingleActivator(LogicalKeyboardKey.keyN, control: true):
+              _newChat,
+          const SingleActivator(LogicalKeyboardKey.keyN, meta: true): _newChat,
+          const SingleActivator(LogicalKeyboardKey.keyB, control: true):
+              toggleSessionsDrawer,
+          const SingleActivator(LogicalKeyboardKey.keyB, meta: true):
+              toggleSessionsDrawer,
         },
-        drawer: NgSessionsSidebar(
-          model: _sessions!,
-          bots: _bots!,
-          currentSessionId: chat?.storedId,
-          onOpen: _open,
-          onNewChat: _newChatOn,
-          onNewGroupChat: _newGroupChat,
-          onDestination: _go,
-          onOpenDestinations: () => _scaffold.currentState?.openEndDrawer(),
-          onOpenBot: _openBot,
-          onOpenGroup: _openGroup,
-          selectedTab: _sidebarTab,
-          onTabChanged: (tab) {
-            setState(() => _sidebarTab = tab);
-            unawaited(NextGenPreferences.setSidebarTabName(prefs, tab.name));
+        child: Scaffold(
+          key: _scaffold,
+          // Both sidebars open from their screen edge on narrow windows:
+          // swipe right for chats, swipe left for destinations. A wide window
+          // shows the chats permanently, so its edge drags are off.
+          drawerEnableOpenDragGesture: !isDesktop,
+          endDrawerEnableOpenDragGesture: !isDesktop,
+          drawerEdgeDragWidth: 48,
+          onDrawerChanged: (open) {
+            _sessions?.drawerOpen = open;
+            if (open) {
+              unawaited(_sessions?.refresh());
+              unawaited(_bots?.refresh());
+            }
           },
-        ),
-        endDrawer: NgDestinationsSidebar(onDestination: _go),
-        body: AnimatedSwitcher(
-          duration: const Duration(milliseconds: 220),
-          switchInCurve: Curves.easeOutCubic,
-          switchOutCurve: Curves.easeInCubic,
-          layoutBuilder: (current, previous) =>
-              Stack(fit: StackFit.expand, children: [...previous, ?current]),
-          transitionBuilder: (child, animation) => FadeTransition(
-            opacity: animation,
-            child: SlideTransition(
-              position: Tween<Offset>(
-                begin: const Offset(0.02, 0),
-                end: Offset.zero,
-              ).animate(animation),
-              child: child,
-            ),
-          ),
-          child: chat == null
-              ? const SizedBox.shrink()
-              : NgChatView(
-                  key: ObjectKey(chat),
-                  chat: chat,
-                  onOpenSidebar: () => _scaffold.currentState?.openDrawer(),
-                  onOpenDestinations: () =>
-                      _scaffold.currentState?.openEndDrawer(),
-                  sessions: _sessions,
-                  bots: _bots,
-                  onNewChat: _newChat,
-                ),
+          drawer: isDesktop ? null : sessionsSidebar(embedded: false),
+          endDrawer: NgDestinationsSidebar(onDestination: _go),
+          body: isDesktop
+              ? Row(
+                  children: [
+                    SizedBox(
+                      width: 330,
+                      child: sessionsSidebar(embedded: true),
+                    ),
+                    VerticalDivider(width: 1, thickness: 1, color: c.stroke),
+                    Expanded(child: chatBody),
+                  ],
+                )
+              : chatBody,
         ),
       ),
     );
