@@ -293,8 +293,10 @@ class _AboutCardState extends State<_AboutCard> {
     AppUpdateResult result;
     try {
       final current = await installedAppVersion() ?? _version;
+      final commit = AppUpdateService.buildCommit;
       result = await service.checkForUpdate(
         currentVersion: current,
+        currentCommit: commit.isEmpty ? null : commit,
         force: true,
       );
     } catch (_) {
@@ -311,7 +313,7 @@ class _AboutCardState extends State<_AboutCard> {
           release: release,
         );
         if (action == UpdatePromptAction.skipVersion) {
-          await service.skipVersion(release.version);
+          await service.skipVersion(release.identity);
         }
       case AppUpdateOutcome.upToDate:
         setState(() => _updateStatus = l10n.you_re_on_the_latest_version);

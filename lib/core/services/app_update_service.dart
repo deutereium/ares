@@ -16,14 +16,17 @@ class AppReleaseInfo {
     this.notes = '',
     this.publishedAt,
     this.apkAssets = const [],
+    this.bundle,
+    this.commit,
   });
 
   /// The version the app compares against its own, normalised: no leading `v`,
-  /// no `+build` suffix (`v2.1.19+2159` becomes `2.1.19`).
+  /// no `+build` suffix (`v2.1.19+2159` becomes `2.1.19`). Rolling development
+  /// releases take it from the asset name.
   final String version;
 
-  /// The tag exactly as published (`v2.1.19`), the fallback label for a release
-  /// whose owner left the title empty.
+  /// The tag exactly as published (`v2.1.19`, or `latest` for rolling builds),
+  /// the fallback label for a release whose owner left the title empty.
   final String tagName;
 
   /// The release page the prompt navigates to.
@@ -39,6 +42,17 @@ class AppReleaseInfo {
 
   /// Only validated official release APKs are offered for in-app installation.
   final List<AppReleaseApk> apkAssets;
+
+  /// The Linux x64 bundle, when the release publishes one.
+  final AppReleaseBundle? bundle;
+
+  /// The commit the published asset was built from, for rolling releases.
+  final String? commit;
+
+  /// Distinguishes two builds of the same version for skip-this-build handling.
+  String get identity => commit == null || commit!.isEmpty
+      ? version
+      : '$version+$commit';
 
   /// What to call this release in the prompt.
   String get label => name.isNotEmpty ? name : tagName;
@@ -64,22 +78,29 @@ class AppReleaseApk {
     required this.url,
     required this.sha256,
     required this.size,
+    this.version,
+    this.commit,
   });
 
   static const supportedAbis = {'arm64-v8a', 'armeabi-v7a', 'x86_64'};
   static const maxBytes = 200 * 1024 * 1024;
+
+  /// The rolling-release name shape written by CI:
+  /// `app-arm64-v8a-release-4.0.17-abc1234.apk`.
+  static final rollingName = RegExp(
+    r'^app-(arm64-v8a|armeabi-v7a|x86_64)-release-(\d+\.\d+\.\d+)-([0-9a-f]{7,40})\.apk$',
+  );
 
   final String abi;
   final String name;
   final Uri url;
   final String sha256;
   final int size;
+  final String? version;
+  final String? commit;
 
   static AppReleaseApk? parse(Object? value, String tag) {
-    if (value is! Map<String, dynamic> ||
-        !RegExp(r'^v[0-9]+\.[0-9]+\.[0-9]+$').hasMatch(tag)) {
-      return null;
-    }
+    if (value is! Map<String, dynamic>) return null;
     final name = value['name'];
     final rawUrl = value['browser_download_url'];
     final digest = value['digest'];
@@ -93,8 +114,23 @@ class AppReleaseApk {
         value['state'] != 'uploaded') {
       return null;
     }
-    final abi = supportedAbis.where((item) => name == 'app-$item-release.apk');
-    if (abi.length != 1) return null;
+    String? abi;
+    String? version;
+    String? commit;
+    if (RegExp(r'^v[0-9]+\.[0-9]+\.[0-9]+$').hasMatch(tag)) {
+      final legacy = supportedAbis
+          .where((item) => name == 'app-$item-release.apk')
+          .toList();
+      if (legacy.length != 1) return null;
+      abi = legacy.single;
+    } else {
+      if (tag != 'latest') return null;
+      final rolling = rollingName.firstMatch(name);
+      if (rolling == null) return null;
+      abi = rolling.group(1);
+      version = rolling.group(2);
+      commit = rolling.group(3);
+    }
     final match = RegExp(r'^sha256:([a-fA-F0-9]{64})$').firstMatch(digest);
     final url = Uri.tryParse(rawUrl);
     if (match == null ||
@@ -106,8 +142,7 @@ class AppReleaseApk {
         url.hasQuery ||
         url.hasFragment ||
         url.pathSegments.length != 6 ||
-        url.pathSegments[0] != 'rusty4444' ||
-        url.pathSegments[1] != 'hermes-android' ||
+        !_isProject(url.pathSegments[0], url.pathSegments[1]) ||
         url.pathSegments[2] != 'releases' ||
         url.pathSegments[3] != 'download' ||
         url.pathSegments[4] != tag ||
@@ -115,14 +150,90 @@ class AppReleaseApk {
       return null;
     }
     return AppReleaseApk(
-      abi: abi.single,
+      abi: abi!,
       name: name,
       url: url,
       sha256: match.group(1)!.toLowerCase(),
       size: size,
+      version: version,
+      commit: commit,
     );
   }
 }
+
+/// A Linux x64 bundle published alongside the APK for rolling builds.
+class AppReleaseBundle {
+  const AppReleaseBundle({
+    required this.name,
+    required this.url,
+    required this.sha256,
+    required this.size,
+    required this.version,
+    required this.commit,
+  });
+
+  static const maxBytes = 400 * 1024 * 1024;
+
+  static final rollingName = RegExp(
+    r'^ares-linux-x64-(\d+\.\d+\.\d+)-([0-9a-f]{7,40})\.tar\.gz$',
+  );
+
+  final String name;
+  final Uri url;
+  final String sha256;
+  final int size;
+  final String version;
+  final String commit;
+
+  static AppReleaseBundle? parse(Object? value, String tag) {
+    if (value is! Map<String, dynamic> || tag != 'latest') return null;
+    final name = value['name'];
+    final rawUrl = value['browser_download_url'];
+    final digest = value['digest'];
+    final size = value['size'];
+    if (name is! String ||
+        rawUrl is! String ||
+        digest is! String ||
+        size is! int ||
+        size <= 0 ||
+        size > maxBytes ||
+        value['state'] != 'uploaded') {
+      return null;
+    }
+    final match = rollingName.firstMatch(name);
+    final hash = RegExp(r'^sha256:([a-fA-F0-9]{64})$').firstMatch(digest);
+    final url = Uri.tryParse(rawUrl);
+    if (match == null ||
+        hash == null ||
+        url == null ||
+        url.scheme != 'https' ||
+        url.host != 'github.com' ||
+        url.hasPort ||
+        url.userInfo.isNotEmpty ||
+        url.hasQuery ||
+        url.hasFragment ||
+        url.pathSegments.length != 6 ||
+        !_isProject(url.pathSegments[0], url.pathSegments[1]) ||
+        url.pathSegments[2] != 'releases' ||
+        url.pathSegments[3] != 'download' ||
+        url.pathSegments[4] != tag ||
+        url.pathSegments[5] != name) {
+      return null;
+    }
+    return AppReleaseBundle(
+      name: name,
+      url: url,
+      sha256: hash.group(1)!.toLowerCase(),
+      size: size,
+      version: match.group(1)!,
+      commit: match.group(2)!,
+    );
+  }
+}
+
+bool _isProject(String owner, String repository) =>
+    (owner == 'rusty4444' && repository == 'hermes-android') ||
+    (owner == 'deutereium' && repository == 'ares');
 
 /// What a check found.
 enum AppUpdateOutcome {
@@ -247,9 +358,16 @@ class AppUpdateService {
     _preferences = preferences;
   }
 
-  /// The upstream project whose releases the app follows.
+  /// The fork that publishes rolling development builds.
   static const releasesApiUrl =
-      'https://api.github.com/repos/rusty4444/hermes-android/releases/latest';
+      'https://api.github.com/repos/deutereium/ares/releases/tags/latest';
+
+  /// Commit stamped into CI builds with `--dart-define=ARES_GIT_SHA=...`.
+  static const buildCommit = String.fromEnvironment('ARES_GIT_SHA');
+
+  /// Automatic launch checks are enabled by CI builds. Unit and widget tests
+  /// run without network access because the flag defaults to false.
+  static const autoCheckOnLaunch = bool.fromEnvironment('ARES_AUTO_UPDATE');
 
   /// How long a check counts for. GitHub answers unauthenticated callers on a
   /// per-IP budget, and a launch several times an hour must not spend it.
@@ -275,6 +393,7 @@ class AppUpdateService {
   /// path); [currentVersion] is the installed version, e.g. `2.1.19`.
   Future<AppUpdateResult> checkForUpdate({
     required String currentVersion,
+    String? currentCommit,
     bool force = false,
   }) async {
     if (!selfUpdatesEnabled) {
@@ -302,7 +421,7 @@ class AppUpdateService {
       if (response.statusCode == 304) {
         return cachedRelease == null
             ? const AppUpdateResult(AppUpdateOutcome.failed)
-            : _compareRelease(cachedRelease, currentVersion);
+            : _compareRelease(cachedRelease, currentVersion, currentCommit);
       }
       if (response.statusCode != 200) {
         await _clearCachedRelease(preferences);
@@ -322,7 +441,7 @@ class AppUpdateService {
       } else {
         await preferences.remove(etagKey);
       }
-      return _compareRelease(release, currentVersion);
+      return _compareRelease(release, currentVersion, currentCommit);
     } catch (_) {
       // Offline, DNS failure, timeout: the attempt never reached GitHub, so it
       // is not charged to the throttle — the next launch may try again. A
@@ -340,20 +459,24 @@ class AppUpdateService {
   /// throttled, newer, skipped — is one testable decision.
   Future<AppReleaseInfo?> launchPromptRelease({
     required String currentVersion,
+    String? currentCommit,
   }) async {
     if (!await checkOnLaunchEnabled()) return null;
-    final result = await checkForUpdate(currentVersion: currentVersion);
+    final result = await checkForUpdate(
+      currentVersion: currentVersion,
+      currentCommit: currentCommit,
+    );
     // Throttling applies to the network, not to presentation: "Later" should
     // prompt on the next launch even when no second request is due yet.
     final release = result.outcome == AppUpdateOutcome.throttled
         ? _cachedRelease(await _prefs)
         : result.release;
     if (release == null ||
-        !isNewerAppVersion(release.version, currentVersion)) {
+        !_releaseHasUpdate(release, currentVersion, currentCommit)) {
       return null;
     }
     final skipped = await skippedVersion();
-    if (skipped != null && normalizeAppVersion(skipped) == release.version) {
+    if (skipped != null && skipped == release.identity) {
       return null;
     }
     return release;
@@ -374,10 +497,7 @@ class AppUpdateService {
 
   Future<void> skipVersion(String version) async {
     final preferences = await _prefs;
-    await preferences.setString(
-      skippedVersionKey,
-      normalizeAppVersion(version),
-    );
+    await preferences.setString(skippedVersionKey, version);
   }
 
   Future<void> clearSkippedVersion() async {
@@ -388,9 +508,30 @@ class AppUpdateService {
   AppUpdateResult _compareRelease(
     AppReleaseInfo release,
     String currentVersion,
-  ) => isNewerAppVersion(release.version, currentVersion)
+    String? currentCommit,
+  ) => _releaseHasUpdate(release, currentVersion, currentCommit)
       ? AppUpdateResult(AppUpdateOutcome.updateAvailable, release: release)
       : const AppUpdateResult(AppUpdateOutcome.upToDate);
+
+  /// A newer version, or the same version built from a different commit.
+  static bool _releaseHasUpdate(
+    AppReleaseInfo release,
+    String currentVersion,
+    String? currentCommit,
+  ) {
+    final version = compareAppVersions(release.version, currentVersion);
+    if (version > 0) return true;
+    if (version < 0) return false;
+    final published = release.commit;
+    if (currentCommit == null ||
+        currentCommit.isEmpty ||
+        published == null ||
+        published.isEmpty) {
+      return false;
+    }
+    return !published.startsWith(currentCommit) &&
+        !currentCommit.startsWith(published);
+  }
 
   AppReleaseInfo? _cachedRelease(SharedPreferences preferences) {
     final raw = preferences.getString(cachedReleaseKey);
@@ -434,31 +575,57 @@ class AppUpdateService {
     final publishedAt = decoded['published_at'];
     final rawAssets = decoded['assets'];
     final apkAssets = <AppReleaseApk>[];
+    AppReleaseBundle? bundle;
     if (rawAssets is List && decoded['prerelease'] != true) {
       for (final abi in AppReleaseApk.supportedAbis) {
-        // An invalid duplicate is still ambiguous: never select the valid
-        // sibling while silently ignoring another asset of the same name.
-        final matching = rawAssets
-            .where(
-              (asset) =>
-                  asset is Map && asset['name'] == 'app-$abi-release.apk',
-            )
-            .toList();
-        if (matching.length != 1) continue;
-        final apk = AppReleaseApk.parse(matching.single, tag.trim());
+        final matching = rawAssets.where((asset) {
+          if (asset is! Map) return false;
+          final name = asset['name'];
+          if (name == 'app-$abi-release.apk') return true;
+          if (name is! String) return false;
+          final rolling = AppReleaseApk.rollingName.firstMatch(name);
+          return rolling != null && rolling.group(1) == abi;
+        }).toList();
+        // Prefer the rolling asset; legacy and rolling names are different
+        // versions and only one build may be offered at a time.
+        final rolling = matching.where((asset) {
+          final name = asset is Map ? asset['name'] : null;
+          return name is String && AppReleaseApk.rollingName.hasMatch(name);
+        }).toList();
+        final chosen = rolling.isNotEmpty ? rolling : matching;
+        if (chosen.length != 1) continue;
+        final apk = AppReleaseApk.parse(chosen.single, tag.trim());
         if (apk != null) apkAssets.add(apk);
       }
+      final bundles = rawAssets
+          .where(
+            (asset) =>
+                asset is Map &&
+                asset['name'] is String &&
+                AppReleaseBundle.rollingName.hasMatch(asset['name'] as String),
+          )
+          .toList();
+      if (bundles.length == 1) {
+        bundle = AppReleaseBundle.parse(bundles.single, tag.trim());
+      }
     }
+    final assetVersion = apkAssets.firstOrNull?.version ?? bundle?.version ?? '';
+    final assetCommit = apkAssets.firstOrNull?.commit ?? bundle?.commit;
     return AppReleaseInfo(
-      version: normalizeAppVersion(tag),
+      version: assetVersion.isNotEmpty
+          ? normalizeAppVersion(assetVersion)
+          : normalizeAppVersion(tag),
       tagName: tag.trim(),
       releaseUrl: url.trim(),
       apkAssets: List.unmodifiable(apkAssets),
+      bundle: bundle,
+      commit: assetCommit,
       name: (decoded['name'] as String?)?.trim() ?? '',
       notes: (decoded['body'] as String?) ?? '',
       publishedAt: publishedAt is String
           ? DateTime.tryParse(publishedAt)?.toUtc()
           : null,
     );
+
   }
 }

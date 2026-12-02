@@ -5,8 +5,10 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../core/services/app_update_service.dart';
 import '../core/services/connection_manager.dart';
 import '../core/services/hermes_sign_in.dart';
+import '../core/widgets/update_available_dialog.dart';
 import 'data/nextgen_gateway.dart';
 import 'nextgen_preferences.dart';
 import 'theme/nextgen_theme.dart';
@@ -28,6 +30,7 @@ class _NextGenHomeState extends State<NextGenHome> {
   List<SavedConnection>? _connections;
   NextGenGateway? _gateway;
   String? _loadError;
+  bool _updatePromptChecked = false;
 
   ConnectionManager get _manager => widget.connManager;
 
@@ -81,8 +84,34 @@ class _NextGenHomeState extends State<NextGenHome> {
         _loadError = null;
       });
       _use(pick, force: force);
+      unawaited(_maybePromptUpdate());
     } catch (e) {
       if (mounted) setState(() => _loadError = '$e');
+    }
+  }
+
+  Future<void> _maybePromptUpdate() async {
+    if (_updatePromptChecked || !AppUpdateService.autoCheckOnLaunch) return;
+    _updatePromptChecked = true;
+    final version = await installedAppVersion();
+    if (!mounted || version == null) return;
+    final commit = AppUpdateService.buildCommit;
+    final service = AppUpdateService();
+    final release = await service.launchPromptRelease(
+      currentVersion: version,
+      currentCommit: commit.isEmpty ? null : commit,
+    );
+    if (!mounted || release == null) return;
+    await WidgetsBinding.instance.endOfFrame;
+    if (!mounted) return;
+    final dialogContext = _navigator.currentState?.context;
+    if (dialogContext == null || !dialogContext.mounted) return;
+    final action = await showUpdateAvailableDialog(
+      dialogContext,
+      release: release,
+    );
+    if (action == UpdatePromptAction.skipVersion) {
+      await service.skipVersion(release.identity);
     }
   }
 

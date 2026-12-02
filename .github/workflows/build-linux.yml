@@ -17,7 +17,7 @@ concurrency:
   cancel-in-progress: true
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -50,24 +50,47 @@ jobs:
         run: flutter pub get
 
       - name: Build Linux release
-        run: flutter build linux --release
+        run: flutter build linux --release --dart-define=ARES_GIT_SHA=$(git rev-parse HEAD) --dart-define=ARES_AUTO_UPDATE=true
 
       - name: Package bundle
         run: |
           set -euo pipefail
           bundle=build/linux/x64/release/bundle
           file "$bundle/ares"
-          tar -C "$bundle" -czf ares-linux-x64.tar.gz .
-          sha256sum ares-linux-x64.tar.gz | tee ares-linux-x64.sha256
-          du -h ares-linux-x64.tar.gz
+          version=$(sed -n 's/^version: \([^+]*\).*/\1/p' pubspec.yaml)
+          short=$(git rev-parse --short HEAD)
+          name="ares-linux-x64-${version}-${short}.tar.gz"
+          tar -C "$bundle" -czf "$name" .
+          sha256sum "$name" | tee "$name.sha256"
+          du -h "$name"
+          echo "ARES_LINUX_ASSET=$name" >> "$GITHUB_ENV"
+
+      - name: Publish development build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          name="$ARES_LINUX_ASSET"
+          gh release view latest --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 || \
+            gh release create latest --repo "$GITHUB_REPOSITORY" \
+              --title "Ares development builds" \
+              --notes "Rolling builds from main. Asset names carry the app version and commit." \
+              --latest=false || true
+          gh release view latest --repo "$GITHUB_REPOSITORY" --json assets \
+            --jq '.assets[].name' | grep -E '^ares-linux-x64-.*\.tar\.gz(\.sha256)?$' | \
+            while IFS= read -r old; do
+              [ "$old" = "$name" ] || [ "$old" = "$name.sha256" ] || \
+                gh release delete-asset latest "$old" --repo "$GITHUB_REPOSITORY" -y
+            done || true
+          gh release upload latest "$name" "$name.sha256" --repo "$GITHUB_REPOSITORY" --clobber
 
       - name: Upload Linux bundle
         uses: actions/upload-artifact@v7
         with:
           name: ares-linux-x64
           path: |
-            ares-linux-x64.tar.gz
-            ares-linux-x64.sha256
+            ares-linux-x64-*.tar.gz
+            ares-linux-x64-*.tar.gz.sha256
           retention-days: 14
 
       - name: Send bundle to Telegram
@@ -78,9 +101,9 @@ jobs:
         run: |
           set -euo pipefail
           short=$(git rev-parse --short HEAD)
-          sha=$(cut -d' ' -f1 ares-linux-x64.sha256)
+          sha=$(cut -d' ' -f1 "$ARES_LINUX_ASSET.sha256")
           curl --fail-with-body --silent --show-error \
             -X POST "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendDocument" \
             -F "chat_id=${TELEGRAM_CHAT_ID}" \
-            -F "document=@ares-linux-x64.tar.gz;filename=Ares-${short}-linux-x64.tar.gz" \
+            -F "document=@${ARES_LINUX_ASSET};filename=Ares-${short}-linux-x64.tar.gz" \
             -F "caption=Ares ${short} Linux x64 | sha256 ${sha}"

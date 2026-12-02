@@ -114,4 +114,62 @@ void main() {
     )!;
     expect(info.apkForAbis(['arm64-v8a']), isNull);
   });
+
+  test('rolling builds take the version and commit from their asset names', () {
+    final apkName = 'app-arm64-v8a-release-4.0.18-abc1234.apk';
+    final bundleName = 'ares-linux-x64-4.0.18-abc1234.tar.gz';
+    final info = AppUpdateService.parseRelease(
+      jsonEncode({
+        'tag_name': 'latest',
+        'html_url':
+            'https://github.com/deutereium/ares/releases/tag/latest',
+        'assets': [
+          {
+            'name': apkName,
+            'browser_download_url':
+                'https://github.com/deutereium/ares/releases/download/latest/$apkName',
+            'digest': 'sha256:$_digest',
+            'size': 8,
+            'state': 'uploaded',
+          },
+          {
+            'name': bundleName,
+            'browser_download_url':
+                'https://github.com/deutereium/ares/releases/download/latest/$bundleName',
+            'digest': 'sha256:$_digest',
+            'size': 9,
+            'state': 'uploaded',
+          },
+        ],
+      }),
+    )!;
+
+    expect(info.version, '4.0.18');
+    expect(info.commit, 'abc1234');
+    expect(info.identity, '4.0.18+abc1234');
+    expect(info.apkForAbis(['arm64-v8a'])?.name, apkName);
+    expect(info.bundle?.name, bundleName);
+    expect(info.bundle?.version, '4.0.18');
+  });
+
+  test('rolling builds reject foreign assets and mismatched tag names', () {
+    final info = AppUpdateService.parseRelease(
+      jsonEncode({
+        'tag_name': 'latest',
+        'html_url':
+            'https://github.com/deutereium/ares/releases/tag/latest',
+        'assets': [
+          {
+            'name': 'app-arm64-v8a-release-4.0.18-abc1234.apk',
+            'browser_download_url':
+                'https://github.com/deutereium/ares/releases/download/v4.0.18/app-arm64-v8a-release-4.0.18-abc1234.apk',
+            'digest': 'sha256:$_digest',
+            'size': 8,
+            'state': 'uploaded',
+          },
+        ],
+      }),
+    )!;
+    expect(info.apkForAbis(['arm64-v8a']), isNull);
+  });
 }

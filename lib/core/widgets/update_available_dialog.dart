@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_markdown/flutter_markdown.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -5,6 +6,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../l10n/l10n.dart';
 import '../services/apk_update_installer.dart';
 import '../services/app_update_service.dart';
+import '../services/linux_update_installer.dart';
 
 /// What the user chose in the update prompt.
 enum UpdatePromptAction {
@@ -31,6 +33,7 @@ Future<UpdatePromptAction?> showUpdateAvailableDialog(
   required AppReleaseInfo release,
   ReleaseLauncher launcher = launchReleaseInBrowser,
   ApkUpdateInstaller? installer,
+  LinuxUpdateInstaller? linuxInstaller,
 }) {
   if (!AppUpdateService.selfUpdatesEnabled) {
     return Future<UpdatePromptAction?>.value(UpdatePromptAction.later);
@@ -42,6 +45,7 @@ Future<UpdatePromptAction?> showUpdateAvailableDialog(
       release: release,
       launcher: launcher,
       installer: installer,
+      linuxInstaller: linuxInstaller,
     ),
   );
 }
@@ -53,11 +57,13 @@ class UpdateAvailableDialog extends StatefulWidget {
     required this.release,
     this.launcher = launchReleaseInBrowser,
     this.installer,
+    this.linuxInstaller,
   });
 
   final AppReleaseInfo release;
   final ReleaseLauncher launcher;
   final ApkUpdateInstaller? installer;
+  final LinuxUpdateInstaller? linuxInstaller;
 
   @override
   State<UpdateAvailableDialog> createState() => _UpdateAvailableDialogState();
@@ -66,7 +72,10 @@ class UpdateAvailableDialog extends StatefulWidget {
 class _UpdateAvailableDialogState extends State<UpdateAvailableDialog> {
   late final ApkUpdateInstaller _installer =
       widget.installer ?? ApkUpdateInstaller();
+  late final LinuxUpdateInstaller _linuxInstaller =
+      widget.linuxInstaller ?? LinuxUpdateInstaller();
   AppReleaseApk? _apk;
+  AppReleaseBundle? _bundle;
   bool _downloading = false;
   bool _ready = false;
   bool _openingInstaller = false;
@@ -78,7 +87,29 @@ class _UpdateAvailableDialogState extends State<UpdateAvailableDialog> {
   @override
   void initState() {
     super.initState();
-    _findApk();
+    if (LinuxUpdateInstaller.supported &&
+        widget.release.bundle != null &&
+        !kIsWeb) {
+      _findBundle();
+    } else {
+      _findApk();
+    }
+  }
+
+  Future<void> _findBundle() async {
+    if (!AppUpdateService.selfUpdatesEnabled) return;
+    final bundle = widget.release.bundle;
+    if (bundle == null) return;
+    try {
+      final ready = await _linuxInstaller.hasPreparedUpdate(bundle);
+      if (!mounted) return;
+      setState(() {
+        _bundle = bundle;
+        _ready = ready;
+      });
+    } catch (_) {
+      // A read-only install directory keeps the release page fallback.
+    }
   }
 
   Future<void> _findApk() async {
@@ -175,7 +206,7 @@ class _UpdateAvailableDialogState extends State<UpdateAvailableDialog> {
             onPressed: _openingInstaller ? null : () => _openRelease(context),
             child: Text(l10n.view_release),
           ),
-        if (_apk != null)
+        if (_apk != null || _bundle != null)
           FilledButton(
             onPressed: _downloading || _openingInstaller ? null : _update,
             child: Text(_ready ? l10n.update_install : l10n.update_now),
@@ -190,6 +221,7 @@ class _UpdateAvailableDialogState extends State<UpdateAvailableDialog> {
   }
 
   Future<void> _update() async {
+    if (_bundle != null) return _updateLinux();
     final apk = _apk;
     if (apk == null || _downloading || _openingInstaller) return;
     if (!_ready) {
@@ -244,6 +276,50 @@ class _UpdateAvailableDialogState extends State<UpdateAvailableDialog> {
         _openingInstaller = false;
         _permissionRequired = false;
         _externalHandoff = false;
+        _failed = true;
+        _ready = false;
+      });
+    }
+  }
+
+  Future<void> _updateLinux() async {
+    final bundle = _bundle;
+    if (bundle == null || _downloading || _openingInstaller) return;
+    if (!_ready) {
+      setState(() {
+        _downloading = true;
+        _failed = false;
+        _progress = null;
+      });
+      try {
+        await _linuxInstaller.download(
+          bundle: bundle,
+          onProgress: (received, total) {
+            if (mounted) setState(() => _progress = received / total);
+          },
+        );
+        if (!mounted) return;
+        setState(() {
+          _downloading = false;
+          _ready = true;
+        });
+      } catch (_) {
+        if (!mounted) return;
+        setState(() {
+          _downloading = false;
+          _failed = true;
+          _ready = false;
+        });
+        return;
+      }
+    }
+    setState(() => _openingInstaller = true);
+    try {
+      await _linuxInstaller.applyAndRestart(bundle);
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _openingInstaller = false;
         _failed = true;
         _ready = false;
       });

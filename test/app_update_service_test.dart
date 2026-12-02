@@ -11,7 +11,7 @@ String releaseJson({
   String name = 'Hermes Android 2.1.20',
   String body = 'Fixes the chat stream teardown.',
   String url =
-      'https://github.com/rusty4444/hermes-android/releases/tag/v2.1.20',
+      'https://github.com/deutereium/ares/releases/tag/v2.1.20',
   bool draft = false,
   String? publishedAt = '2026-10-15T09:30:00Z',
 }) {
@@ -80,7 +80,7 @@ void main() {
       final client = MockClient((request) async {
         expect(
           request.url.path,
-          '/repos/rusty4444/hermes-android/releases/latest',
+          '/repos/deutereium/ares/releases/tags/latest',
         );
         expect(request.headers['Accept'], 'application/vnd.github+json');
         return http.Response(releaseJson(), 200, headers: {'etag': 'W/"abc"'});
@@ -97,7 +97,7 @@ void main() {
       expect(release.notes, contains('chat stream'));
       expect(
         release.releaseUrl,
-        'https://github.com/rusty4444/hermes-android/releases/tag/v2.1.20',
+        'https://github.com/deutereium/ares/releases/tag/v2.1.20',
       );
       expect(release.publishedAt, DateTime.utc(2026, 10, 15, 9, 30));
     });
@@ -431,13 +431,13 @@ void main() {
       expect(await service.checkOnLaunchEnabled(), isFalse);
     });
 
-    test('skip bookkeeping normalises and clears', () async {
+    test('skip bookkeeping stores the release identity and clears', () async {
       final service = AppUpdateService();
       expect(await service.skippedVersion(), isNull);
 
       await service.skipVersion('v2.1.20+2159');
 
-      expect(await service.skippedVersion(), '2.1.20');
+      expect(await service.skippedVersion(), 'v2.1.20+2159');
       await service.clearSkippedVersion();
       expect(await service.skippedVersion(), isNull);
     });

@@ -16,7 +16,7 @@ concurrency:
   cancel-in-progress: true
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -66,7 +66,7 @@ jobs:
           } > "$GITHUB_WORKSPACE/key.properties"
 
       - name: Build release APK
-        run: flutter build apk --release --split-per-abi --target-platform android-arm64 --obfuscate --split-debug-info=build/symbols
+        run: flutter build apk --release --split-per-abi --target-platform android-arm64 --obfuscate --split-debug-info=build/symbols --dart-define=ARES_GIT_SHA=$(git rev-parse HEAD) --dart-define=ARES_AUTO_UPDATE=true
 
       - name: Verify APK
         run: |
@@ -78,6 +78,29 @@ jobs:
           "$aapt" dump badging "$apk" | head -3
           sha256sum "$apk"
           ls -lh "$apk"
+
+      - name: Publish development build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          version=$(sed -n 's/^version: \([^+]*\).*/\1/p' pubspec.yaml)
+          short=$(git rev-parse --short HEAD)
+          name="app-arm64-v8a-release-${version}-${short}.apk"
+          cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk "$name"
+          sha256sum "$name" > "$name.sha256"
+          gh release view latest --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 || \
+            gh release create latest --repo "$GITHUB_REPOSITORY" \
+              --title "Ares development builds" \
+              --notes "Rolling builds from main. Asset names carry the app version and commit." \
+              --latest=false || true
+          gh release view latest --repo "$GITHUB_REPOSITORY" --json assets \
+            --jq '.assets[].name' | grep -E '^app-arm64-v8a-release-.*\.apk(\.sha256)?$' | \
+            while IFS= read -r old; do
+              [ "$old" = "$name" ] || [ "$old" = "$name.sha256" ] || \
+                gh release delete-asset latest "$old" --repo "$GITHUB_REPOSITORY" -y
+            done || true
+          gh release upload latest "$name" "$name.sha256" --repo "$GITHUB_REPOSITORY" --clobber
 
       - name: Upload debug symbols
         uses: actions/upload-artifact@v7
