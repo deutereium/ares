@@ -144,8 +144,7 @@ class _NgSettingsPageState extends State<NgSettingsPage> {
       title: ngL.ng_settings,
       body: ListenableBuilder(
         listenable: look,
-        builder: (context, _) => ListView(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 32),
+        builder: (context, _) => _NgSettingsLayout(
           children: [
             NgSectionLabel(ngL.ng_gateway_2),
             NgCard(
@@ -481,6 +480,68 @@ class _NgSettingsPageState extends State<NgSettingsPage> {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// Settings as a desktop panel: a readable single column on phones, two
+/// balanced columns on wide windows. Section pairs stay together because the
+/// children list alternates one label with its card.
+class _NgSettingsLayout extends StatelessWidget {
+  const _NgSettingsLayout({required this.children});
+
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        if (constraints.maxWidth < 1000) {
+          return Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 720),
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 32),
+                children: children,
+              ),
+            ),
+          );
+        }
+
+        final left = <Widget>[];
+        final right = <Widget>[];
+        for (var i = 0; i < children.length; i += 2) {
+          final section = Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              children[i],
+              if (i + 1 < children.length) children[i + 1],
+            ],
+          );
+          final column = (i ~/ 2).isEven ? left : right;
+          if (column.isNotEmpty) column.add(const SizedBox(height: 24));
+          column.add(section);
+        }
+
+        return ListView(
+          padding: const EdgeInsets.fromLTRB(32, 8, 32, 40),
+          children: [
+            Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 1120),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(child: Column(children: left)),
+                    const SizedBox(width: 32),
+                    Expanded(child: Column(children: right)),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        );
+      },
     );
   }
 }
