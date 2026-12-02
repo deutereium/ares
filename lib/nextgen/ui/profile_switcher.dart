@@ -296,6 +296,8 @@ Future<({String? profile})?> showNgNewChatProfilePicker(
   // Paint the last known descriptions/aliases immediately; the future above
   // refreshes them without leaving the first frame label-less.
   final cachedMeta = _cachedNgProfileMeta(scope);
+  final searchController = TextEditingController();
+  var query = '';
   final chosen = await showNgSheet<String>(
     context,
     builder: (ctx) {
@@ -400,101 +402,150 @@ Future<({String? profile})?> showNgNewChatProfilePicker(
           ),
         ),
       );
-      return ConstrainedBox(
-        constraints: BoxConstraints(
-          maxHeight: MediaQuery.of(ctx).size.height * 0.72,
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 4, 20, 14),
-              child: Row(
-                children: [
-                  Container(
-                    width: 40,
-                    height: 40,
-                    decoration: BoxDecoration(
-                      color: c.accentSoft,
-                      borderRadius: BorderRadius.circular(NgRadii.md),
-                    ),
-                    child: Icon(
-                      Icons.add_comment_outlined,
-                      size: 20,
-                      color: c.accentText,
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          ngL.ng_new_chat,
-                          style: NgType.heading.copyWith(color: c.text),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          ngL.ng_profiles,
-                          style: NgType.caption.copyWith(color: c.text3),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            Flexible(
-              child: FutureBuilder<_CachedProfileDescriptions>(
-                future: meta,
-                initialData: cachedMeta,
-                builder: (ctx, snapshot) {
-                  final found =
-                      snapshot.data?.descriptions ?? const <String, String>{};
-                  final aliases =
-                      snapshot.data?.aliases ?? const <String, String>{};
-                  final ownDescription = found[current] ?? found[ownName] ?? '';
-                  final ownAlias = aliases[ownName]?.trim() ?? '';
-                  final ownLabel = ownAlias.isEmpty
-                      ? ngProfileLabel(current)
-                      : ownAlias;
-                  String labelFor(String name) {
-                    final alias = aliases[name]?.trim() ?? '';
-                    return alias.isEmpty ? name : alias;
-                  }
-
-                  return ListView(
-                    shrinkWrap: true,
-                    padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
-                    children: [
-                      card(
-                        key: 'ng-new-chat-profile-own',
-                        label: ownLabel,
-                        description: ownDescription,
-                        icon: Icons.dns_outlined,
-                        selected: selectedIsOwn,
-                        onTap: () => Navigator.of(ctx).pop(_ownProfile),
+      return StatefulBuilder(
+        builder: (ctx, setSheetState) => ConstrainedBox(
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.of(ctx).size.height * 0.72,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 4, 12, 14),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 40,
+                      height: 40,
+                      decoration: BoxDecoration(
+                        color: c.accentSoft,
+                        borderRadius: BorderRadius.circular(NgRadii.md),
                       ),
-                      for (final name in others)
-                        card(
-                          key: 'ng-new-chat-profile-$name',
-                          label: labelFor(name),
-                          description: found[name] ?? '',
-                          icon: Icons.person_outline,
-                          selected: !selectedIsOwn && name == selectedName,
-                          onTap: () => Navigator.of(ctx).pop(name),
-                        ),
-                    ],
-                  );
-                },
+                      child: Icon(
+                        Icons.add_comment_outlined,
+                        size: 20,
+                        color: c.accentText,
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            ngL.ng_new_chat,
+                            style: NgType.heading.copyWith(color: c.text),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            ngL.ng_profiles,
+                            style: NgType.caption.copyWith(color: c.text3),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
               ),
-            ),
-            const SizedBox(height: 8),
-          ],
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
+                child: TextField(
+                  key: const ValueKey('ng-new-chat-profile-search'),
+                  controller: searchController,
+                  onChanged: (v) => setSheetState(() => query = v),
+                  decoration: InputDecoration(
+                    isDense: true,
+                    filled: true,
+                    fillColor: c.input,
+                    prefixIcon: const Icon(Icons.search, size: 20),
+                    hintText: ngL.ng_search,
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(NgRadii.full),
+                      borderSide: BorderSide.none,
+                    ),
+                  ),
+                ),
+              ),
+              Flexible(
+                child: FutureBuilder<_CachedProfileDescriptions>(
+                  future: meta,
+                  initialData: cachedMeta,
+                  builder: (ctx, snapshot) {
+                    final found =
+                        snapshot.data?.descriptions ?? const <String, String>{};
+                    final aliases =
+                        snapshot.data?.aliases ?? const <String, String>{};
+                    final ownDescription =
+                        found[current] ?? found[ownName] ?? '';
+                    final ownAlias = aliases[ownName]?.trim() ?? '';
+                    final ownLabel = ownAlias.isEmpty
+                        ? ngProfileLabel(current)
+                        : ownAlias;
+                    String labelFor(String name) {
+                      final alias = aliases[name]?.trim() ?? '';
+                      return alias.isEmpty ? name : alias;
+                    }
+
+                    final q = query.trim().toLowerCase();
+                    bool matches(
+                      String name,
+                      String label,
+                      String description,
+                    ) =>
+                        q.isEmpty ||
+                        name.toLowerCase().contains(q) ||
+                        label.toLowerCase().contains(q) ||
+                        description.toLowerCase().contains(q);
+
+                    final cards = <Widget>[
+                      if (matches(ownName, ownLabel, ownDescription))
+                        card(
+                          key: 'ng-new-chat-profile-own',
+                          label: ownLabel,
+                          description: ownDescription,
+                          icon: Icons.dns_outlined,
+                          selected: selectedIsOwn,
+                          onTap: () => Navigator.of(ctx).pop(_ownProfile),
+                        ),
+                      for (final name in others)
+                        if (matches(name, labelFor(name), found[name] ?? ''))
+                          card(
+                            key: 'ng-new-chat-profile-$name',
+                            label: labelFor(name),
+                            description: found[name] ?? '',
+                            icon: Icons.person_outline,
+                            selected: !selectedIsOwn && name == selectedName,
+                            onTap: () => Navigator.of(ctx).pop(name),
+                          ),
+                    ];
+
+                    return ListView(
+                      shrinkWrap: true,
+                      padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+                      children: [
+                        if (cards.isEmpty)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 24),
+                            child: NgEmpty(
+                              icon: Icons.search_off,
+                              title: ngL.no_matches,
+                            ),
+                          )
+                        else
+                          ...cards,
+                      ],
+                    );
+                  },
+                ),
+              ),
+              const SizedBox(height: 8),
+            ],
+          ),
         ),
       );
     },
   );
+  searchController.dispose();
   if (!context.mounted || chosen == null) return null;
   return (profile: chosen == _ownProfile ? null : chosen);
 }
