@@ -1226,6 +1226,7 @@
   "ng_steer_or_queue_a_message": "Oriente ou coloque uma mensagem na fila",
   "ng_message_hermes": "Enviar mensagem ao Hermes",
   "ng_attach": "Anexar",
+  "ng_drop_files_to_attach": "Solte arquivos para anexar",
   "ng_stop_dictation": "Parar ditado",
   "ng_dictate": "Ditado",
   "ng_stop": "Parar",

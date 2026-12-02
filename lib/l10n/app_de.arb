@@ -1226,6 +1226,7 @@
   "ng_steer_or_queue_a_message": "Nachricht anpassen oder in die Warteschlange stellen",
   "ng_message_hermes": "Nachricht an Hermes",
   "ng_attach": "Anhängen",
+  "ng_drop_files_to_attach": "Dateien zum Anhängen ablegen",
   "ng_stop_dictation": "Diktat beenden",
   "ng_dictate": "Diktieren",
   "ng_stop": "Stopp",

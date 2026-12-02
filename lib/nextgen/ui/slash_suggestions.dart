@@ -421,6 +421,11 @@ class _NgSlashSuggestionsState extends State<NgSlashSuggestions> {
         if (handled && event is KeyDownEvent) _swallowed.add(physical);
         return KeyEventResult.handled;
       }
+      // The box is showing but passes this key through (e.g. Enter typed on a
+      // full command): let an ancestor send-on-Enter wrapper see it instead of
+      // chaining into the composer's own send handler, which would clear the
+      // draft before the wrapper runs.
+      return KeyEventResult.ignored;
     }
     return _chainedKeys?.call(node, event) ?? KeyEventResult.ignored;
   }

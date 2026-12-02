@@ -1226,6 +1226,7 @@
   "ng_steer_or_queue_a_message": "Направьте ответ или добавьте сообщение в очередь",
   "ng_message_hermes": "Сообщение для Hermes",
   "ng_attach": "Прикрепить",
+  "ng_drop_files_to_attach": "Перетащите файлы, чтобы прикрепить",
   "ng_stop_dictation": "Остановить диктовку",
   "ng_dictate": "Диктовать",
   "ng_stop": "Остановить",

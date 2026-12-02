@@ -4487,7 +4487,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get ng_attach => 'Anhängen';
 
   @override
-  String get ng_drop_files_to_attach => 'Drop files to attach';
+  String get ng_drop_files_to_attach => 'Dateien zum Anhängen ablegen';
 
   @override
   String get ng_folders_can_t_be_attached => 'Folders can\'t be attached';

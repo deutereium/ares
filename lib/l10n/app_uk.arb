@@ -1365,6 +1365,7 @@
   "ng_steer_or_queue_a_message": "Спрямуйте розмову або додайте повідомлення в чергу",
   "ng_message_hermes": "Повідомлення для Hermes",
   "ng_attach": "Додати файл",
+  "ng_drop_files_to_attach": "Перетягніть файли, щоб додати",
   "ng_stop_dictation": "Зупинити диктування",
   "ng_dictate": "Диктувати",
   "ng_stop": "Зупинити",

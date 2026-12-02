@@ -1226,6 +1226,7 @@
   "ng_steer_or_queue_a_message": "Orientez Hermes ou mettez un message en attente",
   "ng_message_hermes": "Envoyer un message à Hermes",
   "ng_attach": "Joindre",
+  "ng_drop_files_to_attach": "Déposez des fichiers pour les joindre",
   "ng_stop_dictation": "Arrêter la dictée",
   "ng_dictate": "Dicter",
   "ng_stop": "Arrêter",

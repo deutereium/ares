@@ -780,7 +780,10 @@ Future<T?> showNgSheet<T>(
                       maxHeight: height,
                       minHeight: desktopHeight == null ? 0 : height,
                     ),
-                    child: builder(dialogContext),
+                    child: Material(
+                      type: MaterialType.transparency,
+                      child: builder(dialogContext),
+                    ),
                   ),
                 ),
               ),
@@ -819,28 +822,31 @@ Future<T?> showNgSheet<T>(
           borderRadius: radius,
           border: Border(top: BorderSide(color: c.strokeStrong)),
         ),
-        child: Stack(
-          children: [
-            Padding(
-              padding: const EdgeInsets.only(top: 18),
-              child: builder(sheetContext),
-            ),
-            Positioned(
-              top: 8,
-              left: 0,
-              right: 0,
-              child: Center(
-                child: Container(
-                  width: 32,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: c.strokeStrong,
-                    borderRadius: BorderRadius.circular(2),
+        child: Material(
+          type: MaterialType.transparency,
+          child: Stack(
+            children: [
+              Padding(
+                padding: const EdgeInsets.only(top: 18),
+                child: builder(sheetContext),
+              ),
+              Positioned(
+                top: 8,
+                left: 0,
+                right: 0,
+                child: Center(
+                  child: Container(
+                    width: 32,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: c.strokeStrong,
+                      borderRadius: BorderRadius.circular(2),
+                    ),
                   ),
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     ),

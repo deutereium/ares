@@ -4481,7 +4481,7 @@ class AppLocalizationsPt extends AppLocalizations {
   String get ng_attach => 'Anexar';
 
   @override
-  String get ng_drop_files_to_attach => 'Drop files to attach';
+  String get ng_drop_files_to_attach => 'Solte ficheiros para anexar';
 
   @override
   String get ng_folders_can_t_be_attached => 'Folders can\'t be attached';
@@ -6214,6 +6214,9 @@ class AppLocalizationsPt extends AppLocalizations {
 /// The translations for Portuguese, as used in Brazil (`pt_BR`).
 class AppLocalizationsPtBr extends AppLocalizationsPt {
   AppLocalizationsPtBr() : super('pt_BR');
+
+  @override
+  String get ng_drop_files_to_attach => 'Solte arquivos para anexar';
 
   @override
   String get slash_local_arguments =>

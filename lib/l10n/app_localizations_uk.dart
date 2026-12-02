@@ -4473,7 +4473,7 @@ class AppLocalizationsUk extends AppLocalizations {
   String get ng_attach => 'Додати файл';
 
   @override
-  String get ng_drop_files_to_attach => 'Drop files to attach';
+  String get ng_drop_files_to_attach => 'Перетягніть файли, щоб додати';
 
   @override
   String get ng_folders_can_t_be_attached => 'Folders can\'t be attached';
