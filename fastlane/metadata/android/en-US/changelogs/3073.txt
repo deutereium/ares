@@ -1,0 +1,1 @@
+Rolling versioned builds, in-app Linux updates, a branded launch screen, and a cleaner sign-in.

@@ -21,6 +21,25 @@ Publication correction: tag v4.0.6 has no published APK assets; its release
 workflow failed the identity gate because the tag preceded the version bump.
 The paging change it names (#284) first ships in the published 4.0.7 APKs.
 
+## [4.0.17] - 2026-12-02
+
+Release `4.0.17+3073`, with APK codes `30731`, `30732` and `30733`. Each split
+exceeds the published 4.0.16 stable splits (`30721`, `30722`, `30723`).
+Installs over the existing app.
+
+### Added
+
+- **Rolling versioned builds.** The APK and Linux build workflows now publish
+  versioned assets to the moving `latest` release, with the app resolving the
+  current version, commit and SHA-256 digest from the GitHub API.
+- **In-app updates on Linux.** A newer Linux bundle can be downloaded, verified,
+  unpacked beside the running bundle and restarted into place.
+- **Branded launch screen.** NextGen shows the Ares mark while connecting.
+
+### Changed
+
+- The sign-in screen no longer shows a profile selector.
+
 ## [4.0.16] - 2026-11-25
 
 Stable release `4.0.16+3072`, with release APK codes `30721`, `30722` and
