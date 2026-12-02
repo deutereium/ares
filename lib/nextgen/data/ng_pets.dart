@@ -934,6 +934,7 @@ class NgPets extends ChangeNotifier {
       notifyListeners();
     }
     _idleTimer?.cancel();
+    if (!enabled) return;
     _idleTimer = Timer(
       next == HermesPetState.failed
           ? const Duration(seconds: 2)

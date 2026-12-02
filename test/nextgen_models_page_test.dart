@@ -649,6 +649,8 @@ void main() {
       expect(find.text('Saved'), findsOneWidget);
 
       await tapKey(tester, 'ng-aux-compression');
+      await tester.ensureVisible(find.byKey(const ValueKey('ng-choice-effort-high')));
+      await tester.pumpAndSettle();
       await tapKey(tester, 'ng-choice-effort-high');
       expect(fixture.modelWrites.last['task'], 'compression');
       expect(fixture.modelWrites.last['model'], 'google/gemini-flash');
