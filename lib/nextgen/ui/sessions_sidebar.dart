@@ -839,6 +839,7 @@ class NgSessionsSidebar extends StatefulWidget {
     required this.onDestination,
     this.onNewGroupChat,
     this.onOpenDestinations,
+    this.onCollapse,
     this.bots,
     this.onOpenBot,
     this.onOpenGroup,
@@ -861,6 +862,9 @@ class NgSessionsSidebar extends StatefulWidget {
   /// Opens the right sidebar from the header, so it is reachable from the
   /// Bots tab too (not only by an edge swipe).
   final VoidCallback? onOpenDestinations;
+
+  /// Collapses the permanent desktop sidebar into a narrow rail.
+  final VoidCallback? onCollapse;
 
   /// Offered beside New chat while the Bots tab is showing.
   final Future<void> Function()? onNewGroupChat;
@@ -1261,6 +1265,19 @@ class _NgSessionsSidebarState extends State<NgSessionsSidebar> {
                             visualDensity: VisualDensity.compact,
                             icon: const Icon(Icons.more_horiz, size: 20),
                             onPressed: widget.onOpenDestinations,
+                          ),
+                        ],
+                        if (widget.onCollapse != null) ...[
+                          const SizedBox(width: 2),
+                          IconButton(
+                            key: const Key('ng-collapse-sidebar-button'),
+                            tooltip: 'Collapse sidebar',
+                            visualDensity: VisualDensity.compact,
+                            icon: const Icon(
+                              Icons.keyboard_double_arrow_left,
+                              size: 20,
+                            ),
+                            onPressed: widget.onCollapse,
                           ),
                         ],
                       ],
@@ -2038,6 +2055,103 @@ class NgDestinationsSidebar extends StatelessWidget {
     );
   }
 }
+
+/// Desktop destination menu, anchored under the top-right header actions.
+///
+/// Replaces the mobile right-side drawer: on a wide window the same
+/// destinations open as a compact popover menu instead of a full-height sheet.
+Future<void> showNgDestinationsMenu(
+  BuildContext context, {
+  required ValueChanged<NgDestination> onDestination,
+}) async {
+  final c = NgColors.of(context);
+  final size = MediaQuery.sizeOf(context);
+  final width = size.width < 900 ? size.width - 32 : 320.0;
+  final selected = await showMenu<NgDestination>(
+    context: context,
+    color: c.sheet,
+    elevation: 18,
+    position: RelativeRect.fromLTRB(
+      size.width - width - 16,
+      52,
+      16,
+      size.height - 560,
+    ),
+    constraints: BoxConstraints(minWidth: width, maxWidth: width),
+    items: [
+      _destMenuItem(
+        c,
+        NgDestination.scheduled,
+        Icons.schedule,
+        ngL.ng_scheduled,
+      ),
+      _destMenuItem(
+        c,
+        NgDestination.kanban,
+        Icons.view_kanban_outlined,
+        ngL.ng_kanban,
+      ),
+      _destMenuItem(
+        c,
+        NgDestination.insights,
+        Icons.insights_outlined,
+        ngL.ng_insights,
+      ),
+      const PopupMenuDivider(),
+      _destMenuItem(
+        c,
+        NgDestination.artifacts,
+        Icons.auto_awesome_outlined,
+        'Artifacts',
+      ),
+      _destMenuItem(
+        c,
+        NgDestination.archived,
+        Icons.archive_outlined,
+        ngL.ng_archived,
+      ),
+      _destMenuItem(
+        c,
+        NgDestination.capabilities,
+        Icons.extension_outlined,
+        ngL.ng_capabilities,
+      ),
+      _destMenuItem(c, NgDestination.pets, Icons.pets_outlined, ngL.ng_pets),
+      const PopupMenuDivider(),
+      _destMenuItem(c, NgDestination.more, Icons.apps, ngL.ng_more),
+      _destMenuItem(
+        c,
+        NgDestination.settings,
+        Icons.settings_outlined,
+        ngL.ng_settings,
+      ),
+    ],
+  );
+  if (selected != null) onDestination(selected);
+}
+
+PopupMenuItem<NgDestination> _destMenuItem(
+  NgColors c,
+  NgDestination destination,
+  IconData icon,
+  String label,
+) => PopupMenuItem<NgDestination>(
+  value: destination,
+  height: 46,
+  child: Row(
+    children: [
+      Icon(icon, size: 18, color: c.text2),
+      const SizedBox(width: 12),
+      Expanded(
+        child: Text(
+          label,
+          style: NgType.body.copyWith(color: c.text),
+          overflow: TextOverflow.ellipsis,
+        ),
+      ),
+    ],
+  ),
+);
 
 class _GatewaySelector extends StatelessWidget {
   const _GatewaySelector();

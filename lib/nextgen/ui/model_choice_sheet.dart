@@ -61,6 +61,7 @@ Future<NgModelPick?> showNgModelChoice(
   Set<String> taken = const {},
 }) => showNgSheet<NgModelPick>(
   context,
+  desktopHeight: 720,
   builder: (_) => _ModelChoiceSheet(
     catalog: catalog,
     title: title,

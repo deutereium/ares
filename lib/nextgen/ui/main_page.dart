@@ -3,6 +3,7 @@ import 'dart:async';
 import 'dart:collection';
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -212,9 +213,15 @@ class _NgMainPageState extends State<_NgMainContent>
   void didChangeAppLifecycleState(AppLifecycleState state) {
     final wasForeground = _foreground;
     // In sight while resumed or only covered (the notification shade).
+    // Desktop windows can lose focus without being covered, so only a resumed
+    // window counts as in sight there; otherwise turns finish silently.
+    final desktop =
+        defaultTargetPlatform == TargetPlatform.linux ||
+        defaultTargetPlatform == TargetPlatform.macOS ||
+        defaultTargetPlatform == TargetPlatform.windows;
     _foreground =
         state == AppLifecycleState.resumed ||
-        state == AppLifecycleState.inactive;
+        (!desktop && state == AppLifecycleState.inactive);
     final chat = _chat;
     if (!_foreground && wasForeground && chat != null) {
       // Out of sight: what arrives from now on is news when the user is back.
@@ -829,6 +836,16 @@ class _NgMainPageState extends State<_NgMainContent>
     _openGroup(created);
   }
 
+  void _toggleSidebar() {
+    final prefs = NgScope.of(context).prefs;
+    final next = !NextGenPreferences.sidebarCollapsed(prefs);
+    unawaited(
+      NextGenPreferences.setSidebarCollapsed(prefs, next).then((_) {
+        if (mounted) setState(() {});
+      }),
+    );
+  }
+
   void _go(NgDestination d) {
     _scaffold.currentState?.closeEndDrawer();
     _scaffold.currentState?.closeDrawer();
@@ -849,8 +866,19 @@ class _NgMainPageState extends State<_NgMainContent>
       ),
       NgDestination.settings => const NgSettingsPage(),
     };
-    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => page));
+    Navigator.of(context).push(_desktopPageRoute(page));
   }
+
+  /// A quiet fade instead of the mobile slide-up page transition.
+  Route<void> _desktopPageRoute(Widget page) => PageRouteBuilder<void>(
+    transitionDuration: const Duration(milliseconds: 160),
+    reverseTransitionDuration: const Duration(milliseconds: 120),
+    pageBuilder: (_, _, _) => page,
+    transitionsBuilder: (_, animation, _, child) => FadeTransition(
+      opacity: CurvedAnimation(parent: animation, curve: Curves.easeOut),
+      child: child,
+    ),
+  );
 
   void _openBot(NgBot bot) {
     _scaffold.currentState?.closeDrawer();
@@ -887,9 +915,7 @@ class _NgMainPageState extends State<_NgMainContent>
     unawaited(
       Navigator.of(context)
           .push<void>(
-            MaterialPageRoute<void>(
-              builder: (_) => NgGroupChatPage(controller: controller),
-            ),
+            _desktopPageRoute(NgGroupChatPage(controller: controller)),
           )
           .whenComplete(() {
             controller.stopPolling();
@@ -907,9 +933,18 @@ class _NgMainPageState extends State<_NgMainContent>
     // drawer; narrow windows keep the mobile shell untouched.
     final isDesktop = MediaQuery.sizeOf(context).width >= 1000;
     final c = NgColors.of(context);
+    final collapsed = isDesktop && NextGenPreferences.sidebarCollapsed(prefs);
     // A permanent sidebar is always visible, so keep its live updates on the
     // short debounce the drawer uses while open.
     if (isDesktop) _sessions?.drawerOpen = true;
+
+    void openDestinations() {
+      if (isDesktop) {
+        unawaited(showNgDestinationsMenu(context, onDestination: _go));
+      } else {
+        _scaffold.currentState?.openEndDrawer();
+      }
+    }
 
     Widget sessionsSidebar({required bool embedded}) => NgSessionsSidebar(
       model: _sessions!,
@@ -920,7 +955,8 @@ class _NgMainPageState extends State<_NgMainContent>
       onNewChat: _newChatOn,
       onNewGroupChat: _newGroupChat,
       onDestination: _go,
-      onOpenDestinations: () => _scaffold.currentState?.openEndDrawer(),
+      onOpenDestinations: openDestinations,
+      onCollapse: isDesktop ? _toggleSidebar : null,
       onOpenBot: _openBot,
       onOpenGroup: _openGroup,
       selectedTab: _sidebarTab,
@@ -928,6 +964,48 @@ class _NgMainPageState extends State<_NgMainContent>
         setState(() => _sidebarTab = tab);
         unawaited(NextGenPreferences.setSidebarTabName(prefs, tab.name));
       },
+    );
+
+    Widget collapsedSidebar() => Container(
+      width: 64,
+      decoration: BoxDecoration(
+        color: c.sidebar,
+        border: Border(right: BorderSide(color: c.stroke)),
+      ),
+      child: Column(
+        children: [
+          const SizedBox(height: 14),
+          IconButton(
+            key: const Key('ng-expand-sidebar-button'),
+            tooltip: 'Expand sidebar',
+            visualDensity: VisualDensity.compact,
+            icon: const Icon(Icons.keyboard_double_arrow_right, size: 20),
+            onPressed: _toggleSidebar,
+          ),
+          const SizedBox(height: 10),
+          IconButton(
+            key: const Key('ng-collapsed-new-chat-button'),
+            tooltip: ngL.ng_new_chat,
+            visualDensity: VisualDensity.compact,
+            icon: const Icon(Icons.add_comment_outlined, size: 20),
+            onPressed: _newChat,
+          ),
+          IconButton(
+            key: const Key('ng-collapsed-destinations-button'),
+            tooltip: ngL.ng_destinations,
+            visualDensity: VisualDensity.compact,
+            icon: const Icon(Icons.apps, size: 20),
+            onPressed: openDestinations,
+          ),
+          IconButton(
+            key: const Key('ng-collapsed-settings-button'),
+            tooltip: ngL.ng_settings,
+            visualDensity: VisualDensity.compact,
+            icon: const Icon(Icons.settings_outlined, size: 20),
+            onPressed: () => _go(NgDestination.settings),
+          ),
+        ],
+      ),
     );
 
     final chatBody = AnimatedSwitcher(
@@ -954,7 +1032,7 @@ class _NgMainPageState extends State<_NgMainContent>
               onOpenSidebar: isDesktop
                   ? null
                   : () => _scaffold.currentState?.openDrawer(),
-              onOpenDestinations: () => _scaffold.currentState?.openEndDrawer(),
+              onOpenDestinations: openDestinations,
               sessions: _sessions,
               bots: _bots,
               onNewChat: _newChat,
@@ -1009,10 +1087,13 @@ class _NgMainPageState extends State<_NgMainContent>
           body: isDesktop
               ? Row(
                   children: [
-                    SizedBox(
-                      width: 330,
-                      child: sessionsSidebar(embedded: true),
-                    ),
+                    if (collapsed)
+                      collapsedSidebar()
+                    else
+                      SizedBox(
+                        width: 330,
+                        child: sessionsSidebar(embedded: true),
+                      ),
                     VerticalDivider(width: 1, thickness: 1, color: c.stroke),
                     Expanded(child: chatBody),
                   ],

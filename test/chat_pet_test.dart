@@ -102,6 +102,14 @@ void main() {
     await tester.pump();
     expect(pets.prefsPosition(), isNotNull);
 
+    // The pet may roam below the composer instead of stopping at its top.
+    await tester.drag(
+      find.byKey(const ValueKey('ng-chat-pet')),
+      const Offset(0, 400),
+    );
+    await tester.pump();
+    expect(pets.prefsPosition()!.dy, greaterThan(380));
+
     await tester.pump(const Duration(seconds: 2));
   });
 }

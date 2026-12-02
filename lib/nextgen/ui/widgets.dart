@@ -744,9 +744,52 @@ Future<T?> showNgSheet<T>(
   BuildContext context, {
   required WidgetBuilder builder,
   bool scrollControlled = true,
+  double? desktopHeight,
 }) {
   final c = NgColors.of(context);
   const radius = BorderRadius.vertical(top: Radius.circular(NgRadii.xl));
+  if (MediaQuery.sizeOf(context).width >= 900) {
+    final dialogRadius = BorderRadius.circular(NgRadii.xl);
+    return showDialog<T>(
+      context: context,
+      barrierColor: Theme.of(context).colorScheme.scrim.withValues(alpha: 0.42),
+      builder: (dialogContext) {
+        final size = MediaQuery.sizeOf(dialogContext);
+        final maxHeight = size.height * 0.84;
+        final height = desktopHeight == null
+            ? maxHeight
+            : (desktopHeight < maxHeight ? desktopHeight : maxHeight);
+        return Dialog(
+          backgroundColor: Colors.transparent,
+          elevation: 0,
+          insetPadding: const EdgeInsets.all(24),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: 680, maxHeight: maxHeight),
+            child: NgGlassPane(
+              borderRadius: dialogRadius,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: c.sheet,
+                  borderRadius: dialogRadius,
+                  border: Border.all(color: c.strokeStrong),
+                ),
+                child: ClipRRect(
+                  borderRadius: dialogRadius,
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(
+                      maxHeight: height,
+                      minHeight: desktopHeight == null ? 0 : height,
+                    ),
+                    child: builder(dialogContext),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
   if (!c.glass) {
     return showModalBottomSheet<T>(
       context: context,

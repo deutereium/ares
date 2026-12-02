@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hermes_android/core/services/connection_manager.dart';
@@ -112,6 +113,28 @@ void main() {
     await unmount(tester);
   });
 
+  testWidgets('losing desktop window focus counts as out of sight', (
+    tester,
+  ) async {
+    final previousPlatform = debugDefaultTargetPlatformOverride;
+    debugDefaultTargetPlatformOverride = TargetPlatform.linux;
+    try {
+      await pumpMain(tester);
+      gateway.debugEmit(ev('message.start'));
+      await tester.pump();
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      await tester.pump();
+      gateway.debugEmit(ev('message.delta', {'text': 'Desktop done'}));
+      gateway.debugEmit(ev('message.complete', {'status': 'complete'}));
+      await tester.pump();
+      await tester.pump();
+      expect(sink.shown.where((n) => n.body == 'Desktop done'), hasLength(1));
+    } finally {
+      debugDefaultTargetPlatformOverride = previousPlatform;
+    }
+    await unmount(tester);
+  });
+
   testWidgets('a reply in sight, or a stopped turn, does not notify', (
     tester,
   ) async {
@@ -126,9 +149,7 @@ void main() {
     await tester.pump();
     expect(sink.shown, isEmpty);
     expect(
-      TurnNotificationService.recentAttempts.value
-          .take(2)
-          .map((a) => a.detail),
+      TurnNotificationService.recentAttempts.value.take(2).map((a) => a.detail),
       ['the turn was stopped', 'Ares was on screen'],
     );
     await unmount(tester);

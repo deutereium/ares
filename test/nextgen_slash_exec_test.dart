@@ -236,6 +236,30 @@ void main() {
     return h;
   }
 
+  testWidgets('Enter sends a plain prompt from the composer', (tester) async {
+    final h = await pump(tester);
+
+    await _type(tester, 'hello from desktop');
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await _settle(tester);
+
+    expect(h.gateway.of('prompt.submit'), hasLength(1));
+    expect(_composer(tester), isEmpty);
+  });
+
+  testWidgets('Shift+Enter does not send', (tester) async {
+    final h = await pump(tester);
+
+    await _type(tester, 'line one');
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+    await _settle(tester);
+
+    expect(h.gateway.of('prompt.submit'), isEmpty);
+    expect(_composer(tester), 'line one');
+  });
+
   testWidgets('/help runs through slash.exec with the exact params, its '
       'output shows under the command and nothing is prompted', (tester) async {
     final h = await pump(tester);

@@ -116,6 +116,7 @@ abstract final class NextGenPreferences {
   static const recentModelsKey = 'nextgen_recent_models';
   static const sidebarRowsKey = 'nextgen_sidebar_rows';
   static const sidebarTabKey = 'nextgen_sidebar_tab';
+  static const sidebarCollapsedKey = 'nextgen_sidebar_collapsed';
   static const lastSessionKeyPrefix = 'nextgen_last_session.';
   static const lastSessionProfileKeyPrefix = 'nextgen_last_session_profile.';
 
@@ -146,6 +147,15 @@ abstract final class NextGenPreferences {
 
   static Future<void> setSidebarTabName(SharedPreferences prefs, String name) =>
       prefs.setString(sidebarTabKey, name);
+
+  /// Whether the permanent desktop sidebar is collapsed to a rail.
+  static bool sidebarCollapsed(SharedPreferences prefs) =>
+      prefs.getBool(sidebarCollapsedKey) ?? false;
+
+  static Future<void> setSidebarCollapsed(
+    SharedPreferences prefs,
+    bool value,
+  ) => prefs.setBool(sidebarCollapsedKey, value);
 
   /// Reads every NextGen preference into memory. Synchronous: the shared
   /// [SharedPreferences] instance is already loaded at startup.

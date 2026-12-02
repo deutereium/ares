@@ -147,10 +147,7 @@ class _NgChatPetOverlayState extends State<NgChatPetOverlay> {
 
   Offset _clamp(Offset value, Size pet, Size viewport) {
     final maxX = math.max(_edge, viewport.width - pet.width - _edge);
-    final maxY = math.max(
-      _edge,
-      viewport.height - widget.bottomInset - pet.height - _edge,
-    );
+    final maxY = math.max(_edge, viewport.height - pet.height - _edge);
     return Offset(
       value.dx.clamp(_edge, maxX).toDouble(),
       value.dy.clamp(_edge, maxY).toDouble(),

@@ -156,9 +156,13 @@ class PluginTurnNotificationSink implements TurnNotificationSink {
       requestBadgePermission: false,
       requestSoundPermission: false,
     );
+    const linuxSettings = LinuxInitializationSettings(
+      defaultActionName: 'Open',
+    );
     const settings = InitializationSettings(
       android: androidSettings,
       iOS: iosSettings,
+      linux: linuxSettings,
     );
 
     await _plugin.initialize(
@@ -317,6 +321,11 @@ class PluginTurnNotificationSink implements TurnNotificationSink {
     final details = NotificationDetails(
       android: androidDetails,
       iOS: iosDetails,
+      linux: LinuxNotificationDetails(
+        urgency: notification.silent
+            ? LinuxNotificationUrgency.low
+            : LinuxNotificationUrgency.normal,
+      ),
     );
 
     await _plugin.show(

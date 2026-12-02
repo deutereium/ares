@@ -158,6 +158,7 @@ class _NgChatViewState extends State<NgChatView> {
       }
     };
     _input.addListener(() => setState(() {}));
+    _focus.onKeyEvent = _composerKeys;
     _scroll.addListener(_maybeLoadOlder);
     _ticker = Timer.periodic(const Duration(seconds: 1), (_) {
       if (chat.running && mounted) setState(() {});
@@ -355,6 +356,30 @@ class _NgChatViewState extends State<NgChatView> {
   /// Set while a sent `/command` waits to learn whether the gateway runs it,
   /// so a second tap cannot run it twice.
   bool _decidingCommand = false;
+
+  /// Desktop Enter sends; Shift/Ctrl/Alt+Enter keeps composing a newline.
+  /// The slash menu installs its own handler on the same node and chains here.
+  KeyEventResult _composerKeys(FocusNode node, KeyEvent event) {
+    if (event is! KeyDownEvent) return KeyEventResult.ignored;
+    final key = event.logicalKey;
+    if (key != LogicalKeyboardKey.enter &&
+        key != LogicalKeyboardKey.numpadEnter) {
+      return KeyEventResult.ignored;
+    }
+    final keyboard = HardwareKeyboard.instance;
+    if (keyboard.isShiftPressed ||
+        keyboard.isControlPressed ||
+        keyboard.isMetaPressed ||
+        keyboard.isAltPressed ||
+        _preparing) {
+      return KeyEventResult.ignored;
+    }
+    final hasText = _input.text.trim().isNotEmpty;
+    if (!hasText && _drafts.isEmpty) return KeyEventResult.ignored;
+    if (_drafts.isNotEmpty && chat.running) return KeyEventResult.ignored;
+    unawaited(_send());
+    return KeyEventResult.handled;
+  }
 
   Future<void> _send() async {
     if (_decidingCommand) return;
@@ -713,13 +738,6 @@ class _NgChatViewState extends State<NgChatView> {
                   ],
                 ),
               ),
-              Positioned.fill(
-                child: NgChatPetOverlay(
-                  chat: chat,
-                  pets: gateway.pets(scope.prefs),
-                  bottomInset: _bottomInset,
-                ),
-              ),
               Positioned(
                 left: 0,
                 right: 0,
@@ -772,6 +790,13 @@ class _NgChatViewState extends State<NgChatView> {
                       ),
                     ),
                   ),
+                ),
+              ),
+              Positioned.fill(
+                child: NgChatPetOverlay(
+                  chat: chat,
+                  pets: gateway.pets(scope.prefs),
+                  bottomInset: _bottomInset,
                 ),
               ),
             ],
