@@ -2,6 +2,7 @@
 import 'dart:async';
 import 'dart:collection';
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -68,6 +69,72 @@ class _NgMainContent extends StatefulWidget {
   State<_NgMainContent> createState() => _NgMainPageState();
 }
 
+/// One desktop tab: a stored session, a bot chat or a not-yet-created chat.
+class _NgTab {
+  _NgTab({
+    required this.key,
+    this.id,
+    this.profile,
+    this.title = '',
+    this.botName,
+    this.botDescription,
+    this.workingDirectory,
+  });
+
+  String key;
+  String? id;
+  String? profile;
+  String title;
+  String? botName;
+  String? botDescription;
+  String? workingDirectory;
+  NgChatController? controller;
+
+  String? get canonicalKey => id == null ? null : '${profile ?? ''}\u0000$id';
+
+  Map<String, Object?> toJson() => {
+    'key': key,
+    'id': id,
+    'profile': profile,
+    'title': title,
+    'botName': botName,
+    'botDescription': botDescription,
+    'workingDirectory': workingDirectory,
+  };
+
+  static _NgTab? fromJson(Object? raw) {
+    if (raw is! Map) return null;
+    final id = raw['id'];
+    final profile = raw['profile'];
+    final title = raw['title'];
+    final botName = raw['botName'];
+    final botDescription = raw['botDescription'];
+    final workingDirectory = raw['workingDirectory'];
+    final savedKey = raw['key'];
+    final tabId = id is String && id.isNotEmpty ? id : null;
+    final tabProfile = profile is String && profile.isNotEmpty ? profile : null;
+    final tabTitle = title is String ? title : '';
+    final computedKey = tabId == null
+        ? 'draft\u0000${DateTime.now().microsecondsSinceEpoch}'
+        : '${tabProfile ?? ''}\u0000$tabId';
+    final tabKey = savedKey is String && savedKey.isNotEmpty
+        ? savedKey
+        : computedKey;
+    return _NgTab(
+      key: tabKey,
+      id: tabId,
+      profile: tabProfile,
+      title: tabTitle,
+      botName: botName is String ? botName : null,
+      botDescription: botDescription is String ? botDescription : null,
+      workingDirectory:
+          workingDirectory is String && workingDirectory.isNotEmpty
+          ? workingDirectory
+          : null,
+    );
+  }
+}
+
 class _NgMainPageState extends State<_NgMainContent>
     with WidgetsBindingObserver {
   final _scaffold = GlobalKey<ScaffoldState>();
@@ -86,16 +153,51 @@ class _NgMainPageState extends State<_NgMainContent>
   static const _maxCached = 3;
   int _draftSeq = 0;
 
+  /// Desktop tab strip state, restored from and written to preferences.
+  final List<_NgTab> _tabs = [];
+  String? _activeTabKey;
+  bool _tabsRestored = false;
+  final _tabScroll = ScrollController();
+
+  bool get _isDesktopPlatform =>
+      defaultTargetPlatform == TargetPlatform.linux ||
+      defaultTargetPlatform == TargetPlatform.macOS ||
+      defaultTargetPlatform == TargetPlatform.windows;
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     nextGenOpenRequest.addListener(_onOpenRequest);
     nextGenNotificationAnswer.addListener(_onNotificationAnswer);
+    if (_isDesktopPlatform) {
+      HardwareKeyboard.instance.addHandler(_handleGlobalKey);
+    }
+  }
+
+  /// Ctrl/Cmd+T opens a new chat from anywhere in the window, not only while
+  /// the composer owns focus.
+  bool _handleGlobalKey(KeyEvent event) {
+    if (event is! KeyDownEvent || event.logicalKey != LogicalKeyboardKey.keyT) {
+      return false;
+    }
+    final keyboard = HardwareKeyboard.instance;
+    if (!keyboard.isControlPressed && !keyboard.isMetaPressed) return false;
+    if (keyboard.isAltPressed || keyboard.isShiftPressed) return false;
+    // A dialog or a pushed settings page owns the screen; don't spawn a chat
+    // behind it. It may itself handle Ctrl/Cmd+T.
+    final route = ModalRoute.of(context);
+    if (route != null && !route.isCurrent) return false;
+    _newChat();
+    return true;
   }
 
   @override
   void dispose() {
+    if (_isDesktopPlatform) {
+      HardwareKeyboard.instance.removeHandler(_handleGlobalKey);
+    }
+    _tabScroll.dispose();
     nextGenOpenRequest.removeListener(_onOpenRequest);
     nextGenNotificationAnswer.removeListener(_onNotificationAnswer);
     _requestSub?.cancel();
@@ -174,29 +276,57 @@ class _NgMainPageState extends State<_NgMainContent>
       _bots = NgBotsModel(scope)..isKnownRunning = _knownRunning;
       _bots!.startPolling();
       unawaited(_sessions!.refresh());
-      final request = _takeOpenRequest(scope.connection.id);
-      final last =
-          request?.sessionId ??
-          NextGenPreferences.lastSession(scope.prefs, scope.connection.id);
-      var profile =
-          request?.sessionProfile ??
-          NextGenPreferences.lastSessionProfile(
-            scope.prefs,
-            scope.connection.id,
-          );
-      // A profile removed on the gateway must not restore a chat that would
-      // immediately fail; fall back to the connection's own profile.
-      if (request == null && profile != null) {
-        final known = cachedNgProfiles(scope);
-        if (known != null && !known.contains(profile)) profile = null;
+      _NgTab? restored;
+      if (!_tabsRestored) {
+        _tabsRestored = true;
+        if (_isDesktopPlatform) restored = _restoreTabs(scope);
       }
-      _openId(
-        last,
-        '',
-        initial: true,
-        sessionProfile: profile,
-        identity: _identityForProfile(profile, last),
-      );
+      final request = _takeOpenRequest(scope.connection.id);
+      if (request != null) {
+        _openId(
+          request.sessionId,
+          '',
+          initial: true,
+          sessionProfile: request.sessionProfile,
+          identity: _identityForProfile(
+            request.sessionProfile,
+            request.sessionId,
+          ),
+        );
+      } else if (restored != null) {
+        _activeTabKey = restored.key;
+        _openId(
+          restored.id,
+          restored.title,
+          initial: true,
+          sessionProfile: restored.profile,
+          identity: _identityForTab(restored),
+          workingDirectory: restored.workingDirectory,
+          tabKey: restored.key,
+        );
+      } else {
+        final last = NextGenPreferences.lastSession(
+          scope.prefs,
+          scope.connection.id,
+        );
+        var profile = NextGenPreferences.lastSessionProfile(
+          scope.prefs,
+          scope.connection.id,
+        );
+        // A profile removed on the gateway must not restore a chat that would
+        // immediately fail; fall back to the connection's own profile.
+        if (profile != null) {
+          final known = cachedNgProfiles(scope);
+          if (known != null && !known.contains(profile)) profile = null;
+        }
+        _openId(
+          last,
+          '',
+          initial: true,
+          sessionProfile: profile,
+          identity: _identityForProfile(profile, last),
+        );
+      }
       _listenForRequests(scope);
     } else {
       sessions.scope = scope;
@@ -266,14 +396,249 @@ class _NgMainPageState extends State<_NgMainContent>
     while (_cache.length > _maxCached) {
       String? victim;
       for (final key in _cache.keys) {
-        if (!(_cache[key]?.running ?? false)) {
+        final candidate = _cache[key];
+        if (candidate == null || identical(candidate, _chat)) continue;
+        if (!candidate.running) {
           victim = key;
           break;
         }
       }
       if (victim == null) return;
-      _cache.remove(victim)?.dispose();
+      final evicted = _cache.remove(victim);
+      if (evicted != null) {
+        // A tab may still point at this parked controller. Clear that first,
+        // otherwise selecting or closing the tab would touch (or dispose) a
+        // controller that is already gone.
+        for (final tab in _tabs) {
+          if (identical(tab.controller, evicted)) tab.controller = null;
+        }
+        evicted.dispose();
+      }
     }
+  }
+
+  _NgTab? _restoreTabs(NgScope scope) {
+    final raw = NextGenPreferences.tabsJson(scope.prefs, scope.connection.id);
+    if (raw == null || raw.isEmpty) return null;
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is! List) return null;
+      final seenKeys = <String>{};
+      final seenCanonical = <String>{};
+      final knownProfiles = cachedNgProfiles(scope);
+      for (final entry in decoded) {
+        final tab = _NgTab.fromJson(entry);
+        if (tab == null) continue;
+        if (tab.profile != null &&
+            knownProfiles != null &&
+            !knownProfiles.contains(tab.profile)) {
+          // The profile was removed on the gateway; reopening it would fail.
+          continue;
+        }
+        if (!seenKeys.add(tab.key)) continue;
+        final canonical = tab.canonicalKey;
+        if (canonical != null && !seenCanonical.add(canonical)) continue;
+        _tabs.add(tab);
+      }
+    } on FormatException {
+      return null;
+    }
+    if (_tabs.isEmpty) return null;
+    final saved = NextGenPreferences.activeTabKey(
+      scope.prefs,
+      scope.connection.id,
+    );
+    final active = _tabs.firstWhere(
+      (tab) => tab.key == saved,
+      orElse: () => _tabs.first,
+    );
+    _activeTabKey = active.key;
+    return active;
+  }
+
+  void _persistTabs(NgScope scope) {
+    if (!_isDesktopPlatform) return;
+    unawaited(
+      NextGenPreferences.setTabsJson(
+        scope.prefs,
+        scope.connection.id,
+        jsonEncode(_tabs.map((tab) => tab.toJson()).toList()),
+      ),
+    );
+    unawaited(
+      NextGenPreferences.setActiveTabKey(
+        scope.prefs,
+        scope.connection.id,
+        _activeTabKey,
+      ),
+    );
+  }
+
+  NgChatIdentity? _identityForTab(_NgTab tab) {
+    if (tab.botName == null && tab.profile == null) return null;
+    final live = _identityForProfile(tab.profile, tab.id);
+    if (live != null) return live;
+    if (tab.botName == null) return null;
+    return NgChatIdentity(
+      profileName: tab.profile,
+      botName: tab.botName,
+      botDescription: tab.botDescription,
+    );
+  }
+
+  /// Finds or creates the tab a chat open belongs to and brings it forward.
+  _NgTab _noteTab({
+    String? tabKey,
+    String? id,
+    String? profile,
+    String title = '',
+    String? workingDirectory,
+    NgChatIdentity? identity,
+    NgChatController? controller,
+  }) {
+    _NgTab? tab;
+    if (tabKey != null) {
+      for (final candidate in _tabs) {
+        if (candidate.key == tabKey) {
+          tab = candidate;
+          break;
+        }
+      }
+    }
+    final canonical = id == null ? null : '${profile ?? ''}\u0000$id';
+    if (tab == null && canonical != null) {
+      for (final candidate in _tabs) {
+        if (candidate.canonicalKey == canonical) {
+          tab = candidate;
+          break;
+        }
+      }
+    }
+    if (tab == null) {
+      tab = _NgTab(
+        key:
+            canonical ??
+            'draft\u0000${DateTime.now().microsecondsSinceEpoch}\u0000${_draftSeq++}',
+        id: id,
+        profile: profile,
+      );
+      _tabs.add(tab);
+    }
+    if (id != null) tab.id = id;
+    if (profile != null) tab.profile = profile;
+    if (title.isNotEmpty) tab.title = title;
+    if (workingDirectory != null) tab.workingDirectory = workingDirectory;
+    if (identity != null && identity.isBot) {
+      tab.botName = identity.botName;
+      tab.botDescription = identity.botDescription;
+    }
+    if (controller != null) tab.controller = controller;
+    _activeTabKey = tab.key;
+    return tab;
+  }
+
+  /// A draft tab's first send creates the session: move the tab to the real
+  /// id so it survives a restart and cannot collide with another open.
+  void _rekeyTab(_NgTab tab, String stored, String? profile) {
+    if (stored.isEmpty) return;
+    final canonical = '${profile ?? ''}\u0000$stored';
+    if (tab.canonicalKey == canonical) {
+      tab.id = stored;
+      return;
+    }
+    final wasActive = _activeTabKey == tab.key;
+    for (final other in _tabs) {
+      if (!identical(other, tab) && other.canonicalKey == canonical) {
+        final replaced = other.controller;
+        if (replaced != null &&
+            !identical(replaced, tab.controller) &&
+            !identical(replaced, _chat)) {
+          _cache.removeWhere((_, value) => identical(value, replaced));
+          replaced.dispose();
+        }
+        other.controller = tab.controller;
+        if (other.title.trim().isEmpty) other.title = tab.title;
+        other.workingDirectory ??= tab.workingDirectory;
+        _tabs.remove(tab);
+        if (wasActive) _activeTabKey = other.key;
+        return;
+      }
+    }
+    tab
+      ..id = stored
+      ..profile = profile
+      ..key = canonical;
+    if (wasActive) _activeTabKey = tab.key;
+  }
+
+  void _syncActiveTabTitle() {
+    if (!_isDesktopPlatform) return;
+    final chat = _chat;
+    if (chat == null || chat.title.trim().isEmpty) return;
+    final active = _tabs.where((tab) => tab.key == _activeTabKey).firstOrNull;
+    if (active == null || active.title == chat.title) return;
+    active.title = chat.title;
+    _persistTabs(NgScope.of(context));
+  }
+
+  void _selectTab(_NgTab tab) {
+    if (tab.key == _activeTabKey && identical(tab.controller, _chat)) return;
+    _activeTabKey = tab.key;
+    final identity = _identityForTab(tab);
+    if (tab.id == null) {
+      final controller = tab.controller;
+      if (controller != null && identical(controller, _chat)) return;
+      _openId(
+        null,
+        tab.title,
+        sessionProfile: tab.profile,
+        identity: identity,
+        workingDirectory: tab.workingDirectory,
+        tabKey: tab.key,
+        reuse: controller,
+      );
+      return;
+    }
+    _openId(
+      tab.id,
+      tab.title,
+      sessionProfile: tab.profile,
+      identity: identity,
+      workingDirectory: tab.workingDirectory,
+      tabKey: tab.key,
+      reuse: tab.controller,
+    );
+  }
+
+  void _closeTab(_NgTab tab) {
+    final index = _tabs.indexOf(tab);
+    if (index < 0) return;
+    final wasActive = _activeTabKey == tab.key;
+    final scope = NgScope.of(context);
+    _tabs.removeAt(index);
+    if (wasActive) {
+      final old = _chat;
+      if (_tabs.isEmpty) {
+        _activeTabKey = null;
+        _openId(null, '');
+      } else {
+        final next = _tabs[math.min(index, _tabs.length - 1)];
+        _activeTabKey = next.key;
+        _selectTab(next);
+      }
+      if (old != null && !identical(old, _chat)) {
+        _cache.removeWhere((_, value) => identical(value, old));
+        old.dispose();
+      }
+    } else {
+      final parked = tab.controller;
+      if (parked != null && !identical(parked, _chat)) {
+        _cache.removeWhere((_, value) => identical(value, parked));
+        parked.dispose();
+      }
+    }
+    _persistTabs(scope);
+    setState(() {});
   }
 
   void _openId(
@@ -283,9 +648,22 @@ class _NgMainPageState extends State<_NgMainContent>
     String? workingDirectory,
     String? sessionProfile,
     NgChatIdentity? identity,
+    String? tabKey,
+    NgChatController? reuse,
   }) {
     final scope = NgScope.of(context);
     final old = _chat;
+    final tab = _isDesktopPlatform
+        ? _noteTab(
+            tabKey: tabKey,
+            id: id,
+            profile: sessionProfile,
+            title: title,
+            workingDirectory: workingDirectory,
+            identity: identity,
+            controller: reuse,
+          )
+        : null;
 
     // Try the LRU cache first: reuse the parsed transcript, just resync. A bot
     // chat on another profile is a different chat from an ordinary one with
@@ -295,12 +673,17 @@ class _NgMainPageState extends State<_NgMainContent>
     // clear that bot's unread mark or otherwise register as the active bot.
     _bots?.setActiveBot(identity?.isBot == true ? sessionProfile : null);
     NgChatController? cached;
-    if (cacheKey != null && _cache.containsKey(cacheKey)) {
+    if (reuse != null) {
+      _cache.removeWhere((_, value) => identical(value, reuse));
+    } else if (cacheKey != null && _cache.containsKey(cacheKey)) {
       cached = _cache.remove(cacheKey);
     }
 
     late final NgChatController chat;
-    if (cached != null) {
+    if (reuse != null) {
+      chat = reuse;
+      if (chat.title.trim().isEmpty && title.isNotEmpty) chat.title = title;
+    } else if (cached != null) {
       chat = cached;
       // Update the title in case it changed while parked.
       if (title.isNotEmpty) chat.title = title;
@@ -324,16 +707,25 @@ class _NgMainPageState extends State<_NgMainContent>
           if (identical(_chat, chat)) _sessions?.currentId = stored;
           // Move into the cache under the new stored id. A chat parked under
           // a draft key while its first send was still creating the session
-          // must not stay reachable through that stale key.
+          // must not stay reachable through that stale key. The chat on
+          // screen stays out of the cache so eviction cannot dispose it.
           if (stored.isNotEmpty) {
             _cache.removeWhere((_, value) => identical(value, chat));
-            _cache[_cacheKey(stored, sessionProfile)] = chat;
+            if (!identical(_chat, chat)) {
+              _cache[_cacheKey(stored, sessionProfile)] = chat;
+            }
+          }
+          if (tab != null && _tabs.contains(tab)) {
+            _rekeyTab(tab, stored, sessionProfile);
+            _persistTabs(scope);
+            if (mounted) setState(() {});
           }
           unawaited(_sessions?.refresh());
         },
         onTurnFinished: () => _turnFinished(chat),
       );
     }
+    if (tab != null) tab.controller = chat;
 
     // Leaving a chat counts as having seen it so far; one left mid-turn shows
     // unread when its reply lands.
@@ -349,6 +741,7 @@ class _NgMainPageState extends State<_NgMainContent>
     } else {
       setState(() => _chat = chat);
     }
+    _cache.removeWhere((_, value) => identical(value, chat));
 
     // Park the old controller in the LRU cache instead of disposing it.
     if (old != null && !identical(old, chat)) {
@@ -356,24 +749,25 @@ class _NgMainPageState extends State<_NgMainContent>
       if (oldId != null && oldId.isNotEmpty) {
         _cache[_cacheKey(oldId, old.sessionProfile)] = old;
         _evictParked();
-      } else if (old.running) {
+      } else {
         // A brand-new chat still creating its session (or waiting on the
         // first reply) has no stored id yet. Disposing it here would set
         // `_disposed` mid-send and drop the message, so park it under a
-        // draft key; `onCreated` later moves it to the real id.
+        // draft key; `onCreated` later moves it to the real id. Unsent blank
+        // chats are parked too, so switching tabs can return to them.
         _cache['draft\u0000${_draftSeq++}'] = old;
         _evictParked();
-      } else {
-        old.dispose();
       }
     }
 
-    if (cached != null) {
+    if (cached != null || reuse != null) {
       // Cached transcript is already parsed; just catch up on missed events.
       chat.resync();
     } else {
       unawaited(chat.open());
     }
+    _syncActiveTabTitle();
+    _persistTabs(scope);
     // Remember both the chat and the profile it lives on, so a bot or
     // other-profile chat reopens in the right place. A blank own-profile chat
     // has nothing to reopen, so it still drops the stale id.
@@ -623,6 +1017,7 @@ class _NgMainPageState extends State<_NgMainContent>
     }
     _chatWasRunning = chat.running;
     nextGenTurnActive.value = chat.running;
+    _syncActiveTabTitle();
   }
 
   void _turnFinished(NgChatController chat) {
@@ -769,8 +1164,9 @@ class _NgMainPageState extends State<_NgMainContent>
 
   void _open(Session s) {
     _scaffold.currentState?.closeDrawer();
-    if (s.id == _chat?.storedId) return;
-    _openId(s.id, ngSessionTitle(s), sessionProfile: _profileOf(s));
+    final profile = _profileOf(s);
+    if (s.id == _chat?.storedId && profile == _chat?.sessionProfile) return;
+    _openId(s.id, ngSessionTitle(s), sessionProfile: profile);
   }
 
   void _newChat() => unawaited(_pickNewChatProfile());
@@ -924,6 +1320,108 @@ class _NgMainPageState extends State<_NgMainContent>
     );
   }
 
+  String _tabTitle(_NgTab tab) {
+    if (tab.title.trim().isNotEmpty) return tab.title.trim();
+    final bot = tab.botName?.trim();
+    if (bot != null && bot.isNotEmpty) return bot;
+    return ngL.ng_new_chat;
+  }
+
+  Widget _desktopTabBar(NgColors c) {
+    return Container(
+      height: 40,
+      decoration: BoxDecoration(
+        color: c.sidebar,
+        border: Border(bottom: BorderSide(color: c.stroke)),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: SingleChildScrollView(
+              controller: _tabScroll,
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: [
+                  for (final tab in _tabs)
+                    _desktopTab(tab, c, active: tab.key == _activeTabKey),
+                ],
+              ),
+            ),
+          ),
+          IconButton(
+            key: const Key('ng-tab-new'),
+            tooltip: ngL.ng_new_chat,
+            visualDensity: VisualDensity.compact,
+            icon: const Icon(Icons.add, size: 18),
+            onPressed: _newChat,
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _desktopTab(_NgTab tab, NgColors c, {required bool active}) {
+    final title = _tabTitle(tab);
+    return Container(
+      constraints: const BoxConstraints(minWidth: 120, maxWidth: 220),
+      decoration: BoxDecoration(
+        color: active ? c.background : Colors.transparent,
+        border: Border(
+          right: BorderSide(color: c.stroke),
+          bottom: BorderSide(
+            color: active ? c.accent : Colors.transparent,
+            width: 2,
+          ),
+        ),
+      ),
+      child: InkWell(
+        key: ValueKey('ng-tab-${tab.key.replaceAll('\u0000', '|')}'),
+        onTap: () => _selectTab(tab),
+        child: Padding(
+          padding: const EdgeInsets.only(left: 12, right: 4),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (tab.botName != null) ...[
+                Icon(
+                  Icons.smart_toy_outlined,
+                  size: 14,
+                  color: active ? c.accent : c.text3,
+                ),
+                const SizedBox(width: 6),
+              ],
+              Flexible(
+                child: Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: NgType.caption.copyWith(
+                    color: active ? c.text : c.text3,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 6),
+              Tooltip(
+                message: ngL.close,
+                child: InkWell(
+                  key: ValueKey(
+                    'ng-tab-close-${tab.key.replaceAll('\u0000', '|')}',
+                  ),
+                  borderRadius: BorderRadius.circular(6),
+                  onTap: () => _closeTab(tab),
+                  child: Padding(
+                    padding: const EdgeInsets.all(4),
+                    child: Icon(Icons.close, size: 14, color: c.text3),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final chat = _chat;
@@ -1062,9 +1560,6 @@ class _NgMainPageState extends State<_NgMainContent>
           const SingleActivator(LogicalKeyboardKey.keyN, control: true):
               _newChat,
           const SingleActivator(LogicalKeyboardKey.keyN, meta: true): _newChat,
-          const SingleActivator(LogicalKeyboardKey.keyT, control: true):
-              _newChat,
-          const SingleActivator(LogicalKeyboardKey.keyT, meta: true): _newChat,
           const SingleActivator(LogicalKeyboardKey.keyB, control: true):
               toggleSessionsDrawer,
           const SingleActivator(LogicalKeyboardKey.keyB, meta: true):
@@ -1088,17 +1583,28 @@ class _NgMainPageState extends State<_NgMainContent>
           drawer: isDesktop ? null : sessionsSidebar(embedded: false),
           endDrawer: NgDestinationsSidebar(onDestination: _go),
           body: isDesktop
-              ? Row(
+              ? Column(
                   children: [
-                    if (collapsed)
-                      collapsedSidebar()
-                    else
-                      SizedBox(
-                        width: 330,
-                        child: sessionsSidebar(embedded: true),
+                    _desktopTabBar(c),
+                    Expanded(
+                      child: Row(
+                        children: [
+                          if (collapsed)
+                            collapsedSidebar()
+                          else
+                            SizedBox(
+                              width: 330,
+                              child: sessionsSidebar(embedded: true),
+                            ),
+                          VerticalDivider(
+                            width: 1,
+                            thickness: 1,
+                            color: c.stroke,
+                          ),
+                          Expanded(child: chatBody),
+                        ],
                       ),
-                    VerticalDivider(width: 1, thickness: 1, color: c.stroke),
-                    Expanded(child: chatBody),
+                    ),
                   ],
                 )
               : chatBody,

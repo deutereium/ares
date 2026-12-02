@@ -119,6 +119,8 @@ abstract final class NextGenPreferences {
   static const sidebarCollapsedKey = 'nextgen_sidebar_collapsed';
   static const lastSessionKeyPrefix = 'nextgen_last_session.';
   static const lastSessionProfileKeyPrefix = 'nextgen_last_session_profile.';
+  static const tabsKeyPrefix = 'nextgen_tabs.';
+  static const activeTabKeyPrefix = 'nextgen_active_tab.';
 
   /// How many chat rows the sidebar shows before Load more.
   static const int defaultSidebarRows = 15;
@@ -268,5 +270,30 @@ abstract final class NextGenPreferences {
         scoped,
       );
     }
+  }
+
+  /// The desktop tab strip for [connectionId], as JSON written by the shell.
+  static String? tabsJson(SharedPreferences prefs, String connectionId) =>
+      prefs.getString('$tabsKeyPrefix$connectionId');
+
+  static Future<void> setTabsJson(
+    SharedPreferences prefs,
+    String connectionId,
+    String json,
+  ) => prefs.setString('$tabsKeyPrefix$connectionId', json);
+
+  /// Which tab was in front when the app last closed.
+  static String? activeTabKey(SharedPreferences prefs, String connectionId) =>
+      prefs.getString('$activeTabKeyPrefix$connectionId');
+
+  static Future<void> setActiveTabKey(
+    SharedPreferences prefs,
+    String connectionId,
+    String? key,
+  ) {
+    if (key == null || key.isEmpty) {
+      return prefs.remove('$activeTabKeyPrefix$connectionId');
+    }
+    return prefs.setString('$activeTabKeyPrefix$connectionId', key);
   }
 }
