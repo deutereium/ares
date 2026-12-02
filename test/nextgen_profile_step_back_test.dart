@@ -143,6 +143,11 @@ void main() {
         await tester.tap(find.text('Test'));
         await settle();
         expect(find.textContaining('is reachable'), findsOneWidget);
+        await tester.scrollUntilVisible(
+          find.text('Continue to sign in'),
+          200,
+          scrollable: find.byType(Scrollable).first,
+        );
         await tester.tap(find.text('Continue to sign in'));
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 300));
