@@ -1082,6 +1082,7 @@ class _NgSessionsSidebarState extends State<NgSessionsSidebar> {
     final c = NgColors.of(context);
     return showNgSheet<String>(
       context,
+      desktopDialog: false,
       builder: (context) => SafeArea(
         child: Column(
           mainAxisSize: MainAxisSize.min,

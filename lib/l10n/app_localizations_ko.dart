@@ -4357,7 +4357,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get ng_drop_files_to_attach => '파일을 끌어다 놓아 첨부';
 
   @override
-  String get ng_folders_can_t_be_attached => 'Folders can\'t be attached';
+  String get ng_folders_can_t_be_attached => "폴더는 첨부할 수 없습니다";
 
   @override
   String get ng_stop_dictation => '받아쓰기 중지';

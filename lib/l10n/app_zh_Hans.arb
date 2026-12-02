@@ -1226,6 +1226,7 @@
   "ng_steer_or_queue_a_message": "发送指示或排队发送消息",
   "ng_message_hermes": "给 Hermes 发消息",
   "ng_attach": "添加附件",
+  "ng_folders_can_t_be_attached": "无法附加文件夹",
   "ng_drop_files_to_attach": "拖放文件以添加附件",
   "ng_stop_dictation": "停止听写",
   "ng_dictate": "语音输入",

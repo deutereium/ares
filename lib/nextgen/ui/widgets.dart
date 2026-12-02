@@ -745,10 +745,11 @@ Future<T?> showNgSheet<T>(
   required WidgetBuilder builder,
   bool scrollControlled = true,
   double? desktopHeight,
+  bool desktopDialog = true,
 }) {
   final c = NgColors.of(context);
   const radius = BorderRadius.vertical(top: Radius.circular(NgRadii.xl));
-  if (MediaQuery.sizeOf(context).width >= 900) {
+  if (desktopDialog && MediaQuery.sizeOf(context).width >= 900) {
     final dialogRadius = BorderRadius.circular(NgRadii.xl);
     return showDialog<T>(
       context: context,

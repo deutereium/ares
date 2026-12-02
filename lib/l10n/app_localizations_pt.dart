@@ -4484,7 +4484,7 @@ class AppLocalizationsPt extends AppLocalizations {
   String get ng_drop_files_to_attach => 'Solte ficheiros para anexar';
 
   @override
-  String get ng_folders_can_t_be_attached => 'Folders can\'t be attached';
+  String get ng_folders_can_t_be_attached => "Não é possível anexar pastas";
 
   @override
   String get ng_stop_dictation => 'Parar ditado';

@@ -1226,6 +1226,7 @@
   "ng_steer_or_queue_a_message": "Envía una indicación o pon un mensaje en cola",
   "ng_message_hermes": "Escribe a Hermes",
   "ng_attach": "Adjuntar",
+  "ng_folders_can_t_be_attached": "No se pueden adjuntar carpetas",
   "ng_drop_files_to_attach": "Suelta archivos para adjuntar",
   "ng_stop_dictation": "Detener dictado",
   "ng_dictate": "Dictar",

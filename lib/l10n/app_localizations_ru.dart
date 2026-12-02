@@ -4481,7 +4481,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get ng_drop_files_to_attach => 'Перетащите файлы, чтобы прикрепить';
 
   @override
-  String get ng_folders_can_t_be_attached => 'Folders can\'t be attached';
+  String get ng_folders_can_t_be_attached => "Папки нельзя прикрепить";
 
   @override
   String get ng_stop_dictation => 'Остановить диктовку';

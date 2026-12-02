@@ -4357,7 +4357,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get ng_drop_files_to_attach => 'ファイルをドロップして添付';
 
   @override
-  String get ng_folders_can_t_be_attached => 'Folders can\'t be attached';
+  String get ng_folders_can_t_be_attached => "フォルダーは添付できません";
 
   @override
   String get ng_stop_dictation => '音声入力を停止';
