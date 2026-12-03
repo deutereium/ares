@@ -870,12 +870,11 @@ packages:
     source: hosted
     version: "0.1.3"
   pdfium_flutter:
-    dependency: transitive
+    dependency: "direct overridden"
     description:
-      name: pdfium_flutter
-      sha256: "0c8b7d5d11d20a1486eade599648e907067568955bd14a1b06de076a968b60a1"
-      url: "https://pub.dev"
-    source: hosted
+      path: "third_party/pdfium_flutter"
+      relative: true
+    source: path
     version: "0.1.9"
   pdfrx:
     dependency: "direct main"

@@ -137,6 +137,19 @@ extracted source and duplicates them in the separately accessible source/relink
 ZIP materials. The APK retains the archive's `.tar.gz.bin` alias to preserve the
 original compressed bytes; remove only `.bin` after extracting it.
 
+## pdfium_flutter — vendored desktop FFI plugin
+
+Scope: `third_party/pdfium_flutter/`, copied from `pdfium_flutter 0.1.9` at
+<https://github.com/espresso3389/pdfrx/tree/master/packages/pdfium_flutter>.
+The Android and iOS platform sources were removed and `pubspec.yaml` was
+adjusted so the package resolves as a path dependency and **is not built into
+the Android application**. The desktop builds download prebuilt PDFium binaries
+at build time; they are not vendored here.
+
+Copyright (c) 2025 @espresso3389 (Takashi Kawasaki). Licence: MIT.
+Complete copyright, permission and warranty text: [pdfium_flutter/LICENSE](pdfium_flutter/LICENSE).
+Original: <https://github.com/espresso3389/pdfrx/blob/master/LICENSE>.
+
 ## Existing independent notices
 
 Cinzel remains under the SIL OFL 1.1 in [../assets/fonts/OFL.txt](../assets/fonts/OFL.txt).

@@ -49,6 +49,9 @@ jobs:
       - name: Install dependencies
         run: flutter pub get
 
+      - name: Drop pdfrx WebAssembly assets
+        run: dart run pdfrx:remove_wasm_modules
+
       - name: Build Linux release
         run: flutter build linux --release --dart-define=ARES_GIT_SHA=$(git rev-parse HEAD) --dart-define=ARES_AUTO_UPDATE=true
 

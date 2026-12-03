@@ -40,6 +40,9 @@ jobs:
       - name: Install dependencies
         run: flutter pub get
 
+      - name: Drop pdfrx WebAssembly assets
+        run: dart run pdfrx:remove_wasm_modules
+
       - name: Cache Gradle dependencies
         uses: actions/cache@v6
         with:

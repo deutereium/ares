@@ -68,6 +68,13 @@ dependencies:
   flutter_local_notifications: ^18.0.0
   cryptography: ^2.7.0
 
+dependency_overrides:
+  # Upstream pdfium_flutter bundles libpdfium.so for Android too, which the APK
+  # does not need (Android uses its own platform-channel renderer). The vendored
+  # copy supports desktop only.
+  pdfium_flutter:
+    path: third_party/pdfium_flutter
+
 dev_dependencies:
   flutter_test:
     sdk: flutter

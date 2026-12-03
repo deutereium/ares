@@ -62,6 +62,9 @@ jobs:
       - name: Install dependencies
         run: flutter pub get
 
+      - name: Drop pdfrx WebAssembly assets
+        run: dart run pdfrx:remove_wasm_modules
+
       - name: Make jni native build reproducible (deterministic build-id)
         run: |
           # GNU build-ids hash machine-local DWARF; drop them so the F-Droid
@@ -342,6 +345,8 @@ jobs:
             https://github.com/google/bundletool/releases/download/1.18.3/bundletool-all-1.18.3.jar
           printf '%s  %s\n' a099cfa1543f55593bc2ed16a70a7c67fe54b1747bb7301f37fdfd6d91028e29 "$RUNNER_TEMP/bundletool.jar" | sha256sum --check
           flutter pub get --enforce-lockfile
+      - name: Drop pdfrx WebAssembly assets
+        run: dart run pdfrx:remove_wasm_modules
       - name: Exercise cross-track and signature rejection controls before signing
         run: python3 -m unittest scripts.test_verify_play_bundle
       - name: Test the combined Play and parked policy
