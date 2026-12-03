@@ -130,6 +130,18 @@ final _ngShortAttachmentMarker = RegExp(
   caseSensitive: false,
   multiLine: true,
 );
+final _ngAttachedContextMarker = RegExp(
+  r'(?:^|\n)--- Attached Context ---\s*\n',
+  caseSensitive: false,
+);
+final _ngContextWarningsBlock = RegExp(
+  r'(?:^|\n)--- Context Warnings ---[\s\S]*$',
+  caseSensitive: false,
+);
+final _ngContextRef = RegExp(
+  r'@(?:file|folder|url|image|tool|terminal):\S+',
+  caseSensitive: false,
+);
 
 /// Strips the backend's attachment rewrite and memory-context injection from
 /// a stored user row, mirroring Desktop's `attachmentTolerantUserText`.
@@ -142,6 +154,22 @@ NgUserRewrite ngRewriteUserMessage(String text) {
     if (block.isNotEmpty) memories.add(block);
     return '\n';
   });
+  body = body.replaceAll(_ngContextWarningsBlock, '');
+  final attached = _ngAttachedContextMarker.firstMatch(body);
+  if (attached != null) {
+    final visible = body.substring(0, attached.start).trim();
+    final payload = body.substring(attached.end);
+    final refs = <String>{};
+    for (final match in _ngContextRef.allMatches(payload)) {
+      final ref = match.group(0);
+      if (ref != null) refs.add(ref);
+    }
+    final missing = refs.where((ref) => !visible.contains(ref));
+    body = [
+      if (missing.isNotEmpty) missing.join('\n'),
+      if (visible.isNotEmpty) visible,
+    ].join('\n\n');
+  }
   final images = <String>[];
   body = body.replaceAllMapped(_ngImageAttachedMarker, (match) {
     var path = match.group(1)?.trim() ?? '';

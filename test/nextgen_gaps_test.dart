@@ -91,6 +91,39 @@ void main() {
       expect(rewrite.body, 'hi');
       expect(rewrite.memory, 'note');
     });
+
+    test('attached-context payload stays out of the bubble', () {
+      final rewrite = ngRewriteUserMessage(
+        '@file:/home/serei/.hermes/attachments/shot.png\n\n'
+        'show me this\n\n'
+        '--- Attached Context ---\n\n'
+        '📎 @file:/home/serei/.hermes/attachments/shot.png '
+        '(image/png, 14.3 KB) — binary file, not inlined as text.\n',
+      );
+      final (body, files) = splitFileRefs(rewrite.body);
+      expect(body, 'show me this');
+      expect(body, isNot(contains('binary file')));
+      expect(files, ['shot.png']);
+    });
+
+    test('attached-context refs missing from the caption are hoisted', () {
+      final rewrite = ngRewriteUserMessage(
+        'have a look\n\n'
+        '--- Attached Context ---\n\n'
+        '📎 @file:/tmp/shot.png (image/png, 1 KB) — binary file, not inlined '
+        'as text.\n',
+      );
+      final (body, files) = splitFileRefs(rewrite.body);
+      expect(body, 'have a look');
+      expect(files, ['shot.png']);
+    });
+
+    test('trailing context warnings are stripped from the bubble', () {
+      final rewrite = ngRewriteUserMessage(
+        'do the thing\n\n--- Context Warnings ---\nsome warning',
+      );
+      expect(rewrite.body, 'do the thing');
+    });
   });
 
   group('notification taps', () {
