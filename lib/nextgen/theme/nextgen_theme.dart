@@ -292,7 +292,9 @@ class NgColors extends ThemeExtension<NgColors> {
     const warning = Color(0xFFF5A524);
     if (glass) {
       return NgColors(
-        background: const Color(0xFF08080A),
+        // A lifted charcoal keeps the frosted panes readable; AMOLED still
+        // gets true black when the user opts in.
+        background: pureBlack ? Colors.black : const Color(0xFF121214),
         surface: Colors.white.withValues(alpha: 0.014),
         surface2: Colors.white.withValues(alpha: 0.026),
         surface3: Colors.white.withValues(alpha: 0.040),

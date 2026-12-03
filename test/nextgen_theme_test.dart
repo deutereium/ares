@@ -58,10 +58,20 @@ void main() {
       style: NgStyle.glass,
     );
     expect(dark.glass, isTrue);
-    expect(dark.background, const Color(0xFF08080A));
+    expect(dark.background, const Color(0xFF121214));
     expect(dark.surface.a, lessThan(1));
     expect(dark.userBubble.a, lessThan(1));
     expect(dark.strokeStrong.a, greaterThan(dark.stroke.a));
+
+    final amoled = NgColors.build(
+      Brightness.dark,
+      NgAccent.blue,
+      true,
+      true,
+      style: NgStyle.glass,
+    );
+    expect(amoled.glass, isTrue);
+    expect(amoled.background, Colors.black);
 
     final graphite = NgColors.build(
       Brightness.dark,
