@@ -76,7 +76,7 @@
   "attachment_text_truncated": "Vorschau gekürzt. Die Datei speichern oder teilen, um sie vollständig zu lesen.",
   "attachment_text_unavailable": "Diese Datei konnte nicht als Text angezeigt werden. Die Originaldatei speichern oder teilen.",
   "attachment_pdf_failed": "Für diese PDF-Datei konnte keine Vorschau erstellt werden. Die Originaldatei speichern oder teilen.",
-  "attachment_pdf_unavailable": "PDF-Vorschauen sind unter Android verfügbar. Diese Datei kann weiterhin gespeichert oder geteilt werden.",
+  "attachment_pdf_unavailable": "PDF-Vorschauen sind auf dieser Plattform nicht verfügbar. Diese Datei kann weiterhin gespeichert oder geteilt werden.",
   "attachment_pdf_page": "Seite {page} von {total}",
   "attachment_previous_page": "Vorherige Seite",
   "attachment_next_page": "Nächste Seite",

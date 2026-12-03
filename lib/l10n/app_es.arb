@@ -76,7 +76,7 @@
   "attachment_text_truncated": "Vista previa recortada. Guarda o comparte el archivo para leerlo completo.",
   "attachment_text_unavailable": "No se pudo mostrar este archivo como texto. Guarda o comparte el archivo original.",
   "attachment_pdf_failed": "No se pudo mostrar la vista previa de este PDF. Guarda o comparte el archivo original.",
-  "attachment_pdf_unavailable": "Las vistas previas de PDF están disponibles en Android. Aún puedes guardar o compartir este archivo.",
+  "attachment_pdf_unavailable": "Las vistas previas de PDF no están disponibles en esta plataforma. Aún puedes guardar o compartir este archivo.",
   "attachment_pdf_page": "Página {page} de {total}",
   "attachment_previous_page": "Página anterior",
   "attachment_next_page": "Página siguiente",

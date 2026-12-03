@@ -294,7 +294,7 @@ class AppLocalizationsUk extends AppLocalizations {
 
   @override
   String get attachment_pdf_unavailable =>
-      'Попередній перегляд PDF доступний на Android. Ви можете зберегти цей файл або поділитися ним.';
+      'Попередній перегляд PDF недоступний на цій платформі. Ви можете зберегти цей файл або поділитися ним.';
 
   @override
   String attachment_pdf_page(int page, int total) {

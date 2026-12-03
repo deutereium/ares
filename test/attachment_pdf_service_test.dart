@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart'
+    show TargetPlatform, debugDefaultTargetPlatformOverride;
 import 'package:flutter/services.dart' show MethodCall;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hermes_android/core/services/attachment_pdf_service.dart';
@@ -126,5 +128,28 @@ void main() {
     await expectLater(document.render(2), throwsStateError);
     expect(calls.where((call) => call.method == 'render'), isEmpty);
     await document.close();
+  });
+
+  group('attachmentPdfPreviewSupported', () {
+    tearDown(() => debugDefaultTargetPlatformOverride = null);
+
+    for (final platform in [
+      TargetPlatform.android,
+      TargetPlatform.linux,
+      TargetPlatform.macOS,
+      TargetPlatform.windows,
+    ]) {
+      test('supports $platform', () {
+        debugDefaultTargetPlatformOverride = platform;
+        expect(attachmentPdfPreviewSupported, isTrue);
+      });
+    }
+
+    for (final platform in [TargetPlatform.iOS, TargetPlatform.fuchsia]) {
+      test('does not support $platform', () {
+        debugDefaultTargetPlatformOverride = platform;
+        expect(attachmentPdfPreviewSupported, isFalse);
+      });
+    }
   });
 }

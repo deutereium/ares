@@ -78,7 +78,7 @@
   "attachment_text_truncated": "预览内容已截短。请保存或分享文件以阅读完整内容。",
   "attachment_text_unavailable": "无法将此文件显示为文本。请保存或分享原始文件。",
   "attachment_pdf_failed": "无法预览此 PDF。请保存或分享原始文件。",
-  "attachment_pdf_unavailable": "PDF 预览仅在 Android 上可用。您仍可保存或分享此文件。",
+  "attachment_pdf_unavailable": "PDF 预览在此平台上不可用。您仍可保存或分享此文件。",
   "attachment_pdf_page": "第 {page} 页，共 {total} 页",
   "attachment_previous_page": "上一页",
   "attachment_next_page": "下一页",

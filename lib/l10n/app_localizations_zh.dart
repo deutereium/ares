@@ -270,7 +270,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get attachment_pdf_failed => '无法预览此 PDF。请保存或分享原始文件。';
 
   @override
-  String get attachment_pdf_unavailable => 'PDF 预览仅在 Android 上可用。您仍可保存或分享此文件。';
+  String get attachment_pdf_unavailable => 'PDF 预览在此平台上不可用。您仍可保存或分享此文件。';
 
   @override
   String attachment_pdf_page(int page, int total) {
@@ -6392,7 +6392,7 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
   String get attachment_pdf_failed => '无法预览此 PDF。请保存或分享原始文件。';
 
   @override
-  String get attachment_pdf_unavailable => 'PDF 预览仅在 Android 上可用。您仍可保存或分享此文件。';
+  String get attachment_pdf_unavailable => 'PDF 预览在此平台上不可用。您仍可保存或分享此文件。';
 
   @override
   String attachment_pdf_page(int page, int total) {

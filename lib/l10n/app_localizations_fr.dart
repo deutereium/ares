@@ -294,7 +294,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get attachment_pdf_unavailable =>
-      'Les aperçus PDF sont disponibles sur Android. Vous pouvez toujours enregistrer ou partager ce fichier.';
+      'Les aperçus PDF ne sont pas disponibles sur cette plateforme. Vous pouvez toujours enregistrer ou partager ce fichier.';
 
   @override
   String attachment_pdf_page(int page, int total) {

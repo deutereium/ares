@@ -295,7 +295,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get attachment_pdf_unavailable =>
-      'Предпросмотр PDF доступен на Android. Этот файл по-прежнему можно сохранить или отправить.';
+      'Предпросмотр PDF недоступен на этой платформе. Этот файл по-прежнему можно сохранить или отправить.';
 
   @override
   String attachment_pdf_page(int page, int total) {

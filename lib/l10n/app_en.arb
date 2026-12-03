@@ -128,7 +128,7 @@
   "attachment_text_truncated": "Preview shortened. Save or share the file to read all of it.",
   "attachment_text_unavailable": "This file could not be displayed as text. Save or share the original file.",
   "attachment_pdf_failed": "This PDF could not be previewed. Save or share the original file.",
-  "attachment_pdf_unavailable": "PDF previews are available on Android. You can still save or share this file.",
+  "attachment_pdf_unavailable": "PDF previews are not available on this platform. You can still save or share this file.",
   "attachment_pdf_page": "Page {page} of {total}",
   "attachment_previous_page": "Previous page",
   "attachment_next_page": "Next page",

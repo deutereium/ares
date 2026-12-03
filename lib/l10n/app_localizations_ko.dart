@@ -285,7 +285,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get attachment_pdf_unavailable =>
-      'PDF 미리 보기는 Android에서 사용할 수 있습니다. 이 파일은 저장하거나 공유할 수 있습니다.';
+      'PDF 미리 보기는 이 플랫폼에서 사용할 수 없습니다. 이 파일은 저장하거나 공유할 수 있습니다.';
 
   @override
   String attachment_pdf_page(int page, int total) {

@@ -593,7 +593,7 @@ abstract class AppLocalizations {
   /// No description provided for @attachment_pdf_unavailable.
   ///
   /// In en, this message translates to:
-  /// **'PDF previews are available on Android. You can still save or share this file.'**
+  /// **'PDF previews are not available on this platform. You can still save or share this file.'**
   String get attachment_pdf_unavailable;
 
   /// No description provided for @attachment_pdf_page.

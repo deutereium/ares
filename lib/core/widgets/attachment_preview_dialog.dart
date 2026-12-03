@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart'
-    show defaultTargetPlatform, kIsWeb, TargetPlatform;
+    show defaultTargetPlatform, TargetPlatform;
 import 'package:flutter/material.dart';
 import 'package:hermes_android/core/l10n/l10n.dart';
 
@@ -299,7 +299,7 @@ class AttachmentPreviewDialog extends StatelessWidget {
       );
     }
     if (extension == 'pdf') {
-      if (defaultTargetPlatform != TargetPlatform.android || kIsWeb) {
+      if (!attachmentPdfPreviewSupported) {
         return _AttachmentInfo(
           message: context.l10n.attachment_pdf_unavailable,
         );
@@ -412,7 +412,9 @@ class _AttachmentPdfPreviewState extends State<_AttachmentPdfPreview> {
   Future<void> _open() async {
     final generation = _generation;
     try {
-      final document = await AttachmentPdfDocument.open(widget.bytes);
+      final document = defaultTargetPlatform == TargetPlatform.android
+          ? await AttachmentPdfDocument.open(widget.bytes)
+          : await AttachmentPdfDocument.openDesktop(widget.bytes);
       if (!mounted || generation != _generation) {
         await _close(document);
         return;

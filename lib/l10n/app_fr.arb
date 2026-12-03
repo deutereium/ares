@@ -76,7 +76,7 @@
   "attachment_text_truncated": "Aperçu raccourci. Enregistrez ou partagez le fichier pour le lire en entier.",
   "attachment_text_unavailable": "Impossible d’afficher ce fichier sous forme de texte. Enregistrez ou partagez le fichier original.",
   "attachment_pdf_failed": "Impossible d’afficher un aperçu de ce PDF. Enregistrez ou partagez le fichier original.",
-  "attachment_pdf_unavailable": "Les aperçus PDF sont disponibles sur Android. Vous pouvez toujours enregistrer ou partager ce fichier.",
+  "attachment_pdf_unavailable": "Les aperçus PDF ne sont pas disponibles sur cette plateforme. Vous pouvez toujours enregistrer ou partager ce fichier.",
   "attachment_pdf_page": "Page {page} sur {total}",
   "attachment_previous_page": "Page précédente",
   "attachment_next_page": "Page suivante",

@@ -76,7 +76,7 @@
   "attachment_text_truncated": "プレビューを短縮しました。全文を読むにはファイルを保存または共有してください。",
   "attachment_text_unavailable": "このファイルをテキストとして表示できませんでした。元のファイルを保存または共有してください。",
   "attachment_pdf_failed": "このPDFをプレビューできませんでした。元のファイルを保存または共有してください。",
-  "attachment_pdf_unavailable": "PDFのプレビューはAndroidで利用できます。このファイルは保存または共有できます。",
+  "attachment_pdf_unavailable": "PDFのプレビューはこのプラットフォームでは利用できません。このファイルは保存または共有できます。",
   "attachment_pdf_page": "{total}ページ中{page}ページ",
   "attachment_previous_page": "前のページ",
   "attachment_next_page": "次のページ",

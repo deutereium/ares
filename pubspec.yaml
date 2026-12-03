@@ -22,6 +22,8 @@ dependencies:
   # Offline, bounded Office document previews (also used transitively by image).
   archive: 4.0.9
   xml: 6.6.1
+  # Native PDF rendering for desktop previews; Android uses the platform channel.
+  pdfrx: 2.2.24
 
   # State management
   flutter_riverpod: ^3.5.0

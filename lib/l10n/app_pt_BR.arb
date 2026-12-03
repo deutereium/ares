@@ -78,7 +78,7 @@
   "attachment_text_truncated": "Prévia abreviada. Salve ou compartilhe o arquivo para ler todo o conteúdo.",
   "attachment_text_unavailable": "Não foi possível exibir este arquivo como texto. Salve ou compartilhe o arquivo original.",
   "attachment_pdf_failed": "Não foi possível visualizar este PDF. Salve ou compartilhe o arquivo original.",
-  "attachment_pdf_unavailable": "A prévia de PDF está disponível no Android. Você ainda pode salvar ou compartilhar este arquivo.",
+  "attachment_pdf_unavailable": "A prévia de PDF não está disponível nesta plataforma. Você ainda pode salvar ou compartilhar este arquivo.",
   "attachment_pdf_page": "Página {page} de {total}",
   "attachment_previous_page": "Página anterior",
   "attachment_next_page": "Próxima página",

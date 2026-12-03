@@ -293,7 +293,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get attachment_pdf_unavailable =>
-      'Las vistas previas de PDF están disponibles en Android. Aún puedes guardar o compartir este archivo.';
+      'Las vistas previas de PDF no están disponibles en esta plataforma. Aún puedes guardar o compartir este archivo.';
 
   @override
   String attachment_pdf_page(int page, int total) {

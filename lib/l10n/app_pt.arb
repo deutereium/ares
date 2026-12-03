@@ -76,7 +76,7 @@
   "attachment_text_truncated": "Pré-visualização abreviada. Guarde ou partilhe o ficheiro para o ler na íntegra.",
   "attachment_text_unavailable": "Não foi possível apresentar este ficheiro como texto. Guarde ou partilhe o ficheiro original.",
   "attachment_pdf_failed": "Não foi possível pré-visualizar este PDF. Guarde ou partilhe o ficheiro original.",
-  "attachment_pdf_unavailable": "A pré-visualização de PDF está disponível no Android. Pode guardar ou partilhar este ficheiro.",
+  "attachment_pdf_unavailable": "A pré-visualização de PDF não está disponível nesta plataforma. Pode guardar ou partilhar este ficheiro.",
   "attachment_pdf_page": "Página {page} de {total}",
   "attachment_previous_page": "Página anterior",
   "attachment_next_page": "Página seguinte",
