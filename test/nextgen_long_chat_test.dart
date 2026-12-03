@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_markdown/flutter_markdown.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -44,6 +45,7 @@ class _PagedApi extends DashboardApiClient {
     int offset = 0,
     bool latest = false,
     String? profile,
+    bool includeCompacted = false,
   }) async {
     calls.add((limit, offset));
     final end = (rows.length - offset).clamp(0, rows.length);
@@ -67,6 +69,7 @@ class _HeldPagedApi extends _PagedApi {
     int offset = 0,
     bool latest = false,
     String? profile,
+    bool includeCompacted = false,
   }) async {
     final gate = gates[calls.length];
     if (gate != null) await gate.future;
@@ -76,6 +79,7 @@ class _HeldPagedApi extends _PagedApi {
       offset: offset,
       latest: latest,
       profile: profile,
+      includeCompacted: includeCompacted,
     );
   }
 }
@@ -427,6 +431,70 @@ void main() {
       for (final widget in after) {
         expect(first.any((w) => identical(w, widget)), isTrue);
       }
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    testWidgets('a wheel over the empty gutter scrolls the transcript', (
+      tester,
+    ) async {
+      api = _PagedApi(gateway.dashboard, _turns(40, toolChars: 100));
+      gateway.api = api;
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+      final rows = api.rows;
+      chat.debugApplyHistory(
+        rows.sublist(rows.length - ngHistoryPage),
+        pageLimit: ngHistoryPage,
+      );
+      // Wider than the 920px transcript column so there is a gutter to aim at.
+      tester.view.physicalSize = const Size(1400, 1000);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          theme: nextGenTheme(Brightness.light, NextGenLook.instance),
+          home: NgScope(
+            connManager: ConnectionManager(prefs),
+            gateway: gateway,
+            connections: [gateway.connection],
+            switchTo: (_) async {},
+            addGateway: () async {},
+            signOut: (_) async {},
+            reload: () async {},
+            signInAgain: () async {},
+            child: Scaffold(
+              body: NgChatView(
+                chat: chat,
+                onOpenSidebar: () {},
+                onNewChat: () {},
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 300));
+      final position = tester
+          .state<ScrollableState>(
+            find.descendant(
+              of: find.byKey(const ValueKey('ng-transcript')),
+              matching: find.byType(Scrollable),
+            ),
+          )
+          .position;
+      final before = position.pixels;
+      // x = 10 sits in the 240px gutter left of the centred transcript.
+      await tester.sendEventToBinding(
+        const PointerScrollEvent(
+          position: Offset(10, 400),
+          scrollDelta: Offset(0, -120),
+        ),
+      );
+      await tester.pump();
+      expect(position.pixels, greaterThan(before));
+
       await tester.pumpWidget(const SizedBox());
     });
 
@@ -824,6 +892,28 @@ void main() {
         dash.lastQuery!['inline_images'],
         'false',
         reason: 'stored data-URI images must not cross the wire to NextGen',
+      );
+    });
+
+    test('transcript pages opt back into compacted rows on demand', () async {
+      final dash = _CapturingDashboard();
+      final api = DashboardApiClient.withDashboard(dash);
+      await api.getMessagesBytes('s1', limit: 60, latest: true);
+      expect(
+        dash.lastQuery!.containsKey('include_compacted'),
+        isFalse,
+        reason: 'callers that want the live context keep the compacted view',
+      );
+      await api.getMessagesBytes(
+        's1',
+        limit: 60,
+        latest: true,
+        includeCompacted: true,
+      );
+      expect(
+        dash.lastQuery!['include_compacted'],
+        'true',
+        reason: 'the paged transcript must reach rows behind a summary',
       );
     });
   });

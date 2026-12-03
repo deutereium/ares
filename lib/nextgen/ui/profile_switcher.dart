@@ -297,11 +297,26 @@ Future<({String? profile})?> showNgNewChatProfilePicker(
   // refreshes them without leaving the first frame label-less.
   final cachedMeta = _cachedNgProfileMeta(scope);
   final searchController = TextEditingController();
+  final searchFocus = FocusNode();
   var query = '';
+  // Spotlight-style: the first card still in view after the query, so Enter
+  // launches it without reaching for the mouse. Filled in by the list builder.
+  String? firstMatch;
+  var focusScheduled = false;
   final chosen = await showNgSheet<String>(
     context,
     builder: (ctx) {
       final c = NgColors.of(ctx);
+      // Ctrl/Cmd+T opens straight into search; focus the field once so typing
+      // lands in it even while the route is still transitioning.
+      if (!focusScheduled) {
+        focusScheduled = true;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (searchFocus.context != null && !searchFocus.hasFocus) {
+            searchFocus.requestFocus();
+          }
+        });
+      }
       Widget card({
         required String key,
         required String label,
@@ -452,7 +467,14 @@ Future<({String? profile})?> showNgNewChatProfilePicker(
                 child: TextField(
                   key: const ValueKey('ng-new-chat-profile-search'),
                   controller: searchController,
+                  focusNode: searchFocus,
+                  autofocus: true,
+                  textInputAction: TextInputAction.go,
                   onChanged: (v) => setSheetState(() => query = v),
+                  onSubmitted: (_) {
+                    final pick = firstMatch;
+                    if (pick != null) Navigator.of(ctx).pop(pick);
+                  },
                   decoration: InputDecoration(
                     isDense: true,
                     filled: true,
@@ -519,6 +541,21 @@ Future<({String? profile})?> showNgNewChatProfilePicker(
                           ),
                     ];
 
+                    // Enter launches the card the list would show first,
+                    // matching the filtered order above.
+                    String? next;
+                    if (matches(ownName, ownLabel, ownDescription)) {
+                      next = _ownProfile;
+                    } else {
+                      for (final name in others) {
+                        if (matches(name, labelFor(name), found[name] ?? '')) {
+                          next = name;
+                          break;
+                        }
+                      }
+                    }
+                    firstMatch = next;
+
                     return ListView(
                       shrinkWrap: true,
                       padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
@@ -546,6 +583,7 @@ Future<({String? profile})?> showNgNewChatProfilePicker(
     },
   );
   searchController.dispose();
+  searchFocus.dispose();
   if (!context.mounted || chosen == null) return null;
   return (profile: chosen == _ownProfile ? null : chosen);
 }

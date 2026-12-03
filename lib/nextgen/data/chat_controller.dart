@@ -832,6 +832,9 @@ class NgChatController extends ChangeNotifier {
       offset: offset,
       latest: true,
       profile: sessionProfile,
+      // The transcript is history, not the live context: include rows that
+      // compaction has moved behind the summary so Load more can reach them.
+      includeCompacted: true,
     ),
   );
   String? historyError;

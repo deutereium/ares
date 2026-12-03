@@ -614,6 +614,7 @@ class DashboardApiClient extends ApiClient {
     int offset = 0,
     bool latest = false,
     String? profile,
+    bool includeCompacted = false,
   }) async {
     final res = await dashboard.apiRequest(
       'GET',
@@ -628,6 +629,10 @@ class DashboardApiClient extends ApiClient {
         if (latest || limit == null) 'order': 'latest',
         // History never draws inline images; skip multi-MB data URIs.
         'inline_images': 'false',
+        // Compaction hides older rows from the default transcript. The chat
+        // view still pages through them, so it must opt back in or a compacted
+        // session looks empty with nothing older to load.
+        if (includeCompacted) 'include_compacted': 'true',
       },
       timeout: ApiClient.requestTimeout,
     );

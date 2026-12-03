@@ -118,6 +118,7 @@ class _HistoryApi extends DashboardApiClient {
     int offset = 0,
     bool latest = false,
     String? profile,
+    bool includeCompacted = false,
   }) async {
     reads.add((id: sessionId, profile: profile));
     return Uint8List.fromList(utf8.encode(jsonEncode({'messages': rows})));

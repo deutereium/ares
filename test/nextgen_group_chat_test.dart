@@ -62,6 +62,7 @@ class _Api extends DashboardApiClient {
     int offset = 0,
     bool latest = false,
     String? profile,
+    bool includeCompacted = false,
   }) async =>
       Uint8List.fromList(
         utf8.encode(jsonEncode({'messages': rows})),

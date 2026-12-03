@@ -84,6 +84,7 @@ class _HistoryApi extends DashboardApiClient {
     int offset = 0,
     bool latest = false,
     String? profile,
+    bool includeCompacted = false,
   }) async {
     order.add('history');
     return Uint8List.fromList(
