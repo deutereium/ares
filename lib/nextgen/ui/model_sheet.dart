@@ -16,12 +16,12 @@ import '../nextgen_l10n.dart';
 /// The gateway's model inventory changes rarely, so keep the last answer on
 /// disk: the sheet shows the previous list while it refreshes. `prefs` is
 /// already an in-memory cache, so reads are synchronous.
-String _modelOptionsKey(NgScope scope) =>
+String _modelOptionsKey(NgScope scope, String? profile) =>
     'nextgen_model_options.${scope.connection.id}.'
-    '${scope.gateway.url.display}';
+    '${profile ?? ''}.${scope.gateway.url.display}';
 
-Map<String, dynamic>? _cachedModelOptions(NgScope scope) {
-  final raw = scope.prefs.getString(_modelOptionsKey(scope));
+Map<String, dynamic>? _cachedModelOptions(NgScope scope, String? profile) {
+  final raw = scope.prefs.getString(_modelOptionsKey(scope, profile));
   if (raw == null || raw.isEmpty) return null;
   try {
     final decoded = jsonDecode(raw);
@@ -32,8 +32,14 @@ Map<String, dynamic>? _cachedModelOptions(NgScope scope) {
   return null;
 }
 
-void _rememberModelOptions(NgScope scope, Map<String, dynamic> data) {
-  unawaited(scope.prefs.setString(_modelOptionsKey(scope), jsonEncode(data)));
+void _rememberModelOptions(
+  NgScope scope,
+  String? profile,
+  Map<String, dynamic> data,
+) {
+  unawaited(
+    scope.prefs.setString(_modelOptionsKey(scope, profile), jsonEncode(data)),
+  );
 }
 
 /// Reasoning levels, weakest first, as `config.set reasoning` takes them.
@@ -130,6 +136,7 @@ class _ModelSheetState extends State<_ModelSheet> {
   String? _providerFilter;
   bool _switching = false;
   bool _readCache = false;
+  String? _profile;
 
   @override
   void initState() {
@@ -142,16 +149,21 @@ class _ModelSheetState extends State<_ModelSheet> {
     super.didChangeDependencies();
     if (_readCache) return;
     _readCache = true;
-    final cached = _cachedModelOptions(NgScope.of(context));
+    final scope = NgScope.of(context);
+    _profile = widget.chat.sessionProfile ?? scope.gateway.profile;
+    final cached = _cachedModelOptions(scope, _profile);
     if (cached != null) _providers = parseModelOptions(cached);
   }
 
   Future<void> _load() async {
     final scope = NgScope.of(context);
+    final profile = _profile ?? scope.gateway.profile;
     try {
-      final data = await scope.gateway.dashboard.getModelOptions();
+      final data = await scope.gateway
+          .dashboardFor(widget.chat.sessionProfile)
+          .getModelOptions();
       if (!mounted) return;
-      _rememberModelOptions(scope, data);
+      _rememberModelOptions(scope, profile, data);
       setState(() {
         _providers = parseModelOptions(data);
         _error = null;
@@ -312,7 +324,9 @@ class _ModelSheetState extends State<_ModelSheet> {
                   MaterialPageRoute<void>(
                     builder: (_) => NgModelsPage(
                       connection: scope.connection,
-                      client: scope.gateway.dashboard,
+                      client: scope.gateway.dashboardFor(
+                        widget.chat.sessionProfile,
+                      ),
                     ),
                   ),
                 );

@@ -90,6 +90,7 @@ class NextGenGateway extends ChangeNotifier {
   final SavedConnection connection;
   final GatewayUrl url;
   final DashboardClient dashboard;
+  final Map<String, DashboardClient> _profileDashboards = {};
 
   /// Session/history REST surface (dashboard-backed for single sign-in).
   /// Assignable so tests can serve history pages.
@@ -99,6 +100,21 @@ class NextGenGateway extends ChangeNotifier {
   String? get profile {
     final p = connection.gatewayProfile?.trim();
     return p == null || p.isEmpty ? null : p;
+  }
+
+  /// The dashboard client for [profile], or this connection's own when the
+  /// chat does not name another one. Model routes read `profiles/<name>`'s
+  /// config, so a chat on a bot's or another profile's session must not use
+  /// the connection-wide client.
+  DashboardClient dashboardFor(String? profile) {
+    final p = profile?.trim();
+    if (p == null || p.isEmpty || p == this.profile) return dashboard;
+    return _profileDashboards.putIfAbsent(
+      p,
+      () => DashboardClient.fromConnection(
+        connection.copyWith(gatewayProfile: p),
+      ),
+    );
   }
 
   NgConnectionState _state = const NgConnectionState(NgConnectionPhase.idle);
@@ -653,6 +669,10 @@ class NextGenGateway extends ChangeNotifier {
     _withdrawn.close();
     api.close();
     dashboard.close();
+    for (final client in _profileDashboards.values) {
+      client.close();
+    }
+    _profileDashboards.clear();
     super.dispose();
   }
 }

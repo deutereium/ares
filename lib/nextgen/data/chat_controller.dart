@@ -967,7 +967,7 @@ class NgChatController extends ChangeNotifier {
 
   Future<void> _ensureInfo() async {
     try {
-      final info = await gateway.dashboard.getModelInfo();
+      final info = await gateway.dashboardFor(sessionProfile).getModelInfo();
       model ??= info['model']?.toString();
       provider ??= info['provider']?.toString();
       _changed();
