@@ -174,14 +174,13 @@ class NgCard extends StatelessWidget {
             color: color,
             gradient: color == null
                 ? LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
                     colors: [c.glassTop, c.glassBottom],
                   )
                 : null,
-            border: Border.fromBorderSide(
-              BorderSide(color: borderColor ?? c.strokeStrong),
-            ),
+            borderRadius: radius,
+            border: Border.all(color: borderColor ?? c.strokeStrong),
           ),
           child: Material(
             color: Colors.transparent,
