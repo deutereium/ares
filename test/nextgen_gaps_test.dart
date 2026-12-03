@@ -61,6 +61,36 @@ void main() {
       expect(body, 'Email me at a@file:x');
       expect(files, isEmpty);
     });
+
+    test('memory context and image rewrite markers are lifted off', () {
+      final rewrite = ngRewriteUserMessage(
+        'show the gpio page\n\n'
+        '[Image attached at: /tmp/gpio.png]\n'
+        '[screenshot]\n\n'
+        '<memory-context>\n'
+        '[System note: recalled]\n'
+        '## OpenViking Context\n'
+        '</memory-context>',
+      );
+      expect(rewrite.body, 'show the gpio page');
+      expect(rewrite.files, ['gpio.png']);
+      expect(rewrite.memory, contains('OpenViking Context'));
+      expect(rewrite.memory, isNot(contains('memory-context')));
+    });
+
+    test('an unterminated memory block is still lifted', () {
+      final rewrite = ngRewriteUserMessage('hi\n<memory-context>\nnote');
+      expect(rewrite.body, 'hi');
+      expect(rewrite.memory, 'note');
+    });
+
+    test('the underscore memory tag variant is lifted too', () {
+      final rewrite = ngRewriteUserMessage(
+        'hi\n<memory_context>\nnote\n</memory_context>',
+      );
+      expect(rewrite.body, 'hi');
+      expect(rewrite.memory, 'note');
+    });
   });
 
   group('notification taps', () {
@@ -387,6 +417,30 @@ void main() {
       ]);
       expect(chat.items.whereType<NgSystemItem>(), isEmpty);
       expect(chat.items.whereType<NgUserItem>(), isNotEmpty);
+    });
+
+    test('a stored prompt shows a clean bubble and a memory card', () {
+      chat.debugApplyHistory([
+        {
+          'role': 'user',
+          'content':
+              'show the gpio page\n\n'
+              '[Image attached at: /tmp/gpio.png]\n'
+              '[screenshot]\n\n'
+              '<memory-context>\n'
+              '[System note: recalled]\n'
+              '## OpenViking Context\n'
+              '</memory-context>',
+        },
+      ]);
+      final user = chat.items.whereType<NgUserItem>().single;
+      expect(user.text, 'show the gpio page');
+      expect(user.files, ['gpio.png']);
+      final card = chat.items.whereType<NgSystemItem>().single;
+      expect(card.kind, NgSystemKind.memory);
+      expect(card.expanded, isFalse);
+      expect(card.body, contains('OpenViking Context'));
+      expect(chat.items[1], same(card));
     });
 
     test('a long live notice collapses, a short one stays a line', () async {

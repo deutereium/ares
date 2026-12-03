@@ -1941,6 +1941,7 @@ class _SystemCardState extends State<_SystemCard> {
       ),
       NgSystemKind.note => (Icons.info_outline, ngL.ng_system_message),
       NgSystemKind.summary => (Icons.summarize_outlined, ngL.ng_summary),
+      NgSystemKind.memory => (Icons.memory, ngL.ng_memory),
     };
     final tint = item.hasIssues ? c.warning : c.text3;
     final preview = item.preview;

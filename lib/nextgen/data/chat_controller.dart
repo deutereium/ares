@@ -112,6 +112,61 @@ String ngSafeUploadName(String name) {
   return device ? '_$cleaned' : cleaned;
 }
 
+/// A stored user prompt after the gateway's rewrite: the caption the bubble
+/// shows, the image attachment names it references, and any injected
+/// `<memory-context>` block lifted out for a notice card.
+typedef NgUserRewrite = ({String body, List<String> files, String? memory});
+
+final _ngMemoryContextBlock = RegExp(
+  r'<memory[-_]context>([\s\S]*?)(?:</memory[-_]context>|$)',
+  caseSensitive: false,
+);
+final _ngImageAttachedMarker = RegExp(
+  r'\[Image attached(?:\s+at)?:\s*([^\]\r\n]+)\]',
+  caseSensitive: false,
+);
+final _ngShortAttachmentMarker = RegExp(
+  r'^\s*\[(?:screenshot|image|attachment|file)\]\s*$',
+  caseSensitive: false,
+  multiLine: true,
+);
+
+/// Strips the backend's attachment rewrite and memory-context injection from
+/// a stored user row, mirroring Desktop's `attachmentTolerantUserText`.
+/// Image path markers become attachment names; the memory block is kept
+/// whole so the transcript can show it as a collapsed notice.
+NgUserRewrite ngRewriteUserMessage(String text) {
+  final memories = <String>[];
+  var body = text.replaceAllMapped(_ngMemoryContextBlock, (match) {
+    final block = match.group(1)?.trim() ?? '';
+    if (block.isNotEmpty) memories.add(block);
+    return '\n';
+  });
+  final images = <String>[];
+  body = body.replaceAllMapped(_ngImageAttachedMarker, (match) {
+    var path = match.group(1)?.trim() ?? '';
+    if (path.length > 1) {
+      final first = path[0];
+      final last = path[path.length - 1];
+      if ((first == '`' && last == '`') ||
+          (first == '"' && last == '"') ||
+          (first == "'" && last == "'")) {
+        path = path.substring(1, path.length - 1);
+      }
+    }
+    final name = path.split(RegExp(r'[/\\]')).last;
+    if (name.isNotEmpty) images.add(name);
+    return '';
+  });
+  body = body.replaceAll(_ngShortAttachmentMarker, '');
+  body = body.replaceAll(RegExp(r'\n{3,}'), '\n\n').trim();
+  return (
+    body: body,
+    files: images,
+    memory: memories.isEmpty ? null : memories.join('\n\n'),
+  );
+}
+
 /// Separates a prompt's `@file:` attachment lines from its text.
 (String, List<String>) splitFileRefs(String text) {
   final files = <String>[];
@@ -371,7 +426,7 @@ NgReviewItem? ngReviewItemFor(String key, String text, {DateTime? time}) {
 }
 
 /// What a collapsed system card is about.
-enum NgSystemKind { task, process, note, summary }
+enum NgSystemKind { task, process, note, summary, memory }
 
 /// Background results and runtime notices the agent receives as messages:
 /// a finished background process, a delegated-task batch, a model fallback.
@@ -1390,16 +1445,26 @@ class NgChatController extends ChangeNotifier {
             if (_ngInflightRestatement.hasMatch(split.$2.trimLeft())) {
               continue;
             }
-            final (body, files) = splitFileRefs(split.$2);
+            final rewrite = ngRewriteUserMessage(split.$2);
+            final (body, files) = splitFileRefs(rewrite.body);
             items.add(
               NgUserItem(
                 _key('u'),
                 body,
                 time: _time(m['timestamp']),
-                files: files,
+                files: [...files, ...rewrite.files],
                 storedRowId: _rowId(m['id']),
               ),
             );
+            if (rewrite.memory != null) {
+              items.add(
+                NgSystemItem(
+                  _key('s'),
+                  kind: NgSystemKind.memory,
+                  body: rewrite.memory!,
+                )..time = _time(m['timestamp']),
+              );
+            }
           } else {
             reply = NgAssistantItem(
               _key('a'),
@@ -1423,17 +1488,27 @@ class NgChatController extends ChangeNotifier {
         if (text.startsWith('[System:')) continue;
         reply?.open = false;
         reply = null;
-        final (body, files) = splitFileRefs(text);
+        final rewrite = ngRewriteUserMessage(text);
+        final (body, files) = splitFileRefs(rewrite.body);
         items.add(
           NgUserItem(
             _key('u'),
             body,
             time: _time(m['timestamp']),
             steered: displayKind == 'steer',
-            files: files,
+            files: [...files, ...rewrite.files],
             storedRowId: _rowId(m['id']),
           ),
         );
+        if (rewrite.memory != null) {
+          items.add(
+            NgSystemItem(
+              _key('s'),
+              kind: NgSystemKind.memory,
+              body: rewrite.memory!,
+            )..time = _time(m['timestamp']),
+          );
+        }
       } else if (role == 'assistant') {
         reply ??= () {
           final r = NgAssistantItem(_key('a'), open: false);
