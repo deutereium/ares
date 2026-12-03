@@ -122,6 +122,18 @@ class _NgChatViewState extends State<NgChatView> {
   final _bottomPanelKey = GlobalKey();
   double _bottomInset = 0;
 
+  /// Streamed reply text only rebuilds the transcript. The page around it
+  /// (app bar, dock, composer) refreshes through [setState] when something it
+  /// shows changes, which is rare during a turn.
+  final ValueNotifier<int> _transcriptTick = ValueNotifier<int>(0);
+  Object? _shellState;
+
+  /// Rows unchanged since the last build keep their widget instance, so
+  /// Flutter skips rebuilding their subtrees while one reply streams.
+  final Map<String, Widget> _rowCache = {};
+  final Map<String, Object> _rowSignatures = {};
+  Object? _rowLook;
+
   void _syncBottomInset() {
     final box =
         _bottomPanelKey.currentContext?.findRenderObject() as RenderBox?;
@@ -184,6 +196,10 @@ class _NgChatViewState extends State<NgChatView> {
       chat.addListener(_onChat);
       _gatewayUp = chat.gateway.state.isConnected;
       chat.gateway.addListener(_onGateway);
+      _shellState = null;
+      _rowLook = null;
+      _rowCache.clear();
+      _rowSignatures.clear();
       // A reply being read belongs to the chat we left.
       unawaited(_readAloud.stop());
     }
@@ -209,7 +225,65 @@ class _NgChatViewState extends State<NgChatView> {
     if (reading != null && !chat.items.any((item) => item.key == reading)) {
       unawaited(_readAloud.stop());
     }
-    setState(() {});
+    final shell = _shellStateSignature();
+    if (shell != _shellState) {
+      _shellState = shell;
+      setState(() {});
+    } else {
+      // Only the transcript changed: rebuild it without the app bar, dock
+      // and composer above it.
+      _transcriptTick.value++;
+    }
+  }
+
+  /// What the page around the transcript shows. Reply text, tool progress
+  /// and thinking frames are deliberately absent: those rebuild the
+  /// transcript alone, through [_transcriptTick].
+  Object _shellStateSignature() => Object.hash(
+    chat.items,
+    chat.items.length,
+    chat.title,
+    chat.isNew,
+    chat.request,
+    chat.queued,
+    chat.queued.length,
+    chat.usage,
+    chat.error,
+    chat.resumeError,
+    chat.running,
+    chat.model,
+    chat.reasoningEffort,
+    chat.control,
+    chat.todos,
+    chat.todosLive,
+    _subagentSignature(),
+    chat.storedId,
+    chat.sessionProfile,
+    chat.identity,
+  );
+
+  /// Subagents mutate in place, so their live fields are folded here rather
+  /// than trusting the list identity.
+  Object _subagentSignature() {
+    var hash = 0;
+    for (final agent in chat.subagents) {
+      hash = Object.hash(
+        hash,
+        agent.id,
+        agent.parentId,
+        agent.goal,
+        agent.status,
+        agent.taskIndex,
+        agent.model,
+        agent.toolCount,
+        agent.activity.length,
+        agent.thinking,
+        agent.summary,
+        agent.durationSeconds,
+        agent.finishedAt,
+      );
+    }
+    return hash;
   }
 
   void _onGateway() {
@@ -257,6 +331,7 @@ class _NgChatViewState extends State<NgChatView> {
     _readAloud.removeListener(_onReadAloud);
     _readAloud.dispose();
     _ticker?.cancel();
+    _transcriptTick.dispose();
     _input.dispose();
     _slashCatalog.dispose();
     _focus.dispose();
@@ -856,10 +931,15 @@ class _NgChatViewState extends State<NgChatView> {
                       children: [
                         if (!state.isConnected) _connectionBanner(c, gateway),
                         Expanded(
-                          child: Center(
-                            child: ConstrainedBox(
-                              constraints: const BoxConstraints(maxWidth: 920),
-                              child: _transcript(c, _bottomInset),
+                          child: ListenableBuilder(
+                            listenable: _transcriptTick,
+                            builder: (context, _) => Center(
+                              child: ConstrainedBox(
+                                constraints: const BoxConstraints(
+                                  maxWidth: 920,
+                                ),
+                                child: _transcript(c, _bottomInset),
+                              ),
                             ),
                           ),
                         ),
@@ -1463,7 +1543,7 @@ class _NgChatViewState extends State<NgChatView> {
         final item = items[i];
         return KeyedSubtree(
           key: ValueKey(item.key),
-          child: _row(c, item, i, lastUserIndex),
+          child: _cachedRow(c, item, i, lastUserIndex),
         );
       },
     );
@@ -1540,6 +1620,112 @@ class _NgChatViewState extends State<NgChatView> {
       ),
     };
   }
+
+  /// Reuses the row widget while [item] and everything the row shows are
+  /// unchanged. Streaming appends text and flips tool flags, so lengths and
+  /// identities detect changes without hashing a growing reply every tick.
+  Widget _cachedRow(NgColors c, NgItem item, int i, int lastUserIndex) {
+    final look = Object.hash(c, ngL, chat.storedId, chat.gateway.connection.id);
+    if (look != _rowLook) {
+      _rowLook = look;
+      _rowCache.clear();
+      _rowSignatures.clear();
+    }
+    final signature = _rowSignature(item, i, lastUserIndex);
+    final cached = _rowCache[item.key];
+    if (cached != null && _rowSignatures[item.key] == signature) {
+      return cached;
+    }
+    final row = _row(c, item, i, lastUserIndex);
+    _rowCache[item.key] = row;
+    _rowSignatures[item.key] = signature;
+    if (_rowCache.length > chat.items.length + 16) {
+      final live = {for (final item in chat.items) item.key};
+      _rowCache.removeWhere((key, _) => !live.contains(key));
+      _rowSignatures.removeWhere((key, _) => !live.contains(key));
+    }
+    return row;
+  }
+
+  Object _rowSignature(NgItem item, int i, int lastUserIndex) {
+    final running = chat.running;
+    final last = i == chat.items.length - 1;
+    if (item is NgUserItem) {
+      return Object.hash(
+        item.text,
+        item.pending,
+        item.failure,
+        item.steered,
+        item.attachments.length,
+        item.files.length,
+        item.storedRowId,
+        i == lastUserIndex && !running,
+        item.time,
+      );
+    }
+    if (item is NgAssistantItem) {
+      return Object.hashAll([
+        item.open,
+        item.time,
+        item.inputTokens,
+        item.outputTokens,
+        item.text.length,
+        item.reasoning.length,
+        item.storedRowId,
+        last,
+        last && !running,
+        _readAloud.isReading(item.key),
+        chat.storedId,
+        for (final part in item.parts) ...[
+          part.kind,
+          part.text.length,
+          if (part.tool != null) _toolSignature(part.tool!),
+        ],
+        for (final tool in item.tools) _toolSignature(tool),
+      ]);
+    }
+    if (item is NgSystemItem) {
+      return Object.hash(
+        item.kind,
+        item.body,
+        item.summary,
+        item.hasIssues,
+        item.expanded,
+        item.time,
+      );
+    }
+    if (item is NgReviewItem) {
+      return Object.hash(item.label, item.detail, item.time);
+    }
+    if (item is NgCommandItem) {
+      return Object.hash(
+        item.command,
+        item.output,
+        item.running,
+        item.failed,
+        item.expanded,
+        item.time,
+      );
+    }
+    if (item is NgNoticeItem) {
+      return Object.hash(item.text, item.error, item.time);
+    }
+    return Object.hash(item.key, i);
+  }
+
+  Object _toolSignature(NgTool tool) => Object.hash(
+    tool.id,
+    tool.name,
+    tool.detail,
+    tool.running,
+    tool.failed,
+    tool.summary,
+    tool.durationSeconds,
+    tool.input?.length,
+    tool.output?.length,
+    tool.startedAt,
+    tool.finishedAt,
+  );
 
   Widget _statusLine(NgColors c) {
     final frame = chat.thinkingFrame ?? chat.status;
@@ -2554,6 +2740,11 @@ class _AssistantBlockState extends State<_AssistantBlock> {
   final Map<String, Widget> _prose = {};
   int? _proseLook;
 
+  /// Whole thought/tool runs by their first part, so appending answer text
+  /// does not rebuild every earlier tool row on each streamed token.
+  final Map<NgAssistantPart, Widget> _activityCache = {};
+  final Map<NgAssistantPart, Object> _activitySignatures = {};
+
   /// The reply text with the agent's `MEDIA:/path` deliveries as file cards
   /// (download, open, share), like the classic chat. Mid-line refs and
   /// Markdown links to delivered files stay links that open the same card.
@@ -2819,6 +3010,45 @@ class _AssistantBlockState extends State<_AssistantBlock> {
     );
   }
 
+  /// Reuses a whole thought/tool run while nothing in it changed. The run's
+  /// first part is stable across appends, so this survives a reply growing
+  /// one token at a time.
+  Widget _cachedActivityGroup(
+    NgColors c,
+    NgAssistantItem item,
+    int start,
+    List<int> indexes,
+  ) {
+    final first = item.parts[start];
+    final single = indexes.length == 1;
+    final signature = Object.hashAll([
+      c,
+      ngL,
+      start,
+      indexes.length,
+      item.open,
+      indexes.last == item.parts.length - 1,
+      single
+          ? item.parts[start].kind == NgPartKind.reasoning
+                ? _openThinking.contains(start)
+                : _openTools.contains(start)
+          : _openActivity[start],
+      for (final i in indexes) ...[
+        item.parts[i].kind,
+        item.parts[i].text.length,
+        if (item.parts[i].tool != null) _toolSignature(item.parts[i].tool!),
+      ],
+    ]);
+    final cached = _activityCache[first];
+    if (cached != null && _activitySignatures[first] == signature) {
+      return cached;
+    }
+    final group = _activityGroup(c, item, start, indexes);
+    _activityCache[first] = group;
+    _activitySignatures[first] = signature;
+    return group;
+  }
+
   /// Thoughts, tool calls and answer chunks in the order the gateway sent
   /// them. Items without ordered parts keep the old grouped layout.
   List<Widget> _orderedContent(NgColors c, NgAssistantItem item) {
@@ -2896,7 +3126,7 @@ class _AssistantBlockState extends State<_AssistantBlock> {
         run.add(i);
         i++;
       }
-      out.add(_activityGroup(c, item, start, run));
+      out.add(_cachedActivityGroup(c, item, start, run));
     }
     return out;
   }
