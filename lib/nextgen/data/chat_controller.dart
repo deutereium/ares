@@ -976,7 +976,7 @@ class NgChatController extends ChangeNotifier {
   static const _streamNotifyInterval = Duration(milliseconds: 33);
   Timer? _streamNotify;
   void _changed() {
-    if (_disposed || _streamNotify != null) return;
+    if (_disposed || !hasListeners || _streamNotify != null) return;
     _streamNotify = Timer(_streamNotifyInterval, () {
       _streamNotify = null;
       if (!_disposed) notifyListeners();
@@ -989,6 +989,17 @@ class NgChatController extends ChangeNotifier {
     _streamNotify?.cancel();
     _streamNotify = null;
     notifyListeners();
+  }
+
+  /// Drop a coalesced delta once the last view unsubscribes. Without this a
+  /// closed page (or a widget test) can leave the timer pending after disposal.
+  @override
+  void removeListener(VoidCallback listener) {
+    super.removeListener(listener);
+    if (!hasListeners) {
+      _streamNotify?.cancel();
+      _streamNotify = null;
+    }
   }
 
   bool get isNew => storedId == null;
