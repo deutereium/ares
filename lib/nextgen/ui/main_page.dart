@@ -1275,10 +1275,11 @@ class _NgMainPageState extends State<_NgMainContent>
   /// full-screen page, so chat and tabs stay visible behind it.
   Future<void> _showSettingsWindow() {
     final size = MediaQuery.sizeOf(context);
-    final width = math.min(820.0, size.width - 72);
+    final width = math.min(1080.0, size.width - 72);
     final scrim = NgColors.of(context).scrim;
     return showGeneralDialog<void>(
       context: context,
+      useRootNavigator: false,
       barrierDismissible: true,
       barrierLabel: ngL.ng_settings,
       barrierColor: scrim.withValues(alpha: 0.38),

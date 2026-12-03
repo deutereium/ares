@@ -542,21 +542,13 @@ class _NgChatViewState extends State<NgChatView> {
       return;
     }
     if (text.isEmpty) return;
+    _input.clear();
     if (chat.running) {
-      final choice = await _busyChoice();
-      if (choice == null) return;
-      _input.clear();
-      switch (choice) {
-        case 'steer':
-          await chat.steer(text);
-        case 'queue':
-          chat.enqueue(text);
-        case 'stop':
-          await chat.stopAndSend(text);
-      }
+      // A prompt typed during a live turn steers it at the next safe
+      // boundary, the way Desktop does: sending never blocks on the turn.
+      await chat.steer(text);
       return;
     }
-    _input.clear();
     await chat.send(text);
   }
 
@@ -638,45 +630,6 @@ class _NgChatViewState extends State<NgChatView> {
     _input.value = TextEditingValue(
       text: text,
       selection: TextSelection.collapsed(offset: text.length),
-    );
-  }
-
-  Future<String?> _busyChoice() {
-    final c = NgColors.of(context);
-    return showNgSheet<String>(
-      context,
-      builder: (context) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
-              child: Text(
-                ngL.ng_hermes_is_still_working,
-                style: NgType.title.copyWith(color: c.text),
-              ),
-            ),
-            ListTile(
-              leading: const Icon(Icons.alt_route),
-              title: Text(ngL.ng_steer),
-              subtitle: Text(ngL.ng_adds_this_to_the_running_turn),
-              onTap: () => Navigator.pop(context, 'steer'),
-            ),
-            ListTile(
-              leading: const Icon(Icons.queue),
-              title: Text(ngL.ng_queue),
-              subtitle: Text(ngL.ng_sends_it_when_the_turn_finishes),
-              onTap: () => Navigator.pop(context, 'queue'),
-            ),
-            ListTile(
-              leading: Icon(Icons.stop_circle_outlined, color: c.danger),
-              title: Text(ngL.ng_stop_and_send),
-              subtitle: Text(ngL.ng_stops_the_turn_then_sends_this),
-              onTap: () => Navigator.pop(context, 'stop'),
-            ),
-          ],
-        ),
-      ),
     );
   }
 
