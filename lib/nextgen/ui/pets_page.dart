@@ -113,6 +113,11 @@ class _NgPetsPageState extends State<NgPetsPage> {
                   entry.displayName.toLowerCase().contains(query))
                 entry,
           ];
+    // A wide window gets a desktop layout: preview and controls in a side
+    // rail, the catalog as a grid. Phones keep the original single column.
+    if (MediaQuery.sizeOf(context).width >= 1000) {
+      return _desktopBody(c, pets, visible, all);
+    }
     final header = <Widget>[
       _preview(pets),
       const SizedBox(height: 12),
@@ -157,6 +162,89 @@ class _NgPetsPageState extends State<NgPetsPage> {
               : null,
         );
       },
+    );
+  }
+
+  Widget _desktopBody(
+    NgColors c,
+    NgPets pets,
+    List<HermesPetGalleryEntry> visible,
+    List<HermesPetGalleryEntry> all,
+  ) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SizedBox(
+          width: 320,
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+            children: [
+              _preview(pets),
+              const SizedBox(height: 12),
+              _controls(c, pets),
+            ],
+          ),
+        ),
+        Container(width: 1, color: c.stroke),
+        Expanded(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                NgSectionLabel(
+                  ngL.ng_pets_gallery_hint,
+                  trailing: pets.usingCache
+                      ? NgPill(ngL.ng_pets_cached, tone: NgTone.neutral)
+                      : null,
+                ),
+                if (all.isNotEmpty) _searchField(c),
+                Expanded(
+                  child: all.isEmpty
+                      ? NgEmpty(
+                          icon: Icons.pets_outlined,
+                          title: ngL.ng_pets_no_pets,
+                          body: pets.galleryLoading || pets.loading
+                              ? ngL.ng_pets_loading
+                              : null,
+                        )
+                      : visible.isEmpty
+                      ? NgEmpty(icon: Icons.search_off, title: ngL.no_matches)
+                      : GridView.builder(
+                          padding: const EdgeInsets.only(bottom: 24),
+                          gridDelegate:
+                              const SliverGridDelegateWithMaxCrossAxisExtent(
+                                maxCrossAxisExtent: 420,
+                                mainAxisExtent: 148,
+                                crossAxisSpacing: 10,
+                                mainAxisSpacing: 10,
+                              ),
+                          itemCount: visible.length,
+                          itemBuilder: (context, index) {
+                            final entry = visible[index];
+                            return _PetTile(
+                              key: ValueKey('ng-pet-${entry.slug}'),
+                              entry: entry,
+                              grid: true,
+                              active: entry.slug == pets.gallery?.active,
+                              favourite: pets.isFavourite(entry.slug),
+                              thumb: pets.thumbFor(entry),
+                              onPreview: () => pets.loadThumb(entry),
+                              onToggleFavourite: () =>
+                                  pets.toggleFavourite(entry.slug),
+                              onAdopt: () => _act(() => pets.adopt(entry.slug)),
+                              onRemove: entry.installed
+                                  ? () => _act(() => pets.remove(entry.slug))
+                                  : null,
+                            );
+                          },
+                        ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
     );
   }
 
@@ -306,11 +394,13 @@ class _PetTile extends StatefulWidget {
     required this.onToggleFavourite,
     required this.onAdopt,
     required this.onRemove,
+    this.grid = false,
   });
 
   final HermesPetGalleryEntry entry;
   final bool active;
   final bool favourite;
+  final bool grid;
   final Uint8List? thumb;
   final VoidCallback onPreview;
   final VoidCallback onToggleFavourite;
@@ -341,58 +431,160 @@ class _PetTileState extends State<_PetTile> {
     final thumb = widget.thumb;
     final active = widget.active;
     return NgCard(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      child: ListTile(
-        contentPadding: EdgeInsets.zero,
-        leading: ClipRRect(
-          borderRadius: BorderRadius.circular(10),
-          child: SizedBox(
-            width: 44,
-            height: 44,
-            child: thumb != null
-                ? Image.memory(thumb, fit: BoxFit.cover)
-                : Container(
-                    color: c.well,
-                    child: Icon(Icons.pets_outlined, color: c.text3),
+      padding: widget.grid
+          ? const EdgeInsets.fromLTRB(12, 10, 8, 10)
+          : const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      child: widget.grid
+          ? _gridContent(c, entry, thumb, active)
+          : ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: ClipRRect(
+                borderRadius: BorderRadius.circular(10),
+                child: SizedBox(
+                  width: 44,
+                  height: 44,
+                  child: thumb != null
+                      ? Image.memory(thumb, fit: BoxFit.cover)
+                      : Container(
+                          color: c.well,
+                          child: Icon(Icons.pets_outlined, color: c.text3),
+                        ),
+                ),
+              ),
+              title: Text(entry.displayName, style: NgType.body),
+              subtitle: Text(
+                active ? ngL.ng_pets_active : entry.slug,
+                style: NgType.caption.copyWith(color: c.text3),
+              ),
+              trailing: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  IconButton(
+                    key: ValueKey('ng-pet-favourite-${entry.slug}'),
+                    visualDensity: VisualDensity.compact,
+                    onPressed: widget.onToggleFavourite,
+                    icon: Icon(
+                      widget.favourite ? Icons.star : Icons.star_border,
+                      color: widget.favourite ? c.warning : c.text3,
+                    ),
+                    tooltip: widget.favourite ? ngL.ng_starred : ngL.ng_pin,
                   ),
-          ),
-        ),
-        title: Text(entry.displayName, style: NgType.body),
-        subtitle: Text(
-          active ? ngL.ng_pets_active : entry.slug,
-          style: NgType.caption.copyWith(color: c.text3),
-        ),
-        trailing: Row(
-          mainAxisSize: MainAxisSize.min,
+                  if (active)
+                    Icon(Icons.check_circle, color: c.success)
+                  else ...[
+                    if (widget.onRemove != null)
+                      IconButton(
+                        visualDensity: VisualDensity.compact,
+                        onPressed: widget.onRemove,
+                        icon: const Icon(Icons.delete_outline),
+                        tooltip: ngL.ng_pets_remove,
+                      ),
+                    FilledButton.tonal(
+                      onPressed: widget.onAdopt,
+                      child: Text(ngL.ng_pets_adopt),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+    );
+  }
+
+  Widget _gridContent(
+    NgColors c,
+    HermesPetGalleryEntry entry,
+    Uint8List? thumb,
+    bool active,
+  ) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
           children: [
+            ClipRRect(
+              borderRadius: BorderRadius.circular(10),
+              child: SizedBox(
+                width: 48,
+                height: 48,
+                child: thumb != null
+                    ? Image.memory(thumb, fit: BoxFit.cover)
+                    : Container(
+                        color: c.well,
+                        child: Icon(Icons.pets_outlined, color: c.text3),
+                      ),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    entry.displayName,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: NgType.label.copyWith(color: c.text),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    active ? ngL.ng_pets_active : entry.slug,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: NgType.caption.copyWith(color: c.text3),
+                  ),
+                ],
+              ),
+            ),
             IconButton(
               key: ValueKey('ng-pet-favourite-${entry.slug}'),
               visualDensity: VisualDensity.compact,
               onPressed: widget.onToggleFavourite,
               icon: Icon(
                 widget.favourite ? Icons.star : Icons.star_border,
+                size: 18,
                 color: widget.favourite ? c.warning : c.text3,
               ),
               tooltip: widget.favourite ? ngL.ng_starred : ngL.ng_pin,
             ),
+          ],
+        ),
+        const Spacer(),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.end,
+          children: [
             if (active)
-              Icon(Icons.check_circle, color: c.success)
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Icons.check_circle, size: 16, color: c.success),
+                  const SizedBox(width: 6),
+                  Text(
+                    ngL.ng_pets_active,
+                    style: NgType.caption.copyWith(color: c.success),
+                  ),
+                ],
+              )
             else ...[
               if (widget.onRemove != null)
                 IconButton(
                   visualDensity: VisualDensity.compact,
                   onPressed: widget.onRemove,
-                  icon: const Icon(Icons.delete_outline),
+                  icon: const Icon(Icons.delete_outline, size: 18),
                   tooltip: ngL.ng_pets_remove,
                 ),
               FilledButton.tonal(
                 onPressed: widget.onAdopt,
+                style: FilledButton.styleFrom(
+                  visualDensity: VisualDensity.compact,
+                  padding: const EdgeInsets.symmetric(horizontal: 14),
+                ),
                 child: Text(ngL.ng_pets_adopt),
               ),
             ],
           ],
         ),
-      ),
+      ],
     );
   }
 }

@@ -22,7 +22,10 @@ import 'widgets.dart';
 import '../nextgen_l10n.dart';
 
 class NgSettingsPage extends StatefulWidget {
-  const NgSettingsPage({super.key});
+  const NgSettingsPage({super.key, this.floating = false});
+
+  /// Rendered inside a desktop floating window: no page chrome of its own.
+  final bool floating;
 
   @override
   State<NgSettingsPage> createState() => _NgSettingsPageState();
@@ -140,283 +143,276 @@ class _NgSettingsPageState extends State<NgSettingsPage> {
     final conn = scope.connection;
     final look = NextGenLook.instance;
     final brightness = Theme.of(context).brightness;
-    return NgPage(
-      title: ngL.ng_settings,
-      body: ListenableBuilder(
-        listenable: look,
-        builder: (context, _) => _NgSettingsLayout(
-          children: [
-            NgSectionLabel(ngL.ng_gateway_2),
-            NgCard(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Icon(Icons.dns_outlined, color: c.accentText),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              conn.label,
-                              style: NgType.heading.copyWith(color: c.text),
-                            ),
-                            Text(
-                              scope.gateway.url.display,
-                              style: NgType.caption.copyWith(color: c.text3),
-                            ),
-                          ],
-                        ),
-                      ),
-                      ListenableBuilder(
-                        listenable: scope.gateway,
-                        builder: (context, _) => NgPill(
-                          scope.gateway.state.label,
-                          tone: scope.gateway.state.isConnected
-                              ? NgTone.success
-                              : NgTone.warning,
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-                  _kv(c, ngL.ng_signed_in, switch (conn) {
-                    _ when !conn.singleLogin => ngL.ng_classic_connection_2,
-                    _ when conn.usesBrowserSignIn =>
-                      _signedInAs == null
-                          ? ngL.ng_in_the_browser
-                          : ngL.ng_in_the_browser_as(_signedInAs!),
-                    _ when conn.signInMethod == 'none' => ngL.ng_not_required,
-                    _ =>
-                      _signedInAs ?? conn.dashboardUsername ?? ngL.ng_password,
-                  }),
-                  if (_report != null) ...[
-                    const Divider(height: 24),
-                    for (final stage in CheckStage.values)
-                      _stage(c, stage, _report!.results[stage]!),
-                  ],
-                  const SizedBox(height: 8),
-                  Wrap(
-                    spacing: 8,
-                    children: [
-                      TextButton.icon(
-                        onPressed: _checking ? null : _check,
-                        icon: const Icon(Icons.network_check, size: 18),
-                        label: Text(
-                          _checking ? ngL.ng_testing : ngL.ng_test_connection,
-                        ),
-                      ),
-                      TextButton.icon(
-                        onPressed: scope.signInAgain,
-                        icon: const Icon(Icons.login, size: 18),
-                        label: Text(ngL.ng_sign_in_again_2),
-                      ),
-                      TextButton.icon(
-                        style: TextButton.styleFrom(foregroundColor: c.danger),
-                        onPressed: () => _signOut(conn),
-                        icon: const Icon(Icons.logout, size: 18),
-                        label: Text(ngL.ng_sign_out),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-            ...[
-              NgSectionLabel(ngL.ng_saved_gateways),
-              NgCard(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 4,
-                ),
-                child: Column(
+    final content = ListenableBuilder(
+      listenable: look,
+      builder: (context, _) => _NgSettingsLayout(
+        children: [
+          NgSectionLabel(ngL.ng_gateway_2),
+          NgCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
                   children: [
-                    for (final other in scope.connections)
-                      NgRow(
-                        icon: other.id == conn.id
-                            ? Icons.radio_button_checked
-                            : Icons.radio_button_off,
-                        title: other.label,
-                        subtitle: other.singleLogin
-                            ? (other.singleLoginUrl ?? other.baseUrl)
-                            : ngL.ng_classic_connection(other.baseUrl),
-                        trailing: other.id == conn.id
-                            ? NgPill(ngL.ng_in_use, tone: NgTone.accent)
-                            : null,
-                        onTap: other.id == conn.id
-                            ? null
-                            : () => scope.switchTo(other.id),
+                    Icon(Icons.dns_outlined, color: c.accentText),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            conn.label,
+                            style: NgType.heading.copyWith(color: c.text),
+                          ),
+                          Text(
+                            scope.gateway.url.display,
+                            style: NgType.caption.copyWith(color: c.text3),
+                          ),
+                        ],
                       ),
-                    NgRow(
-                      icon: Icons.add,
-                      title: ngL.ng_add_a_gateway,
-                      onTap: scope.addGateway,
+                    ),
+                    ListenableBuilder(
+                      listenable: scope.gateway,
+                      builder: (context, _) => NgPill(
+                        scope.gateway.state.label,
+                        tone: scope.gateway.state.isConnected
+                            ? NgTone.success
+                            : NgTone.warning,
+                      ),
                     ),
                   ],
                 ),
-              ),
-            ],
-            NgSectionLabel(ngL.ng_models_and_providers),
-            NgCard(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-              child: NgRow(
-                key: const ValueKey('ng-settings-model-management'),
-                icon: Icons.tune,
-                title: ngL.ng_model_management,
-                subtitle: ngL.ng_default_fallback_and_auxiliary_models,
-                onTap: () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => NgModelsPage(
-                      connection: conn,
-                      client: scope.gateway.dashboard,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-            NgSectionLabel(ngL.ng_appearance),
-            NgCard(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    ngL.ng_theme,
-                    style: NgType.label.copyWith(color: c.text2),
-                  ),
-                  const SizedBox(height: 8),
-                  NgSegmented<ThemeMode>(
-                    values: const [
-                      ThemeMode.system,
-                      ThemeMode.light,
-                      ThemeMode.dark,
-                    ],
-                    selected: look.themeMode,
-                    labelOf: (m) => switch (m) {
-                      ThemeMode.system => ngL.ng_system,
-                      ThemeMode.light => ngL.ng_light,
-                      ThemeMode.dark => ngL.ng_dark,
-                    },
-                    onChanged: (m) =>
-                        NextGenPreferences.setThemeMode(scope.prefs, m),
-                  ),
-                  const SizedBox(height: 18),
-                  Text(
-                    ngL.ng_theme_style,
-                    style: NgType.label.copyWith(color: c.text2),
-                  ),
-                  const SizedBox(height: 8),
-                  NgSegmented<NgStyle>(
-                    values: const [NgStyle.graphite, NgStyle.glass],
-                    selected: look.style,
-                    labelOf: (s) => switch (s) {
-                      NgStyle.graphite => 'Graphite',
-                      NgStyle.glass => 'Glass',
-                    },
-                    onChanged: (s) =>
-                        NextGenPreferences.setStyle(scope.prefs, s),
-                  ),
-                  const SizedBox(height: 18),
-                  Text(
-                    ngL.ng_accent,
-                    style: NgType.label.copyWith(color: c.text2),
-                  ),
-                  const SizedBox(height: 10),
-                  Wrap(
-                    spacing: 12,
-                    runSpacing: 12,
-                    children: [
-                      for (final a in NgAccent.values)
-                        GestureDetector(
-                          onTap: () =>
-                              NextGenPreferences.setAccent(scope.prefs, a),
-                          child: Container(
-                            width: 36,
-                            height: 36,
-                            decoration: BoxDecoration(
-                              color: ngAccentSwatch(a, brightness),
-                              shape: BoxShape.circle,
-                              border: Border.all(
-                                color: a == look.accent
-                                    ? c.text
-                                    : Colors.transparent,
-                                width: 2.5,
-                              ),
-                            ),
-                            child: a == look.accent
-                                ? Icon(Icons.check, size: 18, color: c.onAccent)
-                                : null,
-                          ),
-                        ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  SwitchListTile(
-                    contentPadding: EdgeInsets.zero,
-                    title: Text(ngL.ng_pure_black),
-                    subtitle: Text(ngL.ng_dark_theme_uses_true_black_oled),
-                    value: look.pureBlack,
-                    onChanged: (v) =>
-                        NextGenPreferences.setPureBlack(scope.prefs, v),
-                  ),
-                  SwitchListTile(
-                    contentPadding: EdgeInsets.zero,
-                    title: Text(ngL.ng_glow),
-                    subtitle: Text(ngL.ng_soft_accent_light_behind_each_screen),
-                    value: look.glow,
-                    onChanged: (v) =>
-                        NextGenPreferences.setGlow(scope.prefs, v),
-                  ),
+                const SizedBox(height: 12),
+                _kv(c, ngL.ng_signed_in, switch (conn) {
+                  _ when !conn.singleLogin => ngL.ng_classic_connection_2,
+                  _ when conn.usesBrowserSignIn =>
+                    _signedInAs == null
+                        ? ngL.ng_in_the_browser
+                        : ngL.ng_in_the_browser_as(_signedInAs!),
+                  _ when conn.signInMethod == 'none' => ngL.ng_not_required,
+                  _ => _signedInAs ?? conn.dashboardUsername ?? ngL.ng_password,
+                }),
+                if (_report != null) ...[
+                  const Divider(height: 24),
+                  for (final stage in CheckStage.values)
+                    _stage(c, stage, _report!.results[stage]!),
                 ],
-              ),
-            ),
-            if (!isParkedAutomotive) ...[
-              NgSectionLabel(ngL.ng_notifications),
-              const NgNotificationSettings(),
-            ],
-            NgSectionLabel(ngL.ng_interface),
-            NgCard(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-              child: Column(
-                children: [
-                  _sidebarRowsSetting(c, scope),
-                  NgRow(
-                    icon: Icons.tune,
-                    title: ngL.ng_more_settings,
-                    subtitle: isParkedAutomotive
-                        ? null
-                        : ngL.ng_voice_notifications_language_backups_and_the,
-                    onTap: () => Navigator.of(context).push(
-                      MaterialPageRoute<void>(
-                        builder: (_) => SettingsScreen(connection: conn),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 8,
+                  children: [
+                    TextButton.icon(
+                      onPressed: _checking ? null : _check,
+                      icon: const Icon(Icons.network_check, size: 18),
+                      label: Text(
+                        _checking ? ngL.ng_testing : ngL.ng_test_connection,
                       ),
                     ),
-                  ),
+                    TextButton.icon(
+                      onPressed: scope.signInAgain,
+                      icon: const Icon(Icons.login, size: 18),
+                      label: Text(ngL.ng_sign_in_again_2),
+                    ),
+                    TextButton.icon(
+                      style: TextButton.styleFrom(foregroundColor: c.danger),
+                      onPressed: () => _signOut(conn),
+                      icon: const Icon(Icons.logout, size: 18),
+                      label: Text(ngL.ng_sign_out),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          ...[
+            NgSectionLabel(ngL.ng_saved_gateways),
+            NgCard(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+              child: Column(
+                children: [
+                  for (final other in scope.connections)
+                    NgRow(
+                      icon: other.id == conn.id
+                          ? Icons.radio_button_checked
+                          : Icons.radio_button_off,
+                      title: other.label,
+                      subtitle: other.singleLogin
+                          ? (other.singleLoginUrl ?? other.baseUrl)
+                          : ngL.ng_classic_connection(other.baseUrl),
+                      trailing: other.id == conn.id
+                          ? NgPill(ngL.ng_in_use, tone: NgTone.accent)
+                          : null,
+                      onTap: other.id == conn.id
+                          ? null
+                          : () => scope.switchTo(other.id),
+                    ),
                   NgRow(
-                    key: const ValueKey('ng-privacy-policy-link'),
-                    icon: Icons.privacy_tip_outlined,
-                    title: ngL.privacy_policy,
-                    onTap: openAresPrivacyPolicy,
-                  ),
-                  NgRow(
-                    icon: Icons.description_outlined,
-                    title: ngL.ng_licences,
-                    onTap: () {
-                      registerAppLicenses();
-                      showLicensePage(
-                        context: context,
-                        applicationName: 'Ares - formerly Hermes Android',
-                      );
-                    },
+                    icon: Icons.add,
+                    title: ngL.ng_add_a_gateway,
+                    onTap: scope.addGateway,
                   ),
                 ],
               ),
             ),
           ],
-        ),
+          NgSectionLabel(ngL.ng_models_and_providers),
+          NgCard(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+            child: NgRow(
+              key: const ValueKey('ng-settings-model-management'),
+              icon: Icons.tune,
+              title: ngL.ng_model_management,
+              subtitle: ngL.ng_default_fallback_and_auxiliary_models,
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => NgModelsPage(
+                    connection: conn,
+                    client: scope.gateway.dashboard,
+                  ),
+                ),
+              ),
+            ),
+          ),
+          NgSectionLabel(ngL.ng_appearance),
+          NgCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  ngL.ng_theme,
+                  style: NgType.label.copyWith(color: c.text2),
+                ),
+                const SizedBox(height: 8),
+                NgSegmented<ThemeMode>(
+                  values: const [
+                    ThemeMode.system,
+                    ThemeMode.light,
+                    ThemeMode.dark,
+                  ],
+                  selected: look.themeMode,
+                  labelOf: (m) => switch (m) {
+                    ThemeMode.system => ngL.ng_system,
+                    ThemeMode.light => ngL.ng_light,
+                    ThemeMode.dark => ngL.ng_dark,
+                  },
+                  onChanged: (m) =>
+                      NextGenPreferences.setThemeMode(scope.prefs, m),
+                ),
+                const SizedBox(height: 18),
+                Text(
+                  ngL.ng_theme_style,
+                  style: NgType.label.copyWith(color: c.text2),
+                ),
+                const SizedBox(height: 8),
+                NgSegmented<NgStyle>(
+                  values: const [NgStyle.graphite, NgStyle.glass],
+                  selected: look.style,
+                  labelOf: (s) => switch (s) {
+                    NgStyle.graphite => 'Graphite',
+                    NgStyle.glass => 'Glass',
+                  },
+                  onChanged: (s) => NextGenPreferences.setStyle(scope.prefs, s),
+                ),
+                const SizedBox(height: 18),
+                Text(
+                  ngL.ng_accent,
+                  style: NgType.label.copyWith(color: c.text2),
+                ),
+                const SizedBox(height: 10),
+                Wrap(
+                  spacing: 12,
+                  runSpacing: 12,
+                  children: [
+                    for (final a in NgAccent.values)
+                      GestureDetector(
+                        onTap: () =>
+                            NextGenPreferences.setAccent(scope.prefs, a),
+                        child: Container(
+                          width: 36,
+                          height: 36,
+                          decoration: BoxDecoration(
+                            color: ngAccentSwatch(a, brightness),
+                            shape: BoxShape.circle,
+                            border: Border.all(
+                              color: a == look.accent
+                                  ? c.text
+                                  : Colors.transparent,
+                              width: 2.5,
+                            ),
+                          ),
+                          child: a == look.accent
+                              ? Icon(Icons.check, size: 18, color: c.onAccent)
+                              : null,
+                        ),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(ngL.ng_pure_black),
+                  subtitle: Text(ngL.ng_dark_theme_uses_true_black_oled),
+                  value: look.pureBlack,
+                  onChanged: (v) =>
+                      NextGenPreferences.setPureBlack(scope.prefs, v),
+                ),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(ngL.ng_glow),
+                  subtitle: Text(ngL.ng_soft_accent_light_behind_each_screen),
+                  value: look.glow,
+                  onChanged: (v) => NextGenPreferences.setGlow(scope.prefs, v),
+                ),
+              ],
+            ),
+          ),
+          if (!isParkedAutomotive) ...[
+            NgSectionLabel(ngL.ng_notifications),
+            const NgNotificationSettings(),
+          ],
+          NgSectionLabel(ngL.ng_interface),
+          NgCard(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+            child: Column(
+              children: [
+                _sidebarRowsSetting(c, scope),
+                NgRow(
+                  icon: Icons.tune,
+                  title: ngL.ng_more_settings,
+                  subtitle: isParkedAutomotive
+                      ? null
+                      : ngL.ng_voice_notifications_language_backups_and_the,
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => SettingsScreen(connection: conn),
+                    ),
+                  ),
+                ),
+                NgRow(
+                  key: const ValueKey('ng-privacy-policy-link'),
+                  icon: Icons.privacy_tip_outlined,
+                  title: ngL.privacy_policy,
+                  onTap: openAresPrivacyPolicy,
+                ),
+                NgRow(
+                  icon: Icons.description_outlined,
+                  title: ngL.ng_licences,
+                  onTap: () {
+                    registerAppLicenses();
+                    showLicensePage(
+                      context: context,
+                      applicationName: 'Ares - formerly Hermes Android',
+                    );
+                  },
+                ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
+    if (widget.floating) return content;
+    return NgPage(title: ngL.ng_settings, body: content);
   }
 
   Future<void> _signOut(SavedConnection conn) async {

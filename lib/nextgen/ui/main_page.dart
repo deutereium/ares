@@ -576,7 +576,8 @@ class _NgMainPageState extends State<_NgMainContent>
     final chat = _chat;
     if (chat == null || chat.title.trim().isEmpty) return;
     final active = _tabs.where((tab) => tab.key == _activeTabKey).firstOrNull;
-    if (active == null || active.title == chat.title) return;
+    if (active == null || active.botName != null) return;
+    if (active.title == chat.title) return;
     active.title = chat.title;
     _persistTabs(NgScope.of(context));
   }
@@ -1245,6 +1246,11 @@ class _NgMainPageState extends State<_NgMainContent>
   void _go(NgDestination d) {
     _scaffold.currentState?.closeEndDrawer();
     _scaffold.currentState?.closeDrawer();
+    if (d == NgDestination.settings &&
+        MediaQuery.sizeOf(context).width >= 1000) {
+      unawaited(_showSettingsWindow());
+      return;
+    }
     final Widget page = switch (d) {
       NgDestination.scheduled => NgScheduledPage(onOpenSession: _open),
       NgDestination.kanban => const NgKanbanPage(),
@@ -1265,11 +1271,120 @@ class _NgMainPageState extends State<_NgMainContent>
     Navigator.of(context).push(_desktopPageRoute(page));
   }
 
+  /// Settings rides in a floating right-docked window on desktop instead of a
+  /// full-screen page, so chat and tabs stay visible behind it.
+  Future<void> _showSettingsWindow() {
+    final size = MediaQuery.sizeOf(context);
+    final width = math.min(820.0, size.width - 72);
+    return showGeneralDialog<void>(
+      context: context,
+      barrierDismissible: true,
+      barrierLabel: ngL.ng_settings,
+      barrierColor: Colors.black.withValues(alpha: 0.38),
+      transitionDuration: const Duration(milliseconds: 180),
+      pageBuilder: (dialogContext, _, _) {
+        final dc = NgColors.of(dialogContext);
+        void close() => Navigator.of(dialogContext).maybePop();
+        return Align(
+          alignment: Alignment.centerRight,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(0, 16, 16, 16),
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                maxWidth: width,
+                maxHeight: size.height - 32,
+              ),
+              child: Focus(
+                autofocus: true,
+                child: CallbackShortcuts(
+                  bindings: {
+                    const SingleActivator(LogicalKeyboardKey.escape): close,
+                  },
+                  child: Material(
+                    color: dc.background,
+                    elevation: 28,
+                    shadowColor: Colors.black.withValues(alpha: 0.5),
+                    clipBehavior: Clip.antiAlias,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(18),
+                      side: BorderSide(color: dc.stroke),
+                    ),
+                    child: Column(
+                      children: [
+                        SizedBox(
+                          height: 52,
+                          child: Padding(
+                            padding: const EdgeInsets.only(left: 20, right: 8),
+                            child: Row(
+                              children: [
+                                Icon(
+                                  Icons.settings_outlined,
+                                  size: 20,
+                                  color: dc.accentText,
+                                ),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: Text(
+                                    ngL.ng_settings,
+                                    style: NgType.heading.copyWith(
+                                      color: dc.text,
+                                    ),
+                                  ),
+                                ),
+                                IconButton(
+                                  key: const Key('ng-settings-window-close'),
+                                  tooltip: ngL.close,
+                                  onPressed: close,
+                                  icon: const Icon(Icons.close, size: 20),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                        Divider(height: 1, color: dc.stroke),
+                        const Expanded(child: NgSettingsPage(floating: true)),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+      },
+      transitionBuilder: (_, animation, _, child) {
+        final curved = CurvedAnimation(
+          parent: animation,
+          curve: Curves.easeOutCubic,
+          reverseCurve: Curves.easeInCubic,
+        );
+        return FadeTransition(
+          opacity: curved,
+          child: SlideTransition(
+            position: Tween<Offset>(
+              begin: const Offset(0.06, 0),
+              end: Offset.zero,
+            ).animate(curved),
+            child: child,
+          ),
+        );
+      },
+    );
+  }
+
   /// A quiet fade instead of the mobile slide-up page transition.
   Route<void> _desktopPageRoute(Widget page) => PageRouteBuilder<void>(
     transitionDuration: const Duration(milliseconds: 160),
     reverseTransitionDuration: const Duration(milliseconds: 120),
-    pageBuilder: (_, _, _) => page,
+    pageBuilder: (context, _, _) => CallbackShortcuts(
+      bindings: {
+        const SingleActivator(LogicalKeyboardKey.escape): () {
+          final nav = Navigator.of(context);
+          if (nav.canPop()) nav.pop();
+        },
+      },
+      child: Focus(autofocus: true, child: page),
+    ),
     transitionsBuilder: (_, animation, _, child) => FadeTransition(
       opacity: CurvedAnimation(parent: animation, curve: Curves.easeOut),
       child: child,
@@ -1321,9 +1436,11 @@ class _NgMainPageState extends State<_NgMainContent>
   }
 
   String _tabTitle(_NgTab tab) {
-    if (tab.title.trim().isNotEmpty) return tab.title.trim();
+    // A bot chat is titled by the bot itself, never by the gateway's generic
+    // "Bot Chat" session title.
     final bot = tab.botName?.trim();
     if (bot != null && bot.isNotEmpty) return bot;
+    if (tab.title.trim().isNotEmpty) return tab.title.trim();
     return ngL.ng_new_chat;
   }
 
@@ -1355,6 +1472,15 @@ class _NgMainPageState extends State<_NgMainContent>
             icon: const Icon(Icons.add, size: 18),
             onPressed: _newChat,
           ),
+          Container(width: 1, height: 18, color: c.stroke),
+          IconButton(
+            key: const Key('ng-tab-settings'),
+            tooltip: ngL.ng_settings,
+            visualDensity: VisualDensity.compact,
+            icon: const Icon(Icons.settings_outlined, size: 18),
+            onPressed: () => _go(NgDestination.settings),
+          ),
+          const SizedBox(width: 4),
         ],
       ),
     );
@@ -1362,8 +1488,11 @@ class _NgMainPageState extends State<_NgMainContent>
 
   Widget _desktopTab(_NgTab tab, NgColors c, {required bool active}) {
     final title = _tabTitle(tab);
+    final avatar = tab.profile == null
+        ? null
+        : _bots?.avatarBytes(tab.profile!);
     return Container(
-      constraints: const BoxConstraints(minWidth: 120, maxWidth: 220),
+      width: 200,
       decoration: BoxDecoration(
         color: active ? c.background : Colors.transparent,
         border: Border(
@@ -1380,17 +1509,23 @@ class _NgMainPageState extends State<_NgMainContent>
         child: Padding(
           padding: const EdgeInsets.only(left: 12, right: 4),
           child: Row(
-            mainAxisSize: MainAxisSize.min,
             children: [
               if (tab.botName != null) ...[
-                Icon(
-                  Icons.smart_toy_outlined,
-                  size: 14,
-                  color: active ? c.accent : c.text3,
+                CircleAvatar(
+                  radius: 8,
+                  backgroundColor: c.accent.withValues(alpha: 0.14),
+                  backgroundImage: avatar == null ? null : MemoryImage(avatar),
+                  child: avatar == null
+                      ? Icon(
+                          Icons.smart_toy_outlined,
+                          size: 11,
+                          color: active ? c.accent : c.text3,
+                        )
+                      : null,
                 ),
                 const SizedBox(width: 6),
               ],
-              Flexible(
+              Expanded(
                 child: Text(
                   title,
                   maxLines: 1,
