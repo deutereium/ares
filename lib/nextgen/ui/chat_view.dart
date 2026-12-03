@@ -3039,7 +3039,6 @@ class _AssistantBlockState extends State<_AssistantBlock> {
     List<int> indexes,
   ) {
     final first = item.parts[start];
-    final single = indexes.length == 1;
     final signature = Object.hashAll([
       c,
       ngL,
@@ -3047,14 +3046,13 @@ class _AssistantBlockState extends State<_AssistantBlock> {
       indexes.length,
       item.open,
       indexes.last == item.parts.length - 1,
-      single
-          ? item.parts[start].kind == NgPartKind.reasoning
-                ? _openThinking.contains(start)
-                : _openTools.contains(start)
-          : _openActivity[start],
+      _openActivity[start],
       for (final i in indexes) ...[
         item.parts[i].kind,
         item.parts[i].text.length,
+        item.parts[i].kind == NgPartKind.reasoning
+            ? _openThinking.contains(i)
+            : _openTools.contains(i),
         if (item.parts[i].tool != null) _toolSignature(item.parts[i].tool!),
       ],
     ]);
