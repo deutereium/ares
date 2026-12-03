@@ -1811,8 +1811,8 @@ class _NgChatViewState extends State<NgChatView> {
 }
 
 /// A landed self-improvement review: Desktop's legendary memory row. The
-/// label carries a slow gold→purple shine, the brain glyph glows purple, and
-/// the saved detail sits beside it.
+/// label gets a gold→purple sweep when it lands, the brain glyph glows purple,
+/// and the saved detail sits beside it.
 class _ReviewRow extends StatefulWidget {
   const _ReviewRow({required this.item});
 
@@ -1827,7 +1827,13 @@ class _ReviewRowState extends State<_ReviewRow>
   late final AnimationController _shine = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 3400),
-  )..repeat(reverse: true);
+  );
+
+  /// A review row stays in the transcript for the life of the chat, so a
+  /// looping shine would rebuild and repaint it on every frame forever (a
+  /// steady ~30% of a core on desktop). Sweep once when the row lands, then
+  /// rest on the static gradient.
+  bool _shone = false;
 
   @override
   void didChangeDependencies() {
@@ -1835,6 +1841,19 @@ class _ReviewRowState extends State<_ReviewRow>
     if (MediaQuery.disableAnimationsOf(context)) {
       _shine.stop();
       _shine.value = 0.5;
+      return;
+    }
+    if (_shone) return;
+    _shone = true;
+    _shine.addStatusListener(_settle);
+    _shine.forward();
+  }
+
+  /// Ease the sweep back to the gradient's resting position once it is done,
+  /// so the label settles on its gold look instead of stopping mid-shift.
+  void _settle(AnimationStatus status) {
+    if (status == AnimationStatus.completed && mounted) {
+      _shine.animateBack(0, duration: const Duration(milliseconds: 1400));
     }
   }
 
