@@ -1276,11 +1276,12 @@ class _NgMainPageState extends State<_NgMainContent>
   Future<void> _showSettingsWindow() {
     final size = MediaQuery.sizeOf(context);
     final width = math.min(820.0, size.width - 72);
+    final scrim = NgColors.of(context).scrim;
     return showGeneralDialog<void>(
       context: context,
       barrierDismissible: true,
       barrierLabel: ngL.ng_settings,
-      barrierColor: Colors.black.withValues(alpha: 0.38),
+      barrierColor: scrim.withValues(alpha: 0.38),
       transitionDuration: const Duration(milliseconds: 180),
       pageBuilder: (dialogContext, _, _) {
         final dc = NgColors.of(dialogContext);
@@ -1303,7 +1304,7 @@ class _NgMainPageState extends State<_NgMainContent>
                   child: Material(
                     color: dc.background,
                     elevation: 28,
-                    shadowColor: Colors.black.withValues(alpha: 0.5),
+                    shadowColor: dc.scrim.withValues(alpha: 0.5),
                     clipBehavior: Clip.antiAlias,
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(18),
