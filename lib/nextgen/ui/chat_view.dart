@@ -52,6 +52,20 @@ import 'slash_suggestions.dart';
 import 'widgets.dart';
 import '../nextgen_l10n.dart';
 
+Object _toolSignature(NgTool tool) => Object.hash(
+  tool.id,
+  tool.name,
+  tool.detail,
+  tool.running,
+  tool.failed,
+  tool.summary,
+  tool.durationSeconds,
+  tool.input?.length,
+  tool.output?.length,
+  tool.startedAt,
+  tool.finishedAt,
+);
+
 class NgChatView extends StatefulWidget {
   const NgChatView({
     super.key,
@@ -1712,20 +1726,6 @@ class _NgChatViewState extends State<NgChatView> {
     }
     return Object.hash(item.key, i);
   }
-
-  Object _toolSignature(NgTool tool) => Object.hash(
-    tool.id,
-    tool.name,
-    tool.detail,
-    tool.running,
-    tool.failed,
-    tool.summary,
-    tool.durationSeconds,
-    tool.input?.length,
-    tool.output?.length,
-    tool.startedAt,
-    tool.finishedAt,
-  );
 
   Widget _statusLine(NgColors c) {
     final frame = chat.thinkingFrame ?? chat.status;
