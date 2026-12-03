@@ -6,7 +6,6 @@ import 'dart:io';
 import 'dart:math' show Random, max;
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter/scheduler.dart';
 import 'package:http/http.dart' as http;
 import 'package:uuid/uuid.dart';
 
@@ -969,14 +968,17 @@ class NgChatController extends ChangeNotifier {
 
   String _key(String prefix) => '$prefix-${_seq++}';
 
-  /// Coalesces high-frequency streaming deltas to one notification per frame.
+  /// Streamed deltas coalesce to ~30 notifications per second. Each one
+  /// rebuilds the whole chat page (transcript rows, markdown, dock, composer),
+  /// so a per-vsync cadence kept the UI thread busy for the length of every
+  /// turn; 30 Hz still reads as live text at half the frames.
   /// Terminal events (turn end, errors, requests) use [_changedNow] instead.
-  bool _framePending = false;
+  static const _streamNotifyInterval = Duration(milliseconds: 33);
+  Timer? _streamNotify;
   void _changed() {
-    if (_disposed || _framePending) return;
-    _framePending = true;
-    SchedulerBinding.instance.scheduleFrameCallback((_) {
-      _framePending = false;
+    if (_disposed || _streamNotify != null) return;
+    _streamNotify = Timer(_streamNotifyInterval, () {
+      _streamNotify = null;
       if (!_disposed) notifyListeners();
     });
   }
@@ -984,7 +986,8 @@ class NgChatController extends ChangeNotifier {
   /// Immediate notification for terminal/lifecycle events.
   void _changedNow() {
     if (_disposed) return;
-    _framePending = false;
+    _streamNotify?.cancel();
+    _streamNotify = null;
     notifyListeners();
   }
 
@@ -3592,6 +3595,7 @@ class NgChatController extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    _streamNotify?.cancel();
     for (final sub in _subs) {
       unawaited(sub.cancel());
     }
