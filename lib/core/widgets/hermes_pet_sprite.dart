@@ -52,7 +52,7 @@ class _HermesPetSpriteState extends State<HermesPetSprite> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    final tickerEnabled = TickerMode.of(context);
+    final tickerEnabled = TickerMode.valuesOf(context).enabled;
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
     if (tickerEnabled == _tickerEnabled && reduceMotion == _reduceMotion) {
       return;
