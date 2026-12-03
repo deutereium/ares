@@ -476,12 +476,16 @@ void main() {
         ),
       );
       await tester.pump(const Duration(milliseconds: 300));
+      // User bubbles render with SelectableText, which nests its own
+      // Scrollable; the first match is the transcript itself.
       final position = tester
           .state<ScrollableState>(
-            find.descendant(
-              of: find.byKey(const ValueKey('ng-transcript')),
-              matching: find.byType(Scrollable),
-            ),
+            find
+                .descendant(
+                  of: find.byKey(const ValueKey('ng-transcript')),
+                  matching: find.byType(Scrollable),
+                )
+                .first,
           )
           .position;
       final before = position.pixels;
