@@ -350,6 +350,14 @@ class NgReviewItem extends NgItem {
 /// Returns null for anything that is not a `<label>review: <detail>` line.
 final _ngReviewLine = RegExp(r'^([^\n:]*?[Rr]eview):\s*([\s\S]*)$');
 
+/// Compaction restates the still-running ask as a model-facing user row
+/// (`_INFLIGHT_TASK_REPLAY_HEADER` in the gateway). The real ask row is
+/// already in the transcript, so painting the restatement duplicates it.
+/// Match the exact header prefix, mirroring the desktop's legacy guards.
+final _ngInflightRestatement = RegExp(
+  r'^\[STILL IN PROGRESS\b[^\]]*restated after the compaction boundary',
+);
+
 NgReviewItem? ngReviewItemFor(String key, String text, {DateTime? time}) {
   final match = _ngReviewLine.firstMatch(text.trim());
   if (match == null) return null;
@@ -1352,6 +1360,9 @@ class NgChatController extends ChangeNotifier {
           (metadata is Map && metadata['model_only'] == true)) {
         continue;
       }
+      if (role == 'user' && _ngInflightRestatement.hasMatch(text.trimLeft())) {
+        continue;
+      }
       // Background results, delegated-task batches, model switches and
       // other runtime notices arrive as rows; show them collapsed.
       final system = ngSystemItemFor(_key('s'), m);
@@ -1376,6 +1387,9 @@ class NgChatController extends ChangeNotifier {
           );
           // The tail is the assistant's real answer; render it normally.
           if (role == 'user') {
+            if (_ngInflightRestatement.hasMatch(split.$2.trimLeft())) {
+              continue;
+            }
             final (body, files) = splitFileRefs(split.$2);
             items.add(
               NgUserItem(
