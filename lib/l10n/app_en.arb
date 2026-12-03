@@ -57,6 +57,14 @@
   "paste_attachment_failed_text_kept": "Could not attach the paste. The text was kept in the message.",
   "background_task_report": "Background task",
   "background_process_report": "Background process",
+  "ng_shell_count": "{count, plural, =1{1 shell} other{{count} shells}}",
+  "@ng_shell_count": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "background_report_issues": "Issues reported — expand for details.",
   "background_report_expand": "Expand report",
   "background_report_collapse": "Collapse report",

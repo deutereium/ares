@@ -43,6 +43,7 @@
   "paste_attachment_failed_text_kept": "貼り付けたテキストを添付できませんでした。テキストはメッセージに残っています。",
   "background_task_report": "バックグラウンドタスク",
   "background_process_report": "バックグラウンドプロセス",
+  "ng_shell_count": "{count, plural, other{{count} シェル}}",
   "background_report_issues": "問題が報告されています。展開して詳細を確認してください。",
   "background_report_expand": "レポートを展開",
   "background_report_collapse": "レポートを折りたたむ",

@@ -159,6 +159,16 @@ class AppLocalizationsJa extends AppLocalizations {
   String get background_process_report => 'バックグラウンドプロセス';
 
   @override
+  String ng_shell_count(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count シェル',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get background_report_issues => '問題が報告されています。展開して詳細を確認してください。';
 
   @override

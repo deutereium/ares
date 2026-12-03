@@ -43,6 +43,7 @@
   "paste_attachment_failed_text_kept": "Impossible de joindre le texte collé. Il a été conservé dans le message.",
   "background_task_report": "Tâche en arrière-plan",
   "background_process_report": "Processus en arrière-plan",
+  "ng_shell_count": "{count, plural, =1{1 shell} other{{count} shells}}",
   "background_report_issues": "Des problèmes ont été signalés — développez pour les détails.",
   "background_report_expand": "Développer le rapport",
   "background_report_collapse": "Réduire le rapport",

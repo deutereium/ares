@@ -150,6 +150,16 @@ class AppLocalizationsZh extends AppLocalizations {
   String get background_process_report => '后台进程';
 
   @override
+  String ng_shell_count(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count 個 shell',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get background_report_issues => '已报告问题，展开查看详情。';
 
   @override
@@ -6285,6 +6295,16 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
 
   @override
   String get background_process_report => '后台进程';
+
+  @override
+  String ng_shell_count(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count 个 shell',
+    );
+    return '$_temp0';
+  }
 
   @override
   String get background_report_issues => '已报告问题，展开查看详情。';

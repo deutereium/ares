@@ -160,6 +160,17 @@ class AppLocalizationsDe extends AppLocalizations {
   String get background_process_report => 'Hintergrundprozess';
 
   @override
+  String ng_shell_count(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count Shells',
+      one: '1 Shell',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get background_report_issues =>
       'Probleme gemeldet — für Details aufklappen.';
 

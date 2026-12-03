@@ -34,6 +34,7 @@
   "paste_attachment_failed_text_kept": "Не вдалося додати вставлений текст як вкладення. Текст залишено в повідомленні.",
   "background_task_report": "Фонове завдання",
   "background_process_report": "Фоновий процес",
+  "ng_shell_count": "{count, plural, one{{count} оболонка} few{{count} оболонки} many{{count} оболонок} other{{count} оболонки}}",
   "background_report_issues": "Виявлено проблеми — розгорніть подробиці.",
   "background_report_expand": "Розгорнути звіт",
   "background_report_collapse": "Згорнути звіт",

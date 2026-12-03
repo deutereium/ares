@@ -380,6 +380,12 @@ abstract class AppLocalizations {
   /// **'Background process'**
   String get background_process_report;
 
+  /// No description provided for @ng_shell_count.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 shell} other{{count} shells}}'**
+  String ng_shell_count(int count);
+
   /// No description provided for @background_report_issues.
   ///
   /// In en, this message translates to:

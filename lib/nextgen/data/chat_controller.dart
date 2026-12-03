@@ -18,6 +18,7 @@ import '../../core/services/slash_command_errors.dart';
 import '../../core/services/ws_client.dart';
 import 'history_rows.dart';
 import 'nextgen_gateway.dart';
+import 'process_info.dart';
 import 'session_control.dart';
 import 'slash_exec.dart';
 import '../nextgen_l10n.dart';
@@ -955,6 +956,56 @@ class NgChatController extends ChangeNotifier {
 
   bool _controlUnsupported = false;
 
+  List<NgProcess> processes = const [];
+  List<NgProcess> get liveProcesses => [
+    for (final process in processes)
+      if (process.live) process,
+  ];
+
+  Timer? _processPoll;
+  bool _processFetching = false;
+
+  Future<void> refreshProcesses() async {
+    if (_disposed || runtimeId == null || _processFetching) return;
+    _processFetching = true;
+    try {
+      final reply = await gateway.call('process.list', const {});
+      if (_disposed) return;
+      processes = NgProcess.parseAll(reply['processes']);
+      _changed();
+    } catch (_) {
+    } finally {
+      _processFetching = false;
+      _scheduleProcessPoll();
+    }
+  }
+
+  Future<bool> stopProcess(NgProcess process) async {
+    try {
+      await gateway.call('process.kill', {'process_id': process.id});
+      processes = [
+        for (final p in processes)
+          if (p.id != process.id) p,
+      ];
+      _changedNow();
+      unawaited(refreshProcesses());
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  void _scheduleProcessPoll() {
+    _processPoll?.cancel();
+    if (_disposed || runtimeId == null) return;
+    final active = running || processes.any((p) => p.live);
+    if (!active) return;
+    _processPoll = Timer(
+      running ? const Duration(seconds: 2) : const Duration(seconds: 5),
+      () => unawaited(refreshProcesses()),
+    );
+  }
+
   final void Function(String storedId)? onCreated;
   final void Function()? onTurnFinished;
 
@@ -1089,6 +1140,7 @@ class NgChatController extends ChangeNotifier {
       _attachedOnce = true;
       unawaited(refreshControl());
       unawaited(refreshSubagents());
+      unawaited(refreshProcesses());
       // The server's list is authoritative: one answered elsewhere is gone.
       gateway.reconcileOpenRequests(result['open_requests'], known: known);
       // Requests that arrived before this chat bound its runtime id.
@@ -2024,6 +2076,7 @@ class NgChatController extends ChangeNotifier {
         // A new turn hasn't planned yet; the last plan is from before.
         todosLive = todosLive && running;
         running = true;
+        unawaited(refreshProcesses());
         _replyGap = false;
         error = null;
         turnStartedAt ??= DateTime.now();
@@ -2398,6 +2451,7 @@ class NgChatController extends ChangeNotifier {
     turnStartedAt = null;
     request = null;
     onTurnFinished?.call();
+    unawaited(refreshProcesses());
     // The goal's judge runs after the turn; pick up its verdict.
     if (control?.goal != null) unawaited(refreshControl());
     if (queued.isNotEmpty && !failed) {
@@ -2757,6 +2811,7 @@ class NgChatController extends ChangeNotifier {
     items.add(item);
     error = null;
     running = true;
+    unawaited(refreshProcesses());
     turnStartedAt = DateTime.now();
     _changed();
     final queued = <String>[];
@@ -3607,6 +3662,7 @@ class NgChatController extends ChangeNotifier {
   void dispose() {
     _disposed = true;
     _streamNotify?.cancel();
+    _processPoll?.cancel();
     for (final sub in _subs) {
       unawaited(sub.cancel());
     }

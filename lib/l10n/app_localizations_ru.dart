@@ -162,6 +162,19 @@ class AppLocalizationsRu extends AppLocalizations {
   String get background_process_report => 'Фоновый процесс';
 
   @override
+  String ng_shell_count(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count оболочки',
+      many: '$count оболочек',
+      few: '$count оболочки',
+      one: '$count оболочка',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get background_report_issues =>
       'Обнаружены проблемы — разверните для подробностей.';
 

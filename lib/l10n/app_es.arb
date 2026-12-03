@@ -43,6 +43,7 @@
   "paste_attachment_failed_text_kept": "No se pudo adjuntar el texto pegado. El texto se ha conservado en el mensaje.",
   "background_task_report": "Tarea en segundo plano",
   "background_process_report": "Proceso en segundo plano",
+  "ng_shell_count": "{count, plural, =1{1 shell} other{{count} shells}}",
   "background_report_issues": "Se notificaron problemas; expande para ver los detalles.",
   "background_report_expand": "Expandir informe",
   "background_report_collapse": "Contraer informe",

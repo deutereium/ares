@@ -159,6 +159,17 @@ class AppLocalizationsKo extends AppLocalizations {
   String get background_process_report => '백그라운드 프로세스';
 
   @override
+  String ng_shell_count(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '셸 $count개',
+      one: '셸 1개',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get background_report_issues => '문제가 보고되었습니다. 펼쳐서 자세히 확인하세요.';
 
   @override

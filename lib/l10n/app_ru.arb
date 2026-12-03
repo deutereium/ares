@@ -43,6 +43,7 @@
   "paste_attachment_failed_text_kept": "Не удалось прикрепить вставленный текст. Текст сохранён в сообщении.",
   "background_task_report": "Фоновая задача",
   "background_process_report": "Фоновый процесс",
+  "ng_shell_count": "{count, plural, one{{count} оболочка} few{{count} оболочки} many{{count} оболочек} other{{count} оболочки}}",
   "background_report_issues": "Обнаружены проблемы — разверните для подробностей.",
   "background_report_expand": "Развернуть отчёт",
   "background_report_collapse": "Свернуть отчёт",

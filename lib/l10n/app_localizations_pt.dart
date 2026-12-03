@@ -161,6 +161,17 @@ class AppLocalizationsPt extends AppLocalizations {
   String get background_process_report => 'Processo em segundo plano';
 
   @override
+  String ng_shell_count(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count shells',
+      one: '1 shell',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get background_report_issues =>
       'Foram comunicados problemas — expanda para ver os detalhes.';
 
@@ -6558,6 +6569,17 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get background_process_report => 'Processo em segundo plano';
+
+  @override
+  String ng_shell_count(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count shells',
+      one: '1 shell',
+    );
+    return '$_temp0';
+  }
 
   @override
   String get background_report_issues =>

@@ -42,6 +42,7 @@ import 'chat_pet.dart';
 import 'model_sheet.dart';
 import 'nextgen_scope.dart';
 import 'os_intake.dart';
+import 'process_badge.dart';
 import 'profile_switcher.dart';
 import 'project_greeting.dart';
 import 'session_dock.dart';
@@ -934,6 +935,8 @@ class _NgChatViewState extends State<NgChatView> {
                                 NgSessionDock(chat: chat),
                                 if (chat.error != null) _errorBar(c),
                                 if (chat.queued.isNotEmpty) _queue(c),
+                                if (chat.liveProcesses.isNotEmpty)
+                                  NgProcessBadge(chat: chat),
                                 if (chat.request != null)
                                   _InputPanel(
                                     chat: chat,

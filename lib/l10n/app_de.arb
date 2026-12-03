@@ -43,6 +43,7 @@
   "paste_attachment_failed_text_kept": "Der eingefügte Text konnte nicht angehängt werden. Er bleibt in der Nachricht erhalten.",
   "background_task_report": "Hintergrundaufgabe",
   "background_process_report": "Hintergrundprozess",
+  "ng_shell_count": "{count, plural, =1{1 Shell} other{{count} Shells}}",
   "background_report_issues": "Probleme gemeldet — für Details aufklappen.",
   "background_report_expand": "Bericht aufklappen",
   "background_report_collapse": "Bericht zuklappen",

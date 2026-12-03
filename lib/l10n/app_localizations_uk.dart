@@ -161,6 +161,19 @@ class AppLocalizationsUk extends AppLocalizations {
   String get background_process_report => 'Фоновий процес';
 
   @override
+  String ng_shell_count(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count оболонки',
+      many: '$count оболонок',
+      few: '$count оболонки',
+      one: '$count оболонка',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get background_report_issues =>
       'Виявлено проблеми — розгорніть подробиці.';
 

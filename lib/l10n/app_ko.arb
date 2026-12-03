@@ -43,6 +43,7 @@
   "paste_attachment_failed_text_kept": "붙여넣은 텍스트를 첨부하지 못했습니다. 텍스트는 메시지에 유지됩니다.",
   "background_task_report": "백그라운드 작업",
   "background_process_report": "백그라운드 프로세스",
+  "ng_shell_count": "{count, plural, =1{셸 1개} other{셸 {count}개}}",
   "background_report_issues": "문제가 보고되었습니다. 펼쳐서 자세히 확인하세요.",
   "background_report_expand": "보고서 펼치기",
   "background_report_collapse": "보고서 접기",
