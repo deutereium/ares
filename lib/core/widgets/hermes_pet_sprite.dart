@@ -13,8 +13,8 @@ import '../models/hermes_pet.dart';
 /// Draws one animation state of a petdex spritesheet.
 ///
 /// [bytes] must be the decoded sheet from `pet.info` (or the disk cache). The
-/// image is decoded once per byte set and the animation loop is driven by a
-/// controller that is always disposed with the widget.
+/// image is decoded once per byte set and the animation timer is disposed with
+/// the widget.
 class HermesPetSprite extends StatefulWidget {
   const HermesPetSprite({
     super.key,
@@ -35,17 +35,30 @@ class HermesPetSprite extends StatefulWidget {
   State<HermesPetSprite> createState() => _HermesPetSpriteState();
 }
 
-class _HermesPetSpriteState extends State<HermesPetSprite>
-    with SingleTickerProviderStateMixin {
+class _HermesPetSpriteState extends State<HermesPetSprite> {
   ui.Image? _image;
   Uint8List? _decodedFrom;
-  late final AnimationController _controller =
-      AnimationController(vsync: this);
+  Timer? _timer;
+  int _frame = 0;
+  bool? _tickerEnabled;
+  bool? _reduceMotion;
 
   @override
   void initState() {
     super.initState();
     _decode();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final tickerEnabled = TickerMode.of(context);
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    if (tickerEnabled == _tickerEnabled && reduceMotion == _reduceMotion) {
+      return;
+    }
+    _tickerEnabled = tickerEnabled;
+    _reduceMotion = reduceMotion;
     _syncLoop();
   }
 
@@ -90,15 +103,33 @@ class _HermesPetSpriteState extends State<HermesPetSprite>
     previous?.dispose();
   }
 
+  /// Advances one spritesheet frame per step instead of rebuilding on every
+  /// display vsync.
+  ///
+  /// The sheet only has `frameCountFor(state)` frames per `loopMs` (six frames
+  /// over 1.1 s by default), so a vsync-driven loop rebuilds and repaints the
+  /// page roughly ten times more often than the art changes. A periodic timer
+  /// at the sheet's real frame rate keeps an idle mascot cheap on desktop and
+  /// mobile alike.
   void _syncLoop() {
-    final ms = widget.info.loopMs;
-    _controller.duration = Duration(milliseconds: ms);
-    if (!_controller.isAnimating) _controller.repeat();
+    _timer?.cancel();
+    _timer = null;
+    _frame = 0;
+    final frames = math.max(1, widget.info.frameCountFor(widget.state));
+    final animate =
+        (_tickerEnabled ?? true) && !(_reduceMotion ?? false) && frames > 1;
+    if (!animate) return;
+    final loopMs = math.max(1, widget.info.loopMs);
+    final step = math.max(1, (loopMs / frames).round());
+    _timer = Timer.periodic(Duration(milliseconds: step), (_) {
+      if (!mounted) return;
+      setState(() => _frame = (_frame + 1) % frames);
+    });
   }
 
   @override
   void dispose() {
-    _controller.dispose();
+    _timer?.cancel();
     _image?.dispose();
     super.dispose();
   }
@@ -118,22 +149,21 @@ class _HermesPetSpriteState extends State<HermesPetSprite>
     final rowIndex = widget.info.rowIndexFor(widget.state);
     final frameCount = math.max(1, widget.info.frameCountFor(widget.state));
 
-    return AnimatedBuilder(
-      animation: _controller,
-      builder: (context, child) {
-        final frame = math.min(frameCount - 1, (_controller.value * frameCount).floor());
-        return CustomPaint(
-          size: Size(width, height),
-          painter: _PetSheetPainter(
-            image: image,
-            frameIndex: frame,
-            rowIndex: rowIndex,
-            columns: columns,
-            frameWidth: widget.info.frameWidth,
-            frameHeight: widget.info.frameHeight,
-          ),
-        );
-      },
+    // The mascot sits in a full-page Stack. Without its own layer every frame
+    // would dirty the chat page (including glass backdrop filters) instead of
+    // this small sprite.
+    return RepaintBoundary(
+      child: CustomPaint(
+        size: Size(width, height),
+        painter: _PetSheetPainter(
+          image: image,
+          frameIndex: _frame.clamp(0, frameCount - 1),
+          rowIndex: rowIndex,
+          columns: columns,
+          frameWidth: widget.info.frameWidth,
+          frameHeight: widget.info.frameHeight,
+        ),
+      ),
     );
   }
 }
