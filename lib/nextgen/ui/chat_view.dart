@@ -11,6 +11,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:flutter_markdown/flutter_markdown.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/l10n/l10n.dart';
@@ -846,6 +848,38 @@ class _NgChatViewState extends State<NgChatView> {
                   icon: const Icon(Icons.more_horiz),
                   onPressed: widget.onOpenDestinations,
                 ),
+              if (!chat.isNew && chat.items.isNotEmpty)
+                PopupMenuButton<String>(
+                  key: const ValueKey('ng-chat-actions-menu'),
+                  tooltip: ngL.ng_chat_actions,
+                  icon: const Icon(Icons.more_vert),
+                  onSelected: (value) {
+                    switch (value) {
+                      case 'find':
+                        unawaited(_findInChat());
+                      case 'export':
+                        unawaited(_exportChat());
+                    }
+                  },
+                  itemBuilder: (context) => [
+                    PopupMenuItem(
+                      value: 'find',
+                      child: ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        leading: const Icon(Icons.search),
+                        title: Text(ngL.ng_find_in_chat),
+                      ),
+                    ),
+                    PopupMenuItem(
+                      value: 'export',
+                      child: ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        leading: const Icon(Icons.ios_share),
+                        title: Text(ngL.ng_export_chat),
+                      ),
+                    ),
+                  ],
+                ),
               IconButton(
                 tooltip: ngL.ng_new_chat,
                 icon: const Icon(Icons.edit_square),
@@ -964,6 +998,272 @@ class _NgChatViewState extends State<NgChatView> {
       await chat.rename(title);
     } catch (e) {
       if (mounted) ngToast(context, ngL.ng_couldn_t_rename(e));
+    }
+  }
+
+  Future<void> _editUserMessage(NgUserItem item) async {
+    final text = await ngPromptText(
+      context,
+      title: ngL.ng_edit_and_resend,
+      initial: item.text,
+      maxLines: 8,
+    );
+    if (!mounted || text == null || text.trim().isEmpty) return;
+    if (chat.running) {
+      ngToast(context, ngL.ng_hermes_is_still_working);
+      return;
+    }
+    try {
+      await chat.rewindToUserMessage(item);
+      if (!mounted) return;
+      await chat.send(text.trim());
+    } catch (e) {
+      if (mounted) ngToast(context, _chatActionError(e));
+    }
+  }
+
+  Future<void> _branchFrom(NgItem item) async {
+    if (chat.running) {
+      ngToast(context, ngL.ng_hermes_is_still_working);
+      return;
+    }
+    try {
+      await chat.branchFromItem(item);
+      if (mounted) ngToast(context, ngL.ng_branch_created_in_hermes_history);
+    } catch (e) {
+      if (mounted) ngToast(context, _chatActionError(e));
+    }
+  }
+
+  String _chatActionError(Object error) {
+    final message = error is StateError ? error.message : error.toString();
+    return message.replaceFirst(RegExp(r'^Bad state: '), '');
+  }
+
+  Future<void> _copyMessage(String text) async {
+    await Clipboard.setData(ClipboardData(text: text));
+    if (mounted) ngToast(context, ngL.ng_copied);
+  }
+
+  Future<void> _showMessageActions(NgItem item) async {
+    final c = NgColors.of(context);
+    final text = switch (item) {
+      NgUserItem() => item.text,
+      NgAssistantItem() => item.text,
+      _ => '',
+    };
+    final canBranch =
+        !chat.running &&
+        switch (item) {
+          NgUserItem() => item.storedRowId != null,
+          NgAssistantItem() => item.storedRowId != null,
+          _ => false,
+        };
+    final choice = await showNgSheet<String>(
+      context,
+      builder: (sheetContext) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (text.isNotEmpty)
+              ListTile(
+                leading: const Icon(Icons.copy_rounded),
+                title: Text(ngL.ng_copy),
+                onTap: () => Navigator.pop(sheetContext, 'copy'),
+              ),
+            if (item is NgUserItem && item.storedRowId != null && !chat.running)
+              ListTile(
+                leading: const Icon(Icons.edit_outlined),
+                title: Text(ngL.ng_edit_and_resend),
+                enabled: !chat.running,
+                onTap: () => Navigator.pop(sheetContext, 'edit'),
+              ),
+            if (canBranch)
+              ListTile(
+                leading: const Icon(Icons.call_split),
+                title: Text(ngL.ng_branch_from_here),
+                onTap: () => Navigator.pop(sheetContext, 'branch'),
+              ),
+            ListTile(
+              leading: Icon(Icons.close, color: c.text3),
+              title: Text(ngL.cancel),
+              onTap: () => Navigator.pop(sheetContext),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (!mounted || choice == null) return;
+    switch (choice) {
+      case 'copy':
+        await _copyMessage(text);
+      case 'edit':
+        if (item is NgUserItem) await _editUserMessage(item);
+      case 'branch':
+        await _branchFrom(item);
+    }
+  }
+
+  Future<void> _scrollToItem(NgItem target) async {
+    final list = chat.items;
+    final index = list.indexOf(target);
+    if (index < 0 || !_scroll.hasClients) return;
+    final position = _scroll.position;
+    final fraction = list.length <= 1
+        ? 0.0
+        : (list.length - 1 - index) / (list.length - 1);
+    await _scroll.animateTo(
+      (position.maxScrollExtent * fraction).clamp(
+        position.minScrollExtent,
+        position.maxScrollExtent,
+      ),
+      duration: const Duration(milliseconds: 280),
+      curve: Curves.easeOutCubic,
+    );
+  }
+
+  Future<void> _findInChat() async {
+    final items = List<NgItem>.of(chat.items);
+    await showNgSheet<void>(
+      context,
+      builder: (sheetContext) {
+        var query = '';
+        return StatefulBuilder(
+          builder: (context, setSheetState) {
+            final needle = query.trim().toLowerCase();
+            final matches = <({NgItem item, String snippet})>[];
+            if (needle.isNotEmpty) {
+              for (final item in items) {
+                final text = switch (item) {
+                  NgUserItem() => item.text,
+                  NgAssistantItem() => item.text,
+                  NgSystemItem() => item.body,
+                  NgCommandItem() => item.output,
+                  NgNoticeItem() => item.text,
+                  _ => '',
+                };
+                final hit = text.toLowerCase().indexOf(needle);
+                if (hit < 0) continue;
+                final start = hit > 36 ? hit - 36 : 0;
+                final end = hit + needle.length + 64 < text.length
+                    ? hit + needle.length + 64
+                    : text.length;
+                final snippet = text
+                    .substring(start, end)
+                    .replaceAll(RegExp(r'\s+'), ' ')
+                    .trim();
+                matches.add((item: item, snippet: snippet));
+              }
+            }
+            return SafeArea(
+              child: SizedBox(
+                height: 420,
+                child: Column(
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 4, 20, 10),
+                      child: TextField(
+                        autofocus: true,
+                        decoration: InputDecoration(
+                          hintText: ngL.ng_find_in_chat,
+                          prefixIcon: const Icon(Icons.search),
+                        ),
+                        onChanged: (value) =>
+                            setSheetState(() => query = value),
+                      ),
+                    ),
+                    Expanded(
+                      child: needle.isEmpty
+                          ? const SizedBox.shrink()
+                          : matches.isEmpty
+                          ? Center(
+                              child: Text(
+                                ngL.ng_no_matches,
+                                style: NgType.bodySmall.copyWith(
+                                  color: NgColors.of(context).text3,
+                                ),
+                              ),
+                            )
+                          : ListView.builder(
+                              itemCount: matches.length,
+                              itemBuilder: (context, index) {
+                                final match = matches[index];
+                                return ListTile(
+                                  title: Text(
+                                    match.snippet,
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: NgType.bodySmall.copyWith(
+                                      color: NgColors.of(context).text2,
+                                    ),
+                                  ),
+                                  onTap: () {
+                                    Navigator.pop(sheetContext);
+                                    _scrollToItem(match.item);
+                                  },
+                                );
+                              },
+                            ),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
+  Future<void> _exportChat() async {
+    final buffer = StringBuffer()
+      ..writeln('# ${chat.title.trim().isEmpty ? ngL.ng_new_chat : chat.title}')
+      ..writeln()
+      ..writeln('_${ngL.ng_exported_from_ares}_')
+      ..writeln();
+    for (final item in chat.items) {
+      final text = switch (item) {
+        NgUserItem() => item.text,
+        NgAssistantItem() => item.text,
+        NgSystemItem() => item.body,
+        NgCommandItem() => '\$${item.command}\n\n```\n${item.output}\n```',
+        NgNoticeItem() => item.text,
+        _ => '',
+      };
+      if (text.trim().isEmpty) continue;
+      final speaker = switch (item) {
+        NgUserItem() => ngL.ng_you,
+        NgAssistantItem() => ngL.ng_hermes,
+        _ => ngL.ng_system_message,
+      };
+      buffer
+        ..writeln('## $speaker')
+        ..writeln()
+        ..writeln(text.trim())
+        ..writeln();
+    }
+    final stamp = DateTime.now()
+        .toIso8601String()
+        .replaceAll(':', '-')
+        .split('.')
+        .first;
+    final safeTitle = (chat.title.trim().isEmpty ? 'chat' : chat.title)
+        .replaceAll(RegExp(r'[^A-Za-z0-9._-]+'), '-')
+        .replaceAll(RegExp(r'^-+|-+$'), '');
+    try {
+      final dir = await getTemporaryDirectory();
+      final file = File(
+        '${dir.path}/ares-chat-${safeTitle.isEmpty ? 'chat' : safeTitle}-$stamp.md',
+      );
+      await file.writeAsString(buffer.toString(), flush: true);
+      await SharePlus.instance.share(
+        ShareParams(
+          subject: chat.title,
+          files: <XFile>[XFile(file.path, mimeType: 'text/markdown')],
+        ),
+      );
+    } catch (e) {
+      if (mounted) ngToast(context, ngL.ng_export_failed(e.toString()));
     }
   }
 
@@ -1248,6 +1548,13 @@ class _NgChatViewState extends State<NgChatView> {
       NgUserItem() => _UserBubble(
         item: item,
         onRetry: i == lastUserIndex && !chat.running ? chat.retryLast : null,
+        onActions: () => _showMessageActions(item),
+        onEdit: item.storedRowId != null && !chat.running
+            ? () => _editUserMessage(item)
+            : null,
+        onBranch: item.storedRowId != null && !chat.running
+            ? () => _branchFrom(item)
+            : null,
       ),
       NgAssistantItem() => _AssistantBlock(
         item: item,
@@ -1255,6 +1562,9 @@ class _NgChatViewState extends State<NgChatView> {
         filesIdentity: (NgScope.of(context).connection.id, chat.storedId),
         last: i == items.length - 1,
         onRetry: i == items.length - 1 && !chat.running ? chat.retryLast : null,
+        onBranch: item.storedRowId != null && !chat.running
+            ? () => _branchFrom(item)
+            : null,
         readAloud: _readAloud,
       ),
       NgSystemItem() => _SystemCard(item: item),
@@ -1833,9 +2143,18 @@ class _CommandCardState extends State<_CommandCard> {
 }
 
 class _UserBubble extends StatelessWidget {
-  const _UserBubble({required this.item, this.onRetry});
+  const _UserBubble({
+    required this.item,
+    this.onRetry,
+    this.onActions,
+    this.onEdit,
+    this.onBranch,
+  });
   final NgUserItem item;
   final VoidCallback? onRetry;
+  final VoidCallback? onActions;
+  final VoidCallback? onEdit;
+  final VoidCallback? onBranch;
 
   @override
   Widget build(BuildContext context) {
@@ -1907,11 +2226,52 @@ class _UserBubble extends StatelessWidget {
             ),
           if (item.time != null && !item.pending)
             Padding(
-              padding: const EdgeInsets.only(top: 4, right: 4),
-              child: Text(
-                ngStamp(context, item.time!),
-                key: const ValueKey('ng-user-time'),
-                style: NgType.caption.copyWith(color: c.textMuted),
+              padding: const EdgeInsets.only(top: 2, right: 2),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    ngStamp(context, item.time!),
+                    key: const ValueKey('ng-user-time'),
+                    style: NgType.caption.copyWith(color: c.textMuted),
+                  ),
+                  if (onActions != null)
+                    PopupMenuButton<String>(
+                      key: const ValueKey('ng-user-message-actions'),
+                      tooltip: ngL.ng_message_actions,
+                      padding: EdgeInsets.zero,
+                      iconSize: 16,
+                      icon: Icon(Icons.more_horiz, color: c.text3),
+                      onSelected: (value) {
+                        switch (value) {
+                          case 'copy':
+                            Clipboard.setData(ClipboardData(text: item.text));
+                            ngToast(context, ngL.ng_copied);
+                          case 'edit':
+                            onEdit?.call();
+                          case 'branch':
+                            onBranch?.call();
+                        }
+                      },
+                      itemBuilder: (context) => [
+                        if (item.text.isNotEmpty)
+                          PopupMenuItem(
+                            value: 'copy',
+                            child: Text(ngL.ng_copy),
+                          ),
+                        if (onEdit != null)
+                          PopupMenuItem(
+                            value: 'edit',
+                            child: Text(ngL.ng_edit_and_resend),
+                          ),
+                        if (onBranch != null)
+                          PopupMenuItem(
+                            value: 'branch',
+                            child: Text(ngL.ng_branch_from_here),
+                          ),
+                      ],
+                    ),
+                ],
               ),
             ),
           if (item.failure != null)
@@ -2208,6 +2568,7 @@ class _AssistantBlock extends StatefulWidget {
     required this.filesIdentity,
     required this.readAloud,
     this.onRetry,
+    this.onBranch,
   });
   final NgAssistantItem item;
 
@@ -2216,6 +2577,7 @@ class _AssistantBlock extends StatefulWidget {
   final Object filesIdentity;
   final bool last;
   final VoidCallback? onRetry;
+  final VoidCallback? onBranch;
 
   /// Shared transcript playback: this reply's row shows Stop while it reads.
   final NgReadAloud readAloud;
@@ -2626,6 +2988,12 @@ class _AssistantBlockState extends State<_AssistantBlock> {
                     tooltip: ngL.report_ai_output,
                     onTap: reportAresAiOutput,
                   ),
+                  if (widget.onBranch != null)
+                    _ActionIcon(
+                      icon: Icons.call_split,
+                      tooltip: ngL.ng_branch_from_here,
+                      onTap: widget.onBranch!,
+                    ),
                   if (widget.onRetry != null)
                     _ActionIcon(
                       icon: Icons.refresh_rounded,

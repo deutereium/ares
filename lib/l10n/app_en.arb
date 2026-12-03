@@ -1821,6 +1821,99 @@
   "ng_browser": "Browser",
   "ng_in_the_browser_sso": "In the browser (SSO)",
   "ng_profiles": "Profiles",
+  "ng_profile_manager": "Profile Manager",
+  "ng_manage_profiles": "Profiles, memory and skills",
+  "ng_new_profile": "New profile",
+  "ng_profile_name": "Profile name",
+  "ng_profile_description": "Description",
+  "ng_create_profile": "Create profile",
+  "ng_delete_profile": "Delete profile",
+  "ng_rename_profile": "Rename profile",
+  "ng_current_profile": "Current",
+  "ng_no_profiles": "No profiles",
+  "ng_profiles_and_agent_data": "Profiles, memory and skills",
+  "ng_default_badge": "Default",
+  "ng_profile_model_label": "Model",
+  "ng_profile_path_label": "Path",
+  "ng_profile_skills_label": "Skills",
+  "ng_profile_skills_count": "{count} skills",
+  "@ng_profile_skills_count": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "ng_clone_from_default": "Copy configuration and skills from default",
+  "ng_create_profile_name_hint": "lowercase, no spaces",
+  "ng_change_description": "Change description",
+  "ng_memory_files": "Memory",
+  "ng_no_memory_yet": "No entries yet.",
+  "ng_skill_locked": "Locked",
+  "ng_skill_created": "Skill created",
+  "ng_skill_saved": "Skill saved",
+  "ng_memory_saved": "Memory saved",
+  "ng_failed_to_save": "Could not save: {error}",
+  "@ng_failed_to_save": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "ng_failed_to_load": "Could not load: {error}",
+  "@ng_failed_to_load": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "ng_edit_memory_file": "Edit memory",
+  "ng_edit_skill_content": "Edit skill",
+  "ng_skill_name": "Skill name",
+  "ng_new_skill_name": "New skill name",
+  "ng_refresh": "Refresh",
+  "ng_edit": "Edit",
+  "ng_provider": "Provider",
+  "ng_profile_created": "Profile created",
+  "ng_profile_deleted": "Profile deleted",
+  "ng_profile_saved": "Profile updated",
+  "ng_delete_profile_confirm": "Delete \"{name}\"? This cannot be undone.",
+  "@ng_delete_profile_confirm": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "ng_failed_to_load_profile": "Could not load profile",
+  "ng_skill_content": "Skill content",
+  "ng_new_skill": "New skill",
+  "ng_memory_entry": "Memory entry",
+  "ng_about_you": "About you",
+  "ng_agent_notes": "Agent notes",
+  "ng_soul": "SOUL",
+  "ng_open_config": "Configuration",
+  "ng_open_models": "Models",
+  "ng_chat_actions": "Chat actions",
+  "ng_message_actions": "Message actions",
+  "ng_find_in_chat": "Find in chat",
+  "ng_export_chat": "Export chat",
+  "ng_branch_from_here": "Branch from here",
+  "ng_exported_from_ares": "Exported from Ares",
+  "ng_no_matches": "No matches",
+  "ng_message_actions_unavailable": "This message cannot be edited yet.",
+  "ng_export_failed": "Export failed: {error}",
+  "@ng_export_failed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "ng_you": "You",
+  "ng_hermes": "Hermes",
   "ng_this_dashboard_offers_neither_a_username": "This dashboard offers neither a username/password provider nor browser sign-in. Update Hermes, or configure the username/password provider on the server.",
   "ng_the_auth_gate_is_off_on": "The auth gate is off on this dashboard. Anyone who can reach it can use your agent.",
   "ng_couldn_t_reach_the_dashboard": "Couldn't reach the dashboard",
@@ -2668,5 +2761,7 @@
   "ng_pets_cached": "Showing cached pet",
   "ng_pets_gallery_hint": "Pets are installed on your gateway",
   "ng_pets_retry": "Retry",
-  "ng_pets_preview_unavailable": "Preview unavailable"
+  "ng_pets_preview_unavailable": "Preview unavailable",
+  "ng_edit_and_resend": "Edit and resend",
+  "ng_branch_created_in_hermes_history": "Branch created in Hermes history"
 }

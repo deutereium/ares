@@ -882,6 +882,7 @@ Future<String?> ngPromptText(
   required String title,
   String initial = '',
   String? confirm,
+  int maxLines = 1,
 }) async {
   final controller = TextEditingController(text: initial);
   final result = await showNgDialog<String>(
@@ -891,7 +892,11 @@ Future<String?> ngPromptText(
       content: TextField(
         controller: controller,
         autofocus: true,
-        onSubmitted: (v) => Navigator.pop(context, v),
+        minLines: 1,
+        maxLines: maxLines,
+        onSubmitted: maxLines == 1
+            ? (v) => Navigator.pop(context, v)
+            : null,
       ),
       actions: [
         TextButton(

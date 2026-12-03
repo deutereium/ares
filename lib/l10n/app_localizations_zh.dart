@@ -4288,7 +4288,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get ng_drop_files_to_attach => '拖放文件以添加附件';
 
   @override
-  String get ng_folders_can_t_be_attached => "无法附加文件夹";
+  String get ng_folders_can_t_be_attached => '无法附加文件夹';
 
   @override
   String get ng_stop_dictation => '停止听写';
@@ -4539,6 +4539,192 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get ng_profiles => '配置文件';
+
+  @override
+  String get ng_profile_manager => 'Profile Manager';
+
+  @override
+  String get ng_manage_profiles => 'Profiles, memory and skills';
+
+  @override
+  String get ng_new_profile => 'New profile';
+
+  @override
+  String get ng_profile_name => 'Profile name';
+
+  @override
+  String get ng_profile_description => 'Description';
+
+  @override
+  String get ng_create_profile => 'Create profile';
+
+  @override
+  String get ng_delete_profile => 'Delete profile';
+
+  @override
+  String get ng_rename_profile => 'Rename profile';
+
+  @override
+  String get ng_current_profile => 'Current';
+
+  @override
+  String get ng_no_profiles => 'No profiles';
+
+  @override
+  String get ng_profiles_and_agent_data => 'Profiles, memory and skills';
+
+  @override
+  String get ng_default_badge => 'Default';
+
+  @override
+  String get ng_profile_model_label => 'Model';
+
+  @override
+  String get ng_profile_path_label => 'Path';
+
+  @override
+  String get ng_profile_skills_label => 'Skills';
+
+  @override
+  String ng_profile_skills_count(int count) {
+    return '$count skills';
+  }
+
+  @override
+  String get ng_clone_from_default =>
+      'Copy configuration and skills from default';
+
+  @override
+  String get ng_create_profile_name_hint => 'lowercase, no spaces';
+
+  @override
+  String get ng_change_description => 'Change description';
+
+  @override
+  String get ng_memory_files => 'Memory';
+
+  @override
+  String get ng_no_memory_yet => 'No entries yet.';
+
+  @override
+  String get ng_skill_locked => 'Locked';
+
+  @override
+  String get ng_skill_created => 'Skill created';
+
+  @override
+  String get ng_skill_saved => 'Skill saved';
+
+  @override
+  String get ng_memory_saved => 'Memory saved';
+
+  @override
+  String ng_failed_to_save(String error) {
+    return 'Could not save: $error';
+  }
+
+  @override
+  String ng_failed_to_load(String error) {
+    return 'Could not load: $error';
+  }
+
+  @override
+  String get ng_edit_memory_file => 'Edit memory';
+
+  @override
+  String get ng_edit_skill_content => 'Edit skill';
+
+  @override
+  String get ng_skill_name => 'Skill name';
+
+  @override
+  String get ng_new_skill_name => 'New skill name';
+
+  @override
+  String get ng_refresh => 'Refresh';
+
+  @override
+  String get ng_edit => 'Edit';
+
+  @override
+  String get ng_provider => 'Provider';
+
+  @override
+  String get ng_profile_created => 'Profile created';
+
+  @override
+  String get ng_profile_deleted => 'Profile deleted';
+
+  @override
+  String get ng_profile_saved => 'Profile updated';
+
+  @override
+  String ng_delete_profile_confirm(String name) {
+    return 'Delete \"$name\"? This cannot be undone.';
+  }
+
+  @override
+  String get ng_failed_to_load_profile => 'Could not load profile';
+
+  @override
+  String get ng_skill_content => 'Skill content';
+
+  @override
+  String get ng_new_skill => 'New skill';
+
+  @override
+  String get ng_memory_entry => 'Memory entry';
+
+  @override
+  String get ng_about_you => 'About you';
+
+  @override
+  String get ng_agent_notes => 'Agent notes';
+
+  @override
+  String get ng_soul => 'SOUL';
+
+  @override
+  String get ng_open_config => 'Configuration';
+
+  @override
+  String get ng_open_models => 'Models';
+
+  @override
+  String get ng_chat_actions => 'Chat actions';
+
+  @override
+  String get ng_message_actions => 'Message actions';
+
+  @override
+  String get ng_find_in_chat => 'Find in chat';
+
+  @override
+  String get ng_export_chat => 'Export chat';
+
+  @override
+  String get ng_branch_from_here => 'Branch from here';
+
+  @override
+  String get ng_exported_from_ares => 'Exported from Ares';
+
+  @override
+  String get ng_no_matches => 'No matches';
+
+  @override
+  String get ng_message_actions_unavailable =>
+      'This message cannot be edited yet.';
+
+  @override
+  String ng_export_failed(String error) {
+    return 'Export failed: $error';
+  }
+
+  @override
+  String get ng_you => 'You';
+
+  @override
+  String get ng_hermes => 'Hermes';
 
   @override
   String get ng_this_dashboard_offers_neither_a_username =>
@@ -5946,6 +6132,13 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get ng_pets_preview_unavailable => 'Preview unavailable';
+
+  @override
+  String get ng_edit_and_resend => 'Edit and resend';
+
+  @override
+  String get ng_branch_created_in_hermes_history =>
+      'Branch created in Hermes history';
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hans`).
@@ -10035,6 +10228,12 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
 
   @override
   String get ng_attach => '添加附件';
+
+  @override
+  String get ng_drop_files_to_attach => '拖放文件以添加附件';
+
+  @override
+  String get ng_folders_can_t_be_attached => '无法附加文件夹';
 
   @override
   String get ng_stop_dictation => '停止听写';

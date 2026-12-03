@@ -192,6 +192,9 @@ class NgUserItem extends NgItem {
   /// submits this. Null when [text] is what was sent.
   final String? sentText;
 
+  /// Stored message row id, when this bubble came from history.
+  final int? storedRowId;
+
   NgUserItem(
     super.key,
     this.text, {
@@ -202,6 +205,7 @@ class NgUserItem extends NgItem {
     this.files = const [],
     this.submissionId,
     this.sentText,
+    this.storedRowId,
   });
 }
 
@@ -245,6 +249,9 @@ class NgAssistantItem extends NgItem {
   String text = '';
   String reasoning = '';
   final List<NgTool> tools = [];
+
+  /// Stored row id of the last row merged into this reply, for message actions.
+  int? storedRowId;
 
   /// Thoughts, tools and answer chunks in the order they happened. Empty on
   /// items built by older code or tests; the view then uses the flat fields.
@@ -1173,6 +1180,11 @@ class NgChatController extends ChangeNotifier {
     return null;
   }
 
+  static int? _rowId(Object? id) {
+    if (id is int) return id > 0 ? id : null;
+    return int.tryParse(id?.toString() ?? '');
+  }
+
   /// A runtime notice: a centred line when short, else a collapsed card.
   void _addNotice(String text, {DateTime? time, List<NgItem>? into}) {
     final items = into ?? this.items;
@@ -1368,10 +1380,14 @@ class NgChatController extends ChangeNotifier {
                 body,
                 time: _time(m['timestamp']),
                 files: files,
+                storedRowId: _rowId(m['id']),
               ),
             );
           } else {
-            reply = NgAssistantItem(_key('a'), open: false);
+            reply = NgAssistantItem(
+              _key('a'),
+              open: false,
+            )..storedRowId = _rowId(m['id']);
             reply.addTextBlock(split.$2);
             items.add(reply);
           }
@@ -1398,6 +1414,7 @@ class NgChatController extends ChangeNotifier {
             time: _time(m['timestamp']),
             steered: displayKind == 'steer',
             files: files,
+            storedRowId: _rowId(m['id']),
           ),
         );
       } else if (role == 'assistant') {
@@ -1406,6 +1423,7 @@ class NgChatController extends ChangeNotifier {
           items.add(r);
           return r;
         }();
+        reply.storedRowId = _rowId(m['id']) ?? reply.storedRowId;
         final reasoning =
             (m['display_reasoning'] ?? m['reasoning'])?.toString() ?? '';
         reply.addReasoningBlock(reasoning);
@@ -3043,6 +3061,83 @@ class NgChatController extends ChangeNotifier {
       submissionId: last.failure != null ? last.submissionId : null,
       display: last.sentText == null ? null : last.text,
     );
+  }
+
+  bool get canRewriteTranscript => !running && storedId != null;
+
+  /// Takes the conversation back to just before [target], whose own prompt is
+  /// left in the composer by the caller. Uses the authority's fenced rewind.
+  Future<void> rewindToUserMessage(NgUserItem target) async {
+    final rowId = target.storedRowId;
+    if (rowId == null) {
+      throw StateError(ngL.ng_message_actions_unavailable);
+    }
+    await _mutateTranscript('rewind', {'target_message_id': rowId});
+    await _reloadShownHistory();
+  }
+
+  /// Creates an independent session copying this transcript through [item].
+  /// Returns the new stored session id when the gateway names one.
+  Future<String?> branchFromItem(NgItem item) async {
+    final rowId = switch (item) {
+      NgUserItem() => item.storedRowId,
+      NgAssistantItem() => item.storedRowId,
+      _ => null,
+    };
+    if (rowId == null) {
+      throw StateError(ngL.ng_message_actions_unavailable);
+    }
+    final result = await _mutateTranscript('branch', {
+      'through_message_id': rowId,
+    });
+    return result['branched_session_id']?.toString();
+  }
+
+  Future<Map<String, dynamic>> _mutateTranscript(
+    String operation,
+    Map<String, dynamic> payload,
+  ) async {
+    if (running) throw StateError(ngL.ng_hermes_is_still_working);
+    var retried = false;
+    while (true) {
+      if (runtimeId == null || _revision == null || _executionGeneration == null) {
+        await _attach();
+      }
+      final sessionId = runtimeId ?? storedId;
+      if (sessionId == null ||
+          _revision == null ||
+          _executionGeneration == null) {
+        throw StateError(ngL.ng_the_gateway_connection_dropped_try_again);
+      }
+      final params = <String, dynamic>{
+        'session_id': sessionId,
+        'request_id': const Uuid().v4(),
+        'expected_revision': _revision,
+        'expected_generation': _executionGeneration,
+        'operation': operation,
+        'payload': payload,
+      };
+      try {
+        final result = await gateway.call(
+          'session.mutate',
+          params,
+          timeout: const Duration(seconds: 60),
+        );
+        _withAuthority(result);
+        return result;
+      } on JsonRpcError catch (e) {
+        final fence =
+            _modelErrorIs(e, 'revision_conflict') ||
+            _modelErrorIs(e, 'stale_generation');
+        if (fence && !retried) {
+          retried = true;
+          _withAuthority(e.data);
+          await _attach();
+          continue;
+        }
+        throw StateError(_clean(e));
+      }
+    }
   }
 
   bool _answer(Map<String, dynamic> result) {

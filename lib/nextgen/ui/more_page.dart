@@ -7,14 +7,13 @@ import 'package:flutter/material.dart';
 
 import '../../core/l10n/l10n.dart';
 import '../../core/models/hermes_project.dart';
-import '../../core/screens/memory_screen.dart';
 import '../../core/screens/projects_root_screen.dart';
-import '../../core/screens/skills_screen.dart';
 import '../../core/services/connection_manager.dart';
 import '../../core/services/dashboard_api_client.dart';
 import '../theme/nextgen_theme.dart';
 import 'models_page.dart';
 import 'nextgen_scope.dart';
+import 'profile_manager_page.dart';
 import 'profile_switcher.dart';
 import 'projects_page.dart';
 import 'scheduled_page.dart';
@@ -152,32 +151,10 @@ class _NgMorePageState extends State<NgMorePage> {
             child: Column(
               children: [
                 NgRow(
-                  icon: Icons.memory,
-                  title: ngL.ng_memory,
-                  subtitle: ngL.ng_what_hermes_remembers_about_you,
-                  onTap: () => push(
-                    scoped(
-                      surface: 'memory',
-                      builder: (profile, header) => MemoryScreen(
-                        connection: _connectionFor(profile),
-                        header: header,
-                      ),
-                    ),
-                  ),
-                ),
-                NgRow(
-                  icon: Icons.auto_fix_high_outlined,
-                  title: ngL.ng_skills_library,
-                  subtitle: ngL.ng_browse_and_read_installed_skills,
-                  onTap: () => push(
-                    scoped(
-                      surface: 'skills',
-                      builder: (profile, header) => SkillsScreen(
-                        connection: _connectionFor(profile),
-                        header: header,
-                      ),
-                    ),
-                  ),
+                  icon: Icons.manage_accounts_outlined,
+                  title: ngL.ng_profile_manager,
+                  subtitle: ngL.ng_profiles_and_agent_data,
+                  onTap: () => push(const NgProfileManagerPage()),
                 ),
                 NgRow(
                   icon: Icons.code,

@@ -7938,6 +7938,354 @@ abstract class AppLocalizations {
   /// **'Profiles'**
   String get ng_profiles;
 
+  /// No description provided for @ng_profile_manager.
+  ///
+  /// In en, this message translates to:
+  /// **'Profile Manager'**
+  String get ng_profile_manager;
+
+  /// No description provided for @ng_manage_profiles.
+  ///
+  /// In en, this message translates to:
+  /// **'Profiles, memory and skills'**
+  String get ng_manage_profiles;
+
+  /// No description provided for @ng_new_profile.
+  ///
+  /// In en, this message translates to:
+  /// **'New profile'**
+  String get ng_new_profile;
+
+  /// No description provided for @ng_profile_name.
+  ///
+  /// In en, this message translates to:
+  /// **'Profile name'**
+  String get ng_profile_name;
+
+  /// No description provided for @ng_profile_description.
+  ///
+  /// In en, this message translates to:
+  /// **'Description'**
+  String get ng_profile_description;
+
+  /// No description provided for @ng_create_profile.
+  ///
+  /// In en, this message translates to:
+  /// **'Create profile'**
+  String get ng_create_profile;
+
+  /// No description provided for @ng_delete_profile.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete profile'**
+  String get ng_delete_profile;
+
+  /// No description provided for @ng_rename_profile.
+  ///
+  /// In en, this message translates to:
+  /// **'Rename profile'**
+  String get ng_rename_profile;
+
+  /// No description provided for @ng_current_profile.
+  ///
+  /// In en, this message translates to:
+  /// **'Current'**
+  String get ng_current_profile;
+
+  /// No description provided for @ng_no_profiles.
+  ///
+  /// In en, this message translates to:
+  /// **'No profiles'**
+  String get ng_no_profiles;
+
+  /// No description provided for @ng_profiles_and_agent_data.
+  ///
+  /// In en, this message translates to:
+  /// **'Profiles, memory and skills'**
+  String get ng_profiles_and_agent_data;
+
+  /// No description provided for @ng_default_badge.
+  ///
+  /// In en, this message translates to:
+  /// **'Default'**
+  String get ng_default_badge;
+
+  /// No description provided for @ng_profile_model_label.
+  ///
+  /// In en, this message translates to:
+  /// **'Model'**
+  String get ng_profile_model_label;
+
+  /// No description provided for @ng_profile_path_label.
+  ///
+  /// In en, this message translates to:
+  /// **'Path'**
+  String get ng_profile_path_label;
+
+  /// No description provided for @ng_profile_skills_label.
+  ///
+  /// In en, this message translates to:
+  /// **'Skills'**
+  String get ng_profile_skills_label;
+
+  /// No description provided for @ng_profile_skills_count.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} skills'**
+  String ng_profile_skills_count(int count);
+
+  /// No description provided for @ng_clone_from_default.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy configuration and skills from default'**
+  String get ng_clone_from_default;
+
+  /// No description provided for @ng_create_profile_name_hint.
+  ///
+  /// In en, this message translates to:
+  /// **'lowercase, no spaces'**
+  String get ng_create_profile_name_hint;
+
+  /// No description provided for @ng_change_description.
+  ///
+  /// In en, this message translates to:
+  /// **'Change description'**
+  String get ng_change_description;
+
+  /// No description provided for @ng_memory_files.
+  ///
+  /// In en, this message translates to:
+  /// **'Memory'**
+  String get ng_memory_files;
+
+  /// No description provided for @ng_no_memory_yet.
+  ///
+  /// In en, this message translates to:
+  /// **'No entries yet.'**
+  String get ng_no_memory_yet;
+
+  /// No description provided for @ng_skill_locked.
+  ///
+  /// In en, this message translates to:
+  /// **'Locked'**
+  String get ng_skill_locked;
+
+  /// No description provided for @ng_skill_created.
+  ///
+  /// In en, this message translates to:
+  /// **'Skill created'**
+  String get ng_skill_created;
+
+  /// No description provided for @ng_skill_saved.
+  ///
+  /// In en, this message translates to:
+  /// **'Skill saved'**
+  String get ng_skill_saved;
+
+  /// No description provided for @ng_memory_saved.
+  ///
+  /// In en, this message translates to:
+  /// **'Memory saved'**
+  String get ng_memory_saved;
+
+  /// No description provided for @ng_failed_to_save.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not save: {error}'**
+  String ng_failed_to_save(String error);
+
+  /// No description provided for @ng_failed_to_load.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load: {error}'**
+  String ng_failed_to_load(String error);
+
+  /// No description provided for @ng_edit_memory_file.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit memory'**
+  String get ng_edit_memory_file;
+
+  /// No description provided for @ng_edit_skill_content.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit skill'**
+  String get ng_edit_skill_content;
+
+  /// No description provided for @ng_skill_name.
+  ///
+  /// In en, this message translates to:
+  /// **'Skill name'**
+  String get ng_skill_name;
+
+  /// No description provided for @ng_new_skill_name.
+  ///
+  /// In en, this message translates to:
+  /// **'New skill name'**
+  String get ng_new_skill_name;
+
+  /// No description provided for @ng_refresh.
+  ///
+  /// In en, this message translates to:
+  /// **'Refresh'**
+  String get ng_refresh;
+
+  /// No description provided for @ng_edit.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit'**
+  String get ng_edit;
+
+  /// No description provided for @ng_provider.
+  ///
+  /// In en, this message translates to:
+  /// **'Provider'**
+  String get ng_provider;
+
+  /// No description provided for @ng_profile_created.
+  ///
+  /// In en, this message translates to:
+  /// **'Profile created'**
+  String get ng_profile_created;
+
+  /// No description provided for @ng_profile_deleted.
+  ///
+  /// In en, this message translates to:
+  /// **'Profile deleted'**
+  String get ng_profile_deleted;
+
+  /// No description provided for @ng_profile_saved.
+  ///
+  /// In en, this message translates to:
+  /// **'Profile updated'**
+  String get ng_profile_saved;
+
+  /// No description provided for @ng_delete_profile_confirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete \"{name}\"? This cannot be undone.'**
+  String ng_delete_profile_confirm(String name);
+
+  /// No description provided for @ng_failed_to_load_profile.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load profile'**
+  String get ng_failed_to_load_profile;
+
+  /// No description provided for @ng_skill_content.
+  ///
+  /// In en, this message translates to:
+  /// **'Skill content'**
+  String get ng_skill_content;
+
+  /// No description provided for @ng_new_skill.
+  ///
+  /// In en, this message translates to:
+  /// **'New skill'**
+  String get ng_new_skill;
+
+  /// No description provided for @ng_memory_entry.
+  ///
+  /// In en, this message translates to:
+  /// **'Memory entry'**
+  String get ng_memory_entry;
+
+  /// No description provided for @ng_about_you.
+  ///
+  /// In en, this message translates to:
+  /// **'About you'**
+  String get ng_about_you;
+
+  /// No description provided for @ng_agent_notes.
+  ///
+  /// In en, this message translates to:
+  /// **'Agent notes'**
+  String get ng_agent_notes;
+
+  /// No description provided for @ng_soul.
+  ///
+  /// In en, this message translates to:
+  /// **'SOUL'**
+  String get ng_soul;
+
+  /// No description provided for @ng_open_config.
+  ///
+  /// In en, this message translates to:
+  /// **'Configuration'**
+  String get ng_open_config;
+
+  /// No description provided for @ng_open_models.
+  ///
+  /// In en, this message translates to:
+  /// **'Models'**
+  String get ng_open_models;
+
+  /// No description provided for @ng_chat_actions.
+  ///
+  /// In en, this message translates to:
+  /// **'Chat actions'**
+  String get ng_chat_actions;
+
+  /// No description provided for @ng_message_actions.
+  ///
+  /// In en, this message translates to:
+  /// **'Message actions'**
+  String get ng_message_actions;
+
+  /// No description provided for @ng_find_in_chat.
+  ///
+  /// In en, this message translates to:
+  /// **'Find in chat'**
+  String get ng_find_in_chat;
+
+  /// No description provided for @ng_export_chat.
+  ///
+  /// In en, this message translates to:
+  /// **'Export chat'**
+  String get ng_export_chat;
+
+  /// No description provided for @ng_branch_from_here.
+  ///
+  /// In en, this message translates to:
+  /// **'Branch from here'**
+  String get ng_branch_from_here;
+
+  /// No description provided for @ng_exported_from_ares.
+  ///
+  /// In en, this message translates to:
+  /// **'Exported from Ares'**
+  String get ng_exported_from_ares;
+
+  /// No description provided for @ng_no_matches.
+  ///
+  /// In en, this message translates to:
+  /// **'No matches'**
+  String get ng_no_matches;
+
+  /// No description provided for @ng_message_actions_unavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'This message cannot be edited yet.'**
+  String get ng_message_actions_unavailable;
+
+  /// No description provided for @ng_export_failed.
+  ///
+  /// In en, this message translates to:
+  /// **'Export failed: {error}'**
+  String ng_export_failed(String error);
+
+  /// No description provided for @ng_you.
+  ///
+  /// In en, this message translates to:
+  /// **'You'**
+  String get ng_you;
+
+  /// No description provided for @ng_hermes.
+  ///
+  /// In en, this message translates to:
+  /// **'Hermes'**
+  String get ng_hermes;
+
   /// No description provided for @ng_this_dashboard_offers_neither_a_username.
   ///
   /// In en, this message translates to:
@@ -10427,6 +10775,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Preview unavailable'**
   String get ng_pets_preview_unavailable;
+
+  /// No description provided for @ng_edit_and_resend.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit and resend'**
+  String get ng_edit_and_resend;
+
+  /// No description provided for @ng_branch_created_in_hermes_history.
+  ///
+  /// In en, this message translates to:
+  /// **'Branch created in Hermes history'**
+  String get ng_branch_created_in_hermes_history;
 }
 
 class _AppLocalizationsDelegate
