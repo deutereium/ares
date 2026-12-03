@@ -994,7 +994,9 @@ class NgChatController extends ChangeNotifier {
   bool _processFetching = false;
 
   Future<void> refreshProcesses() async {
-    if (_disposed || runtimeId == null || _processFetching) return;
+    if (_disposed || !hasListeners || runtimeId == null || _processFetching) {
+      return;
+    }
     _processFetching = true;
     try {
       final reply = await gateway.call('process.list', const {});
@@ -1025,7 +1027,7 @@ class NgChatController extends ChangeNotifier {
 
   void _scheduleProcessPoll() {
     _processPoll?.cancel();
-    if (_disposed || runtimeId == null) return;
+    if (_disposed || !hasListeners || runtimeId == null) return;
     final active = running || processes.any((p) => p.live);
     if (!active) return;
     _processPoll = Timer(
@@ -1078,6 +1080,8 @@ class NgChatController extends ChangeNotifier {
     if (!hasListeners) {
       _streamNotify?.cancel();
       _streamNotify = null;
+      _processPoll?.cancel();
+      _processPoll = null;
     }
   }
 
