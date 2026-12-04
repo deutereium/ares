@@ -879,7 +879,7 @@ class _NgControlSheetState extends State<NgControlSheet> {
         ? const SizedBox(
             width: 14,
             height: 14,
-            child: CircularProgressIndicator(strokeWidth: 2),
+            child: NgSpinner(strokeWidth: 2),
           )
         : Icon(icon, size: 16);
     return outline
@@ -1129,7 +1129,7 @@ class _NgControlSheetState extends State<NgControlSheet> {
                 ? const SizedBox(
                     width: 14,
                     height: 14,
-                    child: CircularProgressIndicator(strokeWidth: 2),
+                    child: NgSpinner(strokeWidth: 2),
                   )
                 : Text(ngL.ng_add),
           ),

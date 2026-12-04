@@ -298,7 +298,7 @@ class _NgCapabilitiesPageState extends State<NgCapabilitiesPage> {
                           ),
                         )
                       : shown == null
-                      ? const Center(child: CircularProgressIndicator())
+                      ? const Center(child: NgSpinner())
                       : shown.isEmpty
                       ? NgEmpty(
                           icon: Icons.extension_outlined,
@@ -439,7 +439,7 @@ class _NgCapabilitiesPageState extends State<NgCapabilitiesPage> {
                           ),
                         )
                       : shown == null
-                      ? const Center(child: CircularProgressIndicator())
+                      ? const Center(child: NgSpinner())
                       : shown.isEmpty
                       ? NgEmpty(
                           icon: Icons.extension_outlined,

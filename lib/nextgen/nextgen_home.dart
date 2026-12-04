@@ -16,6 +16,7 @@ import 'ui/connect_screen.dart';
 import 'ui/main_page.dart';
 import 'ui/nextgen_scope.dart';
 import 'nextgen_l10n.dart';
+import 'ui/widgets.dart';
 
 class NextGenHome extends StatefulWidget {
   const NextGenHome({super.key, required this.connManager});
@@ -221,7 +222,7 @@ class _NextGenHomeState extends State<NextGenHome> {
     if (connections == null) {
       return Scaffold(
         backgroundColor: c.background,
-        body: const Center(child: CircularProgressIndicator()),
+        body: const Center(child: NgSpinner()),
       );
     }
     final gateway = _gateway;

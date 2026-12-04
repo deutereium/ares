@@ -1118,7 +1118,7 @@ class _DiscoverySheetState extends State<_DiscoverySheet> {
               else if (found == null)
                 const Padding(
                   padding: EdgeInsets.symmetric(vertical: 24),
-                  child: Center(child: CircularProgressIndicator()),
+                  child: Center(child: NgSpinner()),
                 )
               else if (found.isEmpty)
                 Text(

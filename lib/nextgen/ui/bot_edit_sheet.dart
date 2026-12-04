@@ -251,7 +251,7 @@ class _NgBotEditSheetState extends State<_NgBotEditSheet> {
                       ? const SizedBox(
                           width: 18,
                           height: 18,
-                          child: CircularProgressIndicator(strokeWidth: 2),
+                          child: NgSpinner(strokeWidth: 2),
                         )
                       : Text(ngL.ng_save),
                 ),

@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../theme/nextgen_theme.dart';
+import 'widgets.dart';
 
 const ngBrandMarkAsset = 'assets/icon/ares_mark_black.png';
 
@@ -152,7 +153,7 @@ class NgLaunchScreen extends StatelessWidget {
             SizedBox(
               width: 26,
               height: 26,
-              child: CircularProgressIndicator(
+              child: NgSpinner(
                 strokeWidth: 2.4,
                 color: c.accent,
               ),

@@ -332,40 +332,59 @@ class LoadingSkeleton extends StatefulWidget {
   State<LoadingSkeleton> createState() => _LoadingSkeletonState();
 }
 
-class _LoadingSkeletonState extends State<LoadingSkeleton>
-    with SingleTickerProviderStateMixin {
+class _LoadingSkeletonState extends State<LoadingSkeleton> {
   /// Bound the pulse so a load that never resolves cannot keep the raster
-  /// thread busy forever (costly on software-rendered desktops).
+  /// thread busy forever (costly on software-rendered desktops). Step the tint
+  /// four times a second rather than driving an [AnimationController] at vsync.
   static const _pulseBudget = Duration(seconds: 12);
+  static const _step = Duration(milliseconds: 250);
 
-  late final AnimationController _controller;
-
+  Timer? _pulse;
   Timer? _pulseCap;
+  bool _lit = false;
+  bool _finished = false;
 
   @override
   void initState() {
     super.initState();
-    _controller = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 1200),
-    )..repeat(reverse: true);
-    _pulseCap = Timer(_pulseBudget, _controller.stop);
+    _startPulse();
+  }
+
+  void _startPulse() {
+    if (_pulse != null || _finished) return;
+    _pulse = Timer.periodic(_step, (_) {
+      if (mounted) setState(() => _lit = !_lit);
+    });
+    _pulseCap = Timer(_pulseBudget, _finishPulse);
+  }
+
+  void _stopPulse() {
+    _pulse?.cancel();
+    _pulseCap?.cancel();
+    _pulse = null;
+    _pulseCap = null;
+    if (_lit && mounted) setState(() => _lit = false);
+  }
+
+  void _finishPulse() {
+    _stopPulse();
+    _finished = true;
   }
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     if (MediaQuery.disableAnimationsOf(context)) {
-      _pulseCap?.cancel();
-      _controller.stop();
-      _controller.value = 0.5;
+      _stopPulse();
+    } else {
+      _startPulse();
     }
   }
 
   @override
   void dispose() {
+    _pulse?.cancel();
     _pulseCap?.cancel();
-    _controller.dispose();
     super.dispose();
   }
 
@@ -386,20 +405,15 @@ class _LoadingSkeletonState extends State<LoadingSkeleton>
               HermesSpacing.lg,
               HermesSpacing.sm,
             ),
-            child: AnimatedBuilder(
-              animation: _controller,
-              builder: (context, _) {
-                return Container(
-                  height: 64,
-                  decoration: BoxDecoration(
-                    color: tokens.raised.withValues(
-                      alpha: 0.5 + _controller.value * 0.35,
-                    ),
-                    borderRadius: HermesRadius.card,
-                    border: Border.all(color: tokens.border),
-                  ),
-                );
-              },
+            child: Container(
+              height: 64,
+              decoration: BoxDecoration(
+                color: tokens.raised.withValues(
+                  alpha: 0.5 + (_lit ? 0.35 : 0.0),
+                ),
+                borderRadius: HermesRadius.card,
+                border: Border.all(color: tokens.border),
+              ),
             ),
           );
         }),

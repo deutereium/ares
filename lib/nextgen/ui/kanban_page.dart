@@ -141,7 +141,7 @@ class _NgKanbanPageState extends State<NgKanbanPage> {
           final board = _model.board;
           if (board == null) {
             if (_model.loading) {
-              return const Center(child: CircularProgressIndicator());
+              return const Center(child: NgSpinner());
             }
             return ListView(
               children: [
@@ -651,7 +651,7 @@ class _NgKanbanTaskPageState extends State<_NgKanbanTaskPage> {
           if (detail == null)
             const Padding(
               padding: EdgeInsets.all(16),
-              child: Center(child: CircularProgressIndicator()),
+              child: Center(child: NgSpinner()),
             )
           else
             for (final comment in detail.comments)
@@ -885,7 +885,7 @@ class _EditTaskSheetState extends State<_EditTaskSheet> {
               if (_loadingModels)
                 const Padding(
                   padding: EdgeInsets.symmetric(vertical: 12),
-                  child: Center(child: CircularProgressIndicator()),
+                  child: Center(child: NgSpinner()),
                 )
               else if (_providerOptions.isEmpty) ...[
                 _field(
@@ -952,7 +952,7 @@ class _EditTaskSheetState extends State<_EditTaskSheet> {
                     ? const SizedBox(
                         width: 18,
                         height: 18,
-                        child: CircularProgressIndicator(strokeWidth: 2),
+                        child: NgSpinner(strokeWidth: 2),
                       )
                     : Text(ngL.ng_save),
               ),

@@ -164,7 +164,7 @@ class _NgScheduledPageState extends State<NgScheduledPage> {
                 ],
               )
             : jobs == null
-            ? const Center(child: CircularProgressIndicator())
+            ? const Center(child: NgSpinner())
             : jobs.isEmpty
             ? ListView(
                 children: [
@@ -427,7 +427,7 @@ class _JobPageState extends State<_JobPage> {
           if (runs == null)
             const Padding(
               padding: EdgeInsets.all(24),
-              child: Center(child: CircularProgressIndicator()),
+              child: Center(child: NgSpinner()),
             )
           else if (runs.isEmpty)
             Text(

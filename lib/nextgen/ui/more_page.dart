@@ -384,7 +384,7 @@ class _NgConfigPageState extends State<NgConfigPage> {
         ),
       ],
       body: _loading
-          ? const Center(child: CircularProgressIndicator())
+          ? const Center(child: NgSpinner())
           : _error != null
           ? NgEmpty(
               icon: Icons.code_off,

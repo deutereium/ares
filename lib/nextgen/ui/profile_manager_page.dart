@@ -188,7 +188,7 @@ class _NgProfileManagerPageState extends State<NgProfileManagerPage> {
       body: Stack(
         children: [
           if (_loading && _profiles.isEmpty)
-            Center(child: CircularProgressIndicator(color: c.accent))
+            Center(child: NgSpinner(color: c.accent))
           else if (_error != null && _profiles.isEmpty)
             NgEmpty(
               icon: Icons.cloud_off_outlined,
@@ -208,7 +208,7 @@ class _NgProfileManagerPageState extends State<NgProfileManagerPage> {
                         ? SizedBox(
                             width: 16,
                             height: 16,
-                            child: CircularProgressIndicator(
+                            child: NgSpinner(
                               strokeWidth: 2,
                               color: c.accent,
                             ),
@@ -698,7 +698,7 @@ class _ProfileDetailPageState extends State<_ProfileDetailPage> {
           ),
           Expanded(
             child: _loading
-                ? Center(child: CircularProgressIndicator(color: c.accent))
+                ? Center(child: NgSpinner(color: c.accent))
                 : _error != null
                 ? NgEmpty(
                     icon: Icons.cloud_off_outlined,

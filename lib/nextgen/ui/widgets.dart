@@ -1,6 +1,7 @@
 // Small building blocks shared by the NextGen screens: cards, pills, section
 // labels, the top glow and a segmented control, all drawn from [NgColors].
 import 'dart:async';
+import 'dart:math' as math;
 import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
@@ -398,10 +399,7 @@ class NgPrimaryButton extends StatelessWidget {
             ? SizedBox(
                 width: 20,
                 height: 20,
-                child: CircularProgressIndicator(
-                  strokeWidth: 2,
-                  color: c.text2,
-                ),
+                child: NgSpinner(strokeWidth: 2, color: c.text2),
               )
             : Row(
                 mainAxisSize: MainAxisSize.min,
@@ -697,6 +695,159 @@ class NgRunningIndicator extends StatelessWidget {
   }
 }
 
+/// An indeterminate ring that advances in discrete steps instead of asking
+/// Flutter to produce a frame on every vsync tick.
+///
+/// A [CircularProgressIndicator] drives an [AnimationController] at the display
+/// refresh rate. On a software-rendered desktop every one of those frames
+/// re-rasterizes the window, which is why a single spinner can pin the llvmpipe
+/// workers at 40% CPU. This painter only repaints eight times a second, so the
+/// motion still reads as spinning while the raster cost drops by roughly an
+/// order of magnitude. Set [value] for determinate progress; the timer then
+/// stays off.
+class NgSpinner extends StatefulWidget {
+  const NgSpinner({
+    super.key,
+    this.size = 36,
+    this.strokeWidth = 3.2,
+    this.color,
+    this.value,
+  });
+
+  final double size;
+  final double strokeWidth;
+  final Color? color;
+  final double? value;
+
+  @override
+  State<NgSpinner> createState() => _NgSpinnerState();
+}
+
+class _NgSpinnerState extends State<NgSpinner> {
+  static const _frames = 12;
+  static const _interval = Duration(milliseconds: 125);
+  static const _sweep = math.pi * 1.45;
+
+  Timer? _timer;
+  int _frame = 0;
+  bool _animating = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _syncMotion();
+  }
+
+  @override
+  void didUpdateWidget(NgSpinner oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.value == null && widget.value != null) _setAnimating(false);
+    if (oldWidget.value != null && widget.value == null) _syncMotion();
+  }
+
+  void _syncMotion() {
+    final animate =
+        widget.value == null &&
+        !MediaQuery.disableAnimationsOf(context) &&
+        TickerMode.valuesOf(context).enabled;
+    _setAnimating(animate);
+  }
+
+  void _setAnimating(bool animate) {
+    if (_animating == animate) return;
+    _animating = animate;
+    _timer?.cancel();
+    _timer = null;
+    if (!animate) {
+      if (mounted) setState(() {});
+      return;
+    }
+    _timer = Timer.periodic(_interval, (_) {
+      if (!mounted) return;
+      setState(() => _frame = (_frame + 1) % _frames);
+    });
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final color = widget.color ?? Theme.of(context).colorScheme.primary;
+    return RepaintBoundary(
+      child: SizedBox.square(
+        dimension: widget.size,
+        child: CustomPaint(
+          painter: _NgSpinnerPainter(
+            frame: _frame,
+            frames: _frames,
+            value: widget.value,
+            color: color,
+            strokeWidth: widget.strokeWidth,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _NgSpinnerPainter extends CustomPainter {
+  const _NgSpinnerPainter({
+    required this.frame,
+    required this.frames,
+    required this.value,
+    required this.color,
+    required this.strokeWidth,
+  });
+
+  final int frame;
+  final int frames;
+  final double? value;
+  final Color color;
+  final double strokeWidth;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final radius = (size.shortestSide - strokeWidth) / 2;
+    if (radius <= 0) return;
+    final rect = Rect.fromCircle(
+      center: size.center(Offset.zero),
+      radius: radius,
+    );
+    final track = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = strokeWidth
+      ..color = color.withValues(alpha: 0.18);
+    canvas.drawArc(rect, 0, math.pi * 2, false, track);
+
+    final progress = value;
+    final sweep = progress == null
+        ? _NgSpinnerState._sweep
+        : math.pi * 2 * progress.clamp(0.0, 1.0);
+    if (sweep <= 0) return;
+    final start = progress == null
+        ? -math.pi / 2 +
+              (_NgSpinnerState._frames - frame) * (math.pi * 2 / frames)
+        : -math.pi / 2;
+    final arc = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = strokeWidth
+      ..strokeCap = StrokeCap.round
+      ..color = color;
+    canvas.drawArc(rect, start, sweep, false, arc);
+  }
+
+  @override
+  bool shouldRepaint(_NgSpinnerPainter oldDelegate) =>
+      oldDelegate.frame != frame ||
+      oldDelegate.value != value ||
+      oldDelegate.color != color ||
+      oldDelegate.strokeWidth != strokeWidth;
+}
+
 /// A pulsing placeholder block used while content loads.
 class NgSkeleton extends StatefulWidget {
   const NgSkeleton({
@@ -714,58 +865,74 @@ class NgSkeleton extends StatefulWidget {
   State<NgSkeleton> createState() => _NgSkeletonState();
 }
 
-class _NgSkeletonState extends State<NgSkeleton>
-    with SingleTickerProviderStateMixin {
+class _NgSkeletonState extends State<NgSkeleton> {
   /// A skeleton is meant to cover a short load. When the data never arrives
   /// (a stuck request or a gateway that keeps re-listing), an endless pulse
   /// keeps Flutter producing frames forever, which on a software-rendered
-  /// desktop pins the llvmpipe workers at a full core. Pulse for a bounded
-  /// stretch, then rest on a static tint.
+  /// desktop pins the llvmpipe workers at a full core. Pulse in coarse steps
+  /// for a bounded stretch, then rest on a static tint.
   static const _pulseBudget = Duration(seconds: 12);
+  static const _step = Duration(milliseconds: 250);
 
-  late final AnimationController _pulse = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 1100),
-  );
-
+  Timer? _pulse;
   Timer? _pulseCap;
+  bool _lit = false;
+  bool _finished = false;
 
   @override
   void initState() {
     super.initState();
-    _pulse.repeat(reverse: true);
-    _pulseCap = Timer(_pulseBudget, _pulse.stop);
+    _startPulse();
+  }
+
+  void _startPulse() {
+    if (_pulse != null || _finished) return;
+    _pulse = Timer.periodic(_step, (_) {
+      if (mounted) setState(() => _lit = !_lit);
+    });
+    _pulseCap = Timer(_pulseBudget, _finishPulse);
+  }
+
+  void _stopPulse() {
+    _pulse?.cancel();
+    _pulseCap?.cancel();
+    _pulse = null;
+    _pulseCap = null;
+    if (_lit && mounted) setState(() => _lit = false);
+  }
+
+  void _finishPulse() {
+    _stopPulse();
+    _finished = true;
   }
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (MediaQuery.disableAnimationsOf(context)) {
-      _pulseCap?.cancel();
-      _pulse.stop();
-      _pulse.value = 0.5;
+    if (MediaQuery.disableAnimationsOf(context) ||
+        !TickerMode.valuesOf(context).enabled) {
+      _stopPulse();
+    } else {
+      _startPulse();
     }
   }
 
   @override
   void dispose() {
+    _pulse?.cancel();
     _pulseCap?.cancel();
-    _pulse.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
     final c = NgColors.of(context);
-    return AnimatedBuilder(
-      animation: _pulse,
-      builder: (context, _) => Container(
-        width: widget.width,
-        height: widget.height,
-        decoration: BoxDecoration(
-          color: Color.lerp(c.surface2, c.surface3, _pulse.value),
-          borderRadius: BorderRadius.circular(widget.radius),
-        ),
+    return Container(
+      width: widget.width,
+      height: widget.height,
+      decoration: BoxDecoration(
+        color: Color.lerp(c.surface2, c.surface3, _lit ? 0.8 : 0.2),
+        borderRadius: BorderRadius.circular(widget.radius),
       ),
     );
   }
@@ -959,9 +1126,7 @@ Future<String?> ngPromptText(
         autofocus: true,
         minLines: 1,
         maxLines: maxLines,
-        onSubmitted: maxLines == 1
-            ? (v) => Navigator.pop(context, v)
-            : null,
+        onSubmitted: maxLines == 1 ? (v) => Navigator.pop(context, v) : null,
       ),
       actions: [
         TextButton(

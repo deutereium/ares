@@ -804,7 +804,7 @@ class _Loading extends StatelessWidget {
       child: SizedBox(
         width: 22,
         height: 22,
-        child: CircularProgressIndicator(strokeWidth: 2),
+        child: NgSpinner(strokeWidth: 2),
       ),
     ),
   );

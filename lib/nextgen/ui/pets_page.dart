@@ -265,7 +265,7 @@ class _NgPetsPageState extends State<NgPetsPage> {
                   ),
                 )
               : pets.loading || pets.sheetLoading
-              ? const CircularProgressIndicator()
+              ? const NgSpinner()
               : NgEmpty(icon: Icons.pets_outlined, title: ngL.ng_pets_subtitle),
         ),
       ),

@@ -1464,7 +1464,7 @@ class _NgSessionsSidebarState extends State<NgSessionsSidebar> {
                                             child: SizedBox(
                                               width: 20,
                                               height: 20,
-                                              child: CircularProgressIndicator(
+                                              child: NgSpinner(
                                                 strokeWidth: 2,
                                               ),
                                             ),

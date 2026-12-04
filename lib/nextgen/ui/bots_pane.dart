@@ -35,7 +35,7 @@ class _NgBotsPaneState extends State<NgBotsPane> {
       animation: model,
       builder: (context, _) {
         if (model.loading && model.bots.isEmpty && model.groups.isEmpty) {
-          return const Center(child: CircularProgressIndicator());
+          return const Center(child: NgSpinner());
         }
         if (model.error != null &&
             model.bots.isEmpty &&

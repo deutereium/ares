@@ -426,7 +426,7 @@ class _ModelSheetState extends State<_ModelSheet> {
           else if (providers == null)
             const Padding(
               padding: EdgeInsets.all(32),
-              child: Center(child: CircularProgressIndicator()),
+              child: Center(child: NgSpinner()),
             )
           else if (providers.isEmpty)
             Padding(

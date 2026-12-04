@@ -10,6 +10,7 @@ import '../nextgen_l10n.dart';
 import '../theme/nextgen_theme.dart';
 import 'avatar.dart';
 import '../data/group_chat_controller.dart';
+import 'widgets.dart';
 
 class NgGroupChatPage extends StatefulWidget {
   const NgGroupChatPage({
@@ -131,7 +132,7 @@ class _NgGroupChatPageState extends State<NgGroupChatPage> {
               ),
             Expanded(
               child: controller.loading && controller.messages.isEmpty
-                  ? const Center(child: CircularProgressIndicator())
+                  ? const Center(child: NgSpinner())
                   : NotificationListener<ScrollNotification>(
                       onNotification: (n) {
                         if (n is ScrollUpdateNotification) {
@@ -254,7 +255,7 @@ class _NgGroupChatPageState extends State<NgGroupChatPage> {
                 ? const SizedBox(
                     width: 20,
                     height: 20,
-                    child: CircularProgressIndicator(strokeWidth: 2),
+                    child: NgSpinner(strokeWidth: 2),
                   )
                 : const Icon(Icons.send),
             onPressed: controller.sending ? null : () => unawaited(_send()),

@@ -90,7 +90,7 @@ class _NgInsightsPageState extends State<NgInsightsPage> {
               padding: const EdgeInsets.all(40),
               child: Column(
                 children: [
-                  const CircularProgressIndicator(),
+                  const NgSpinner(),
                   const SizedBox(height: 16),
                   Text(
                     ngL.ng_insights_building,

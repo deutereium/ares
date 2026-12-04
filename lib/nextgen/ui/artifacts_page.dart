@@ -186,7 +186,7 @@ class _NgArtifactsPageState extends State<NgArtifactsPage> {
                           SizedBox(
                             width: 14,
                             height: 14,
-                            child: CircularProgressIndicator(
+                            child: NgSpinner(
                               strokeWidth: 2,
                               color: c.accent,
                             ),

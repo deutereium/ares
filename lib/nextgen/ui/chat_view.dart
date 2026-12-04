@@ -1574,7 +1574,7 @@ class _NgChatViewState extends State<NgChatView> {
           child: SizedBox(
             width: 18,
             height: 18,
-            child: CircularProgressIndicator(strokeWidth: 2),
+            child: NgSpinner(strokeWidth: 2),
           ),
         ),
       );
@@ -1818,7 +1818,7 @@ class _NgChatViewState extends State<NgChatView> {
                               child: SizedBox(
                                 width: 18,
                                 height: 18,
-                                child: CircularProgressIndicator(
+                                child: NgSpinner(
                                   strokeWidth: 2,
                                 ),
                               ),
@@ -2511,7 +2511,7 @@ class _UserAttachmentTile extends StatelessWidget {
               child: SizedBox(
                 width: 22,
                 height: 22,
-                child: CircularProgressIndicator(
+                child: NgSpinner(
                   strokeWidth: 2,
                   value: draft.uploadProgress,
                   color: c.onScrim,
