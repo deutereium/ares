@@ -5,6 +5,8 @@
 /// `docs/ANDROID_DAILY_DRIVER_ROADMAP.md` ("Interface overhaul").
 library;
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../theme/hermes_theme.dart';
@@ -332,7 +334,13 @@ class LoadingSkeleton extends StatefulWidget {
 
 class _LoadingSkeletonState extends State<LoadingSkeleton>
     with SingleTickerProviderStateMixin {
+  /// Bound the pulse so a load that never resolves cannot keep the raster
+  /// thread busy forever (costly on software-rendered desktops).
+  static const _pulseBudget = Duration(seconds: 12);
+
   late final AnimationController _controller;
+
+  Timer? _pulseCap;
 
   @override
   void initState() {
@@ -341,10 +349,22 @@ class _LoadingSkeletonState extends State<LoadingSkeleton>
       vsync: this,
       duration: const Duration(milliseconds: 1200),
     )..repeat(reverse: true);
+    _pulseCap = Timer(_pulseBudget, _controller.stop);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _pulseCap?.cancel();
+      _controller.stop();
+      _controller.value = 0.5;
+    }
   }
 
   @override
   void dispose() {
+    _pulseCap?.cancel();
     _controller.dispose();
     super.dispose();
   }

@@ -1,5 +1,6 @@
 // Small building blocks shared by the NextGen screens: cards, pills, section
 // labels, the top glow and a segmented control, all drawn from [NgColors].
+import 'dart:async';
 import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
@@ -678,13 +679,40 @@ class NgSkeleton extends StatefulWidget {
 
 class _NgSkeletonState extends State<NgSkeleton>
     with SingleTickerProviderStateMixin {
+  /// A skeleton is meant to cover a short load. When the data never arrives
+  /// (a stuck request or a gateway that keeps re-listing), an endless pulse
+  /// keeps Flutter producing frames forever, which on a software-rendered
+  /// desktop pins the llvmpipe workers at a full core. Pulse for a bounded
+  /// stretch, then rest on a static tint.
+  static const _pulseBudget = Duration(seconds: 12);
+
   late final AnimationController _pulse = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 1100),
-  )..repeat(reverse: true);
+  );
+
+  Timer? _pulseCap;
+
+  @override
+  void initState() {
+    super.initState();
+    _pulse.repeat(reverse: true);
+    _pulseCap = Timer(_pulseBudget, _pulse.stop);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _pulseCap?.cancel();
+      _pulse.stop();
+      _pulse.value = 0.5;
+    }
+  }
 
   @override
   void dispose() {
+    _pulseCap?.cancel();
     _pulse.dispose();
     super.dispose();
   }
