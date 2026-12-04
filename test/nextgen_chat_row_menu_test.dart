@@ -16,6 +16,7 @@ import 'package:hermes_android/nextgen/nextgen_preferences.dart';
 import 'package:hermes_android/nextgen/theme/nextgen_theme.dart';
 import 'package:hermes_android/nextgen/ui/nextgen_scope.dart';
 import 'package:hermes_android/nextgen/ui/sessions_sidebar.dart';
+import 'package:hermes_android/nextgen/ui/widgets.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 final double _now = DateTime.now().millisecondsSinceEpoch / 1000.0;
@@ -307,7 +308,7 @@ void main() {
           final title = tester.getRect(find.text('Unread one'));
           final dot = tester.getRect(_dot('Finished, unread reply'));
           final spinner = tester.getRect(
-            find.byType(CircularProgressIndicator),
+            find.byType(NgRunningIndicator),
           );
 
           final mouse = await tester.createGesture(
@@ -334,7 +335,7 @@ void main() {
           expect(_more('run'), findsOneWidget);
           expect(_more('u'), findsNothing);
           expect(
-            tester.getRect(find.byType(CircularProgressIndicator)),
+            tester.getRect(find.byType(NgRunningIndicator)),
             spinner,
           );
 
@@ -410,7 +411,7 @@ void main() {
         await _on(platform, () async {
           final h = await _pump(tester);
           Focus.of(tester.element(find.text('Alpha'))).requestFocus();
-          await tester.pump();
+          await tester.pumpAndSettle();
           expect(_more('a'), findsOneWidget);
 
           await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
@@ -422,7 +423,7 @@ void main() {
           expect(_menuItem('Pin'), findsNothing);
 
           Focus.of(tester.element(find.text('Alpha'))).requestFocus();
-          await tester.pump();
+          await tester.pumpAndSettle();
           await tester.sendKeyEvent(LogicalKeyboardKey.contextMenu);
           await _settle(tester);
           expect(_menuItem('Pin'), findsOneWidget);
@@ -505,7 +506,7 @@ void main() {
           ),
         },
         'dot': tester.getRect(_dot('Finished, unread reply')),
-        'spinner': tester.getRect(find.byType(CircularProgressIndicator)),
+        'spinner': tester.getRect(find.byType(NgRunningIndicator)),
       };
       final before = rects();
       // Snapshot of the current phone rows: title plus profile subtitle, with
