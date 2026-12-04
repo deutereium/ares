@@ -88,6 +88,8 @@ class NgKanbanTask {
     required this.title,
     required this.status,
     this.assignee,
+    this.modelOverride,
+    this.providerOverride,
     this.tenant,
     this.latestSummary,
     this.body,
@@ -110,6 +112,8 @@ class NgKanbanTask {
   final String title;
   final String status;
   final String? assignee;
+  final String? modelOverride;
+  final String? providerOverride;
   final String? tenant;
   final String? latestSummary;
   final String? body;
@@ -144,6 +148,8 @@ class NgKanbanTask {
       title: (json['title']?.toString() ?? '').trim(),
       status: (json['status']?.toString() ?? 'todo').trim(),
       assignee: _text(json['assignee']),
+      modelOverride: _text(json['model_override']),
+      providerOverride: _text(json['provider_override']),
       tenant: _text(json['tenant']),
       latestSummary: _text(json['latest_summary']),
       body: _text(json['body']),
@@ -229,6 +235,29 @@ class NgKanbanBoard {
   }
 }
 
+class NgKanbanModelProvider {
+  const NgKanbanModelProvider({
+    required this.slug,
+    required this.label,
+    required this.models,
+  });
+
+  final String slug;
+  final String label;
+  final List<String> models;
+
+  factory NgKanbanModelProvider.fromJson(Map<String, dynamic> json) =>
+      NgKanbanModelProvider(
+        slug: (json['slug']?.toString() ?? '').trim(),
+        label: (json['label']?.toString() ?? json['slug']?.toString() ?? '')
+            .trim(),
+        models: (json['models'] as List? ?? const <dynamic>[])
+            .map((name) => name.toString())
+            .where((name) => name.isNotEmpty)
+            .toList(growable: false),
+      );
+}
+
 class NgKanbanComment {
   const NgKanbanComment({
     required this.author,
@@ -309,6 +338,8 @@ abstract class NgKanbanApi {
   Future<Map<String, dynamic>> board();
   Future<Map<String, dynamic>> task(String id);
   Future<Map<String, dynamic>> createTask(Map<String, dynamic> body);
+  Future<Map<String, dynamic>> patchTask(String id, Map<String, dynamic> body);
+  Future<Map<String, dynamic>> modelOptions();
   Future<Map<String, dynamic>> moveTask(
     String id,
     String status, {
@@ -341,6 +372,16 @@ class DashboardKanbanApi implements NgKanbanApi {
   @override
   Future<Map<String, dynamic>> createTask(Map<String, dynamic> body) =>
       _dashboard.apiPost('$_base/tasks', body: body);
+
+  @override
+  Future<Map<String, dynamic>> patchTask(
+    String id,
+    Map<String, dynamic> body,
+  ) => _dashboard.apiPatch('$_base/tasks/$id', body: body);
+
+  @override
+  Future<Map<String, dynamic>> modelOptions() =>
+      _dashboard.apiGet('$_base/model-options');
 
   @override
   Future<Map<String, dynamic>> moveTask(
@@ -479,6 +520,40 @@ class NgKanbanModel extends ChangeNotifier {
   Future<NgKanbanDetail> loadDetail(String id) async {
     final json = await api.task(id);
     return NgKanbanDetail.fromJson(json);
+  }
+
+  Future<List<NgKanbanModelProvider>> loadModelOptions() async {
+    final json = await api.modelOptions();
+    return (json['providers'] as List? ?? const <dynamic>[])
+        .whereType<Map>()
+        .map((row) => NgKanbanModelProvider.fromJson(_map(row)))
+        .where((row) => row.slug.isNotEmpty && row.models.isNotEmpty)
+        .toList(growable: false);
+  }
+
+  /// ``assignee == null`` leaves the task untouched; an empty string clears it.
+  Future<void> setAssignee(String id, String? assignee) async {
+    if (assignee == null) return;
+    await api.patchTask(id, {'assignee': assignee});
+    await refresh();
+  }
+
+  /// Pins [model] on [provider] for this task; passing null clears the pin.
+  Future<void> setModelOverride(
+    String id, {
+    String? model,
+    String? provider,
+  }) async {
+    await api.patchTask(id, {
+      if (model == null || model.isEmpty)
+        'clear_model_override': true
+      else ...{
+        'model_override': model,
+        if (provider != null && provider.isNotEmpty)
+          'provider_override': provider,
+      },
+    });
+    await refresh();
   }
 
   Future<void> moveTask(String id, String status, {String? summary}) async {

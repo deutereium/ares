@@ -81,7 +81,11 @@ class _NgKanbanPageState extends State<NgKanbanPage> {
   Future<void> _openTask(NgKanbanTask task) async {
     await Navigator.of(context).push<void>(
       MaterialPageRoute<void>(
-        builder: (_) => _NgKanbanTaskPage(model: _model, task: task),
+        builder: (_) => _NgKanbanTaskPage(
+          model: _model,
+          task: task,
+          assignees: _model.board?.assignees ?? const <String>[],
+        ),
       ),
     );
     unawaited(_model.refresh());
@@ -395,10 +399,15 @@ class _TaskCard extends StatelessWidget {
 }
 
 class _NgKanbanTaskPage extends StatefulWidget {
-  const _NgKanbanTaskPage({required this.model, required this.task});
+  const _NgKanbanTaskPage({
+    required this.model,
+    required this.task,
+    this.assignees = const <String>[],
+  });
 
   final NgKanbanModel model;
   final NgKanbanTask task;
+  final List<String> assignees;
 
   @override
   State<_NgKanbanTaskPage> createState() => _NgKanbanTaskPageState();
@@ -462,6 +471,19 @@ class _NgKanbanTaskPageState extends State<_NgKanbanTaskPage> {
     }
   }
 
+  Future<void> _edit() async {
+    final task = _detail?.task ?? widget.task;
+    await showNgSheet<void>(
+      context,
+      builder: (_) => _EditTaskSheet(
+        model: widget.model,
+        task: task,
+        assignees: widget.assignees,
+      ),
+    );
+    if (mounted) await _load();
+  }
+
   Future<void> _sendComment() async {
     final text = _comment.text.trim();
     if (text.isEmpty || _busy) return;
@@ -488,6 +510,12 @@ class _NgKanbanTaskPageState extends State<_NgKanbanTaskPage> {
     return NgPage(
       title: task.title.isEmpty ? task.id : task.title,
       actions: [
+        IconButton(
+          key: const Key('ng-kanban-task-edit'),
+          tooltip: ngL.ng_edit,
+          icon: const Icon(Icons.tune),
+          onPressed: _busy ? null : _edit,
+        ),
         if (targets.isNotEmpty || task.status != 'archived')
           PopupMenuButton<String>(
             key: const Key('ng-kanban-move'),
@@ -688,6 +716,315 @@ class _NgKanbanTaskPageState extends State<_NgKanbanTaskPage> {
       borderRadius: BorderRadius.circular(999),
     ),
     child: Text(text, style: NgType.caption.copyWith(color: tone)),
+  );
+}
+
+class _EditTaskSheet extends StatefulWidget {
+  const _EditTaskSheet({
+    required this.model,
+    required this.task,
+    required this.assignees,
+  });
+
+  final NgKanbanModel model;
+  final NgKanbanTask task;
+  final List<String> assignees;
+
+  @override
+  State<_EditTaskSheet> createState() => _EditTaskSheetState();
+}
+
+class _EditTaskSheetState extends State<_EditTaskSheet> {
+  late String _assignee = widget.task.assignee ?? '';
+  late String _provider = widget.task.providerOverride ?? '';
+  late String _model = widget.task.modelOverride ?? '';
+  final _manualModel = TextEditingController();
+  final _manualProvider = TextEditingController();
+  List<NgKanbanModelProvider>? _providers;
+  bool _busy = false;
+  bool _loadingModels = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _manualModel.text = _model;
+    _manualProvider.text = _provider;
+    unawaited(_loadModels());
+  }
+
+  @override
+  void dispose() {
+    _manualModel.dispose();
+    _manualProvider.dispose();
+    super.dispose();
+  }
+
+  Future<void> _loadModels() async {
+    try {
+      final providers = await widget.model.loadModelOptions();
+      if (!mounted) return;
+      setState(() {
+        _providers = providers;
+        _loadingModels = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _providers = const <NgKanbanModelProvider>[];
+        _loadingModels = false;
+      });
+    }
+  }
+
+  List<NgKanbanModelProvider> get _providerOptions {
+    final providers = [...?_providers];
+    if (_provider.isNotEmpty &&
+        !providers.any((provider) => provider.slug == _provider)) {
+      providers.insert(
+        0,
+        NgKanbanModelProvider(
+          slug: _provider,
+          label: _provider,
+          models: [if (_model.isNotEmpty) _model],
+        ),
+      );
+    }
+    return providers;
+  }
+
+  Future<void> _save() async {
+    final assignee = _assignee.trim();
+    final model = _model.trim();
+    final provider = _provider.trim();
+    final before = widget.task;
+    final assigneeChanged = assignee != (before.assignee ?? '');
+    final modelChanged =
+        model != (before.modelOverride ?? '') ||
+        provider != (before.providerOverride ?? '');
+    if (!assigneeChanged && !modelChanged) {
+      Navigator.of(context).pop();
+      return;
+    }
+    setState(() => _busy = true);
+    try {
+      if (assigneeChanged) {
+        await widget.model.setAssignee(widget.task.id, assignee);
+      }
+      if (modelChanged) {
+        await widget.model.setModelOverride(
+          widget.task.id,
+          model: model.isEmpty ? null : model,
+          provider: provider.isEmpty ? null : provider,
+        );
+      }
+      if (mounted) Navigator.of(context).pop();
+    } catch (e) {
+      if (!mounted) return;
+      ngToast(context, _readable(e));
+      setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = NgColors.of(context);
+    return SafeArea(
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(
+          16,
+          4,
+          16,
+          MediaQuery.viewInsetsOf(context).bottom + 16,
+        ),
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(ngL.ng_edit, style: NgType.title.copyWith(color: c.text)),
+              const SizedBox(height: 14),
+              Text(
+                ngL.ng_assignee,
+                style: NgType.caption.copyWith(color: c.text2),
+              ),
+              const SizedBox(height: 6),
+              _dropdown(
+                c,
+                key: const Key('ng-kanban-edit-assignee'),
+                value: _assignee,
+                items: {
+                  '': ngL.ng_unassigned,
+                  for (final name in widget.assignees) name: name,
+                },
+                onChanged: (value) => setState(() => _assignee = value ?? ''),
+              ),
+              const SizedBox(height: 14),
+              Row(
+                children: [
+                  Text(
+                    ngL.model,
+                    style: NgType.caption.copyWith(color: c.text2),
+                  ),
+                  const Spacer(),
+                  if (_model.isNotEmpty || _provider.isNotEmpty)
+                    TextButton(
+                      key: const Key('ng-kanban-edit-model-clear'),
+                      onPressed: _busy
+                          ? null
+                          : () => setState(() {
+                              _model = '';
+                              _provider = '';
+                              _manualModel.clear();
+                              _manualProvider.clear();
+                            }),
+                      child: Text(ngL.ng_clear),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 6),
+              if (_loadingModels)
+                const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 12),
+                  child: Center(child: CircularProgressIndicator()),
+                )
+              else if (_providerOptions.isEmpty) ...[
+                _field(
+                  c,
+                  key: const Key('ng-kanban-edit-model'),
+                  controller: _manualModel,
+                  label: ngL.model,
+                  onChanged: (value) => _model = value,
+                ),
+                const SizedBox(height: 8),
+                _field(
+                  c,
+                  key: const Key('ng-kanban-edit-provider'),
+                  controller: _manualProvider,
+                  label: 'Provider',
+                  onChanged: (value) => _provider = value,
+                ),
+              ] else ...[
+                _dropdown(
+                  c,
+                  key: const Key('ng-kanban-edit-provider'),
+                  value:
+                      _providerOptions.any(
+                        (provider) => provider.slug == _provider,
+                      )
+                      ? _provider
+                      : '',
+                  items: {
+                    '': ngL.ng_default_model,
+                    for (final provider in _providerOptions)
+                      provider.slug: provider.label,
+                  },
+                  onChanged: (value) => setState(() {
+                    _provider = value ?? '';
+                    NgKanbanModelProvider? provider;
+                    for (final row in _providerOptions) {
+                      if (row.slug == _provider) {
+                        provider = row;
+                        break;
+                      }
+                    }
+                    if (provider != null && !provider.models.contains(_model)) {
+                      _model = '';
+                    }
+                  }),
+                ),
+                const SizedBox(height: 8),
+                _dropdown(
+                  c,
+                  key: const Key('ng-kanban-edit-model'),
+                  value: _model.isEmpty ? '' : _model,
+                  items: {
+                    '': ngL.ng_default_model,
+                    for (final name in _modelOptionsFor(_provider)) name: name,
+                  },
+                  onChanged: (value) => setState(() => _model = value ?? ''),
+                ),
+              ],
+              const SizedBox(height: 16),
+              FilledButton(
+                key: const Key('ng-kanban-edit-save'),
+                onPressed: _busy ? null : _save,
+                child: _busy
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : Text(ngL.ng_save),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  List<String> _modelOptionsFor(String providerSlug) {
+    final models = [
+      for (final provider in _providerOptions)
+        if (provider.slug == providerSlug) ...provider.models,
+    ];
+    if (_model.isNotEmpty && !models.contains(_model)) {
+      models.insert(0, _model);
+    }
+    return models;
+  }
+
+  Widget _dropdown(
+    NgColors c, {
+    required Key key,
+    required String value,
+    required Map<String, String> items,
+    required ValueChanged<String?> onChanged,
+  }) => Container(
+    key: key,
+    padding: const EdgeInsets.symmetric(horizontal: 12),
+    decoration: BoxDecoration(
+      color: c.input,
+      borderRadius: BorderRadius.circular(NgRadii.md),
+      border: Border.all(color: c.stroke),
+    ),
+    child: DropdownButtonHideUnderline(
+      child: DropdownButton<String>(
+        value: items.containsKey(value) ? value : items.keys.first,
+        isExpanded: true,
+        dropdownColor: c.sheet,
+        icon: Icon(Icons.expand_more, size: 18, color: c.text3),
+        style: NgType.bodySmall.copyWith(color: c.text),
+        items: [
+          for (final entry in items.entries)
+            DropdownMenuItem(value: entry.key, child: Text(entry.value)),
+        ],
+        onChanged: _busy ? null : onChanged,
+      ),
+    ),
+  );
+
+  Widget _field(
+    NgColors c, {
+    required Key key,
+    required TextEditingController controller,
+    required String label,
+    ValueChanged<String>? onChanged,
+  }) => TextField(
+    key: key,
+    controller: controller,
+    enabled: !_busy,
+    style: NgType.bodySmall.copyWith(color: c.text),
+    onChanged: onChanged,
+    decoration: InputDecoration(
+      labelText: label,
+      filled: true,
+      fillColor: c.input,
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(NgRadii.md),
+        borderSide: BorderSide.none,
+      ),
+    ),
   );
 }
 

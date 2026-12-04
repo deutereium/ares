@@ -55,6 +55,31 @@ class _FakeApi implements NgKanbanApi {
   }
 
   @override
+  Future<Map<String, dynamic>> patchTask(
+    String id,
+    Map<String, dynamic> body,
+  ) async {
+    calls.add((method: 'patch', body: {'id': id, ...body}));
+    return {
+      'task': {'id': id, 'title': 'One', 'status': 'todo', ...body},
+    };
+  }
+
+  @override
+  Future<Map<String, dynamic>> modelOptions() async {
+    calls.add((method: 'modelOptions', body: <String, dynamic>{}));
+    return {
+      'providers': [
+        {
+          'slug': 'nous',
+          'label': 'Nous',
+          'models': ['hermes-4', 'hermes-4-mini'],
+        },
+      ],
+    };
+  }
+
+  @override
   Future<Map<String, dynamic>> moveTask(
     String id,
     String status, {
@@ -219,6 +244,43 @@ void main() {
       'status': 'done',
       'summary': 'shipped the fix',
     });
+  });
+
+  test('task edit patches assignee and model override', () async {
+    final api = _FakeApi();
+    final model = NgKanbanModel(api);
+    addTearDown(model.dispose);
+
+    await model.setAssignee('t1', 'researcher');
+    await model.setModelOverride('t1', model: 'hermes-4', provider: 'nous');
+
+    expect(api.calls.where((c) => c.method == 'patch').map((c) => c.body), [
+      {'id': 't1', 'assignee': 'researcher'},
+      {'id': 't1', 'model_override': 'hermes-4', 'provider_override': 'nous'},
+    ]);
+  });
+
+  test('clearing a model override uses the clear flag', () async {
+    final api = _FakeApi();
+    final model = NgKanbanModel(api);
+    addTearDown(model.dispose);
+
+    await model.setModelOverride('t1', model: null);
+
+    final patch = api.calls.singleWhere((c) => c.method == 'patch').body;
+    expect(patch, {'id': 't1', 'clear_model_override': true});
+  });
+
+  test('model options parse providers', () async {
+    final api = _FakeApi();
+    final model = NgKanbanModel(api);
+    addTearDown(model.dispose);
+
+    final providers = await model.loadModelOptions();
+
+    expect(providers.single.slug, 'nous');
+    expect(providers.single.label, 'Nous');
+    expect(providers.single.models, ['hermes-4', 'hermes-4-mini']);
   });
 
   test('blocked detail surfaces the event reason', () {
