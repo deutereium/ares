@@ -1462,7 +1462,29 @@ class _NgMainPageState extends State<_NgMainContent>
               child: Row(
                 children: [
                   for (final tab in _tabs)
-                    _desktopTab(tab, c, active: tab.key == _activeTabKey),
+                    DragTarget<_NgTab>(
+                      onWillAcceptWithDetails: (details) => details.data != tab,
+                      onAcceptWithDetails: (details) =>
+                          _moveTab(details.data, tab),
+                      builder: (context, candidate, rejected) {
+                        final hovered = candidate.isNotEmpty;
+                        final child = _desktopTab(
+                          tab,
+                          c,
+                          active: tab.key == _activeTabKey,
+                          dropTarget: hovered,
+                        );
+                        return Draggable<_NgTab>(
+                          data: tab,
+                          feedback: _tabDragFeedback(tab, c),
+                          childWhenDragging: Opacity(
+                            opacity: 0.35,
+                            child: child,
+                          ),
+                          child: child,
+                        );
+                      },
+                    ),
                 ],
               ),
             ),
@@ -1488,7 +1510,48 @@ class _NgMainPageState extends State<_NgMainContent>
     );
   }
 
-  Widget _desktopTab(_NgTab tab, NgColors c, {required bool active}) {
+  Widget _tabDragFeedback(_NgTab tab, NgColors c) {
+    return Material(
+      color: Colors.transparent,
+      child: Container(
+        width: 200,
+        height: 40,
+        padding: const EdgeInsets.symmetric(horizontal: 12),
+        alignment: Alignment.centerLeft,
+        decoration: BoxDecoration(
+          color: c.background,
+          border: Border.all(color: c.accent),
+          boxShadow: const [
+            BoxShadow(color: Color(0x33000000), blurRadius: 12),
+          ],
+        ),
+        child: Text(
+          _tabTitle(tab),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: NgType.caption.copyWith(color: c.text),
+        ),
+      ),
+    );
+  }
+
+  void _moveTab(_NgTab dragged, _NgTab target) {
+    final from = _tabs.indexOf(dragged);
+    final to = _tabs.indexOf(target);
+    if (from < 0 || to < 0 || from == to) return;
+    setState(() {
+      final moved = _tabs.removeAt(from);
+      _tabs.insert(to, moved);
+    });
+    _persistTabs(NgScope.of(context));
+  }
+
+  Widget _desktopTab(
+    _NgTab tab,
+    NgColors c, {
+    required bool active,
+    bool dropTarget = false,
+  }) {
     final title = _tabTitle(tab);
     final avatar = tab.profile == null
         ? null
@@ -1498,6 +1561,10 @@ class _NgMainPageState extends State<_NgMainContent>
       decoration: BoxDecoration(
         color: active ? c.background : Colors.transparent,
         border: Border(
+          left: BorderSide(
+            color: dropTarget ? c.accent : Colors.transparent,
+            width: 2,
+          ),
           right: BorderSide(color: c.stroke),
           bottom: BorderSide(
             color: active ? c.accent : Colors.transparent,
