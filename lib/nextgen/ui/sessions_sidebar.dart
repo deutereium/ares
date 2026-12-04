@@ -619,7 +619,8 @@ class NgSessionsModel extends ChangeNotifier {
     );
     _aggregated = true;
     _serverOffset = page.sessions.length;
-    hasMore = page.hasMore;
+    // A partial page omits whole profiles, so its window cannot be paged.
+    hasMore = page.complete && page.hasMore;
   }
 
   /// Older gateways have no merged `/api/profiles/sessions` endpoint. Reading
@@ -654,8 +655,10 @@ class NgSessionsModel extends ChangeNotifier {
     }
     final seenIds = <String>{};
     // Fan-out reads only the first page of each profile, so a missing row may
-    // simply be older than the page limit. Never treat it as a deletion.
-    _listingComplete = false;
+    // simply be older than the page limit. Never treat it as a deletion. A
+    // successful fan-out still covers every profile store, so its merged view
+    // is safe to cache.
+    _listingComplete = pages.every((page) => page.ok);
     sessions = ngMergeIncomingSessions(
       [
         for (final page in pages)
