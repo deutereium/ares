@@ -21,6 +21,44 @@ Publication correction: tag v4.0.6 has no published APK assets; its release
 workflow failed the identity gate because the tag preceded the version bump.
 The paging change it names (#284) first ships in the published 4.0.7 APKs.
 
+## [4.1.0] - 2026-12-04
+
+Release `4.1.0+3074`, with APK codes `30741`, `30742` and `30743`. Each split
+exceeds the published 4.0.17 stable splits (`30731`, `30732`, `30733`).
+Installs over the existing app.
+
+### Added
+
+- **Desktop tabs and Ctrl+T.** NextGen keeps open chats as persistent tabs on
+  wide windows, with gutter scrolling and a keyboard shortcut for a new chat.
+- **Steer a live turn.** Sending while a reply is running now steers that turn
+  instead of queueing or opening a chooser; staged files still wait for the
+  turn to end.
+- **Desktop settings window, shells badge and bot tab identity.** Settings opens
+  as a floating two-pane window, background shells show above the composer, and
+  bot tabs keep a fixed avatar slot.
+- **Desktop PDF preview and OS file drops.** PDF attachments render in a desktop
+  preview, and files can be attached by dropping them on the window or pasting
+  clipboard files.
+- **Memory context notice.** Injected memory and attached-context rows render as
+  a notice card instead of a user bubble.
+
+### Changed
+
+- Stream deltas notify at 30 Hz and rebuilds are scoped to the transcript, with
+  memoised rows and activity groups.
+- The model picker follows the chat's profile instead of the connection's.
+
+### Fixed
+
+- **Idle CPU and raster burn on desktop.** Skeleton pulses are bounded, running
+  session and bot rows use a static indicator, the review shine sweeps once,
+  and the idle pet rests after a few loops.
+- Process polling and coalesced stream timers stop with the last listener.
+- Compacted history loads correctly, compaction restatement carriers stay
+  hidden, attached-context injections no longer appear as user messages, and
+  new-chat search keeps focus.
+
 ## [4.0.17] - 2026-12-02
 
 Release `4.0.17+3073`, with APK codes `30731`, `30732` and `30733`. Each split

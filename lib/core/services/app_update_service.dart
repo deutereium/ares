@@ -86,7 +86,7 @@ class AppReleaseApk {
   static const maxBytes = 200 * 1024 * 1024;
 
   /// The rolling-release name shape written by CI:
-  /// `app-arm64-v8a-release-4.0.17-abc1234.apk`.
+  /// `app-arm64-v8a-release-4.1.0-abc1234.apk`.
   static final rollingName = RegExp(
     r'^app-(arm64-v8a|armeabi-v7a|x86_64)-release-(\d+\.\d+\.\d+)-([0-9a-f]{7,40})\.apk$',
   );

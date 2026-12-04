@@ -327,6 +327,23 @@ sanitized implementation and validation record.
 NextGen adapts [Kyllene](https://github.com/Giton22/kyllene) by Giton22 (MIT).
 See [4.0.0 release notes](docs/releases/4.0.0.md).
 
+## What's new in v4.1.0
+
+- **Desktop tabs and Ctrl+T.** NextGen keeps open chats as persistent tabs on
+  wide windows, with gutter scrolling and a shortcut for a new chat.
+- **Steer a live turn.** Sending while a reply runs steers that turn instead of
+  queueing, while staged files wait for the turn to end.
+- **Desktop settings, shells and bot tabs.** Settings opens as a floating
+  two-pane window, background shells show above the composer, and bot tabs keep
+  a fixed avatar slot.
+- **PDF preview and OS file drops.** PDF attachments render in a desktop
+  preview, and files can be attached by dropping them on the window or pasting
+  clipboard files.
+- **A calmer, faster NextGen.** Streaming notifies at 30 Hz, rebuilds are scoped
+  to the transcript, and idle animations stop instead of burning a core.
+
+See [4.1.0 release notes](docs/releases/4.1.0.md).
+
 ## What's new in v4.0.17
 
 - **Rolling versioned builds.** The APK and Linux build workflows publish
