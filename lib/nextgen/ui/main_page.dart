@@ -1521,8 +1521,11 @@ class _NgMainPageState extends State<_NgMainContent>
         decoration: BoxDecoration(
           color: c.background,
           border: Border.all(color: c.accent),
-          boxShadow: const [
-            BoxShadow(color: Color(0x33000000), blurRadius: 12),
+          boxShadow: [
+            BoxShadow(
+              color: c.scrim.withValues(alpha: 0.2),
+              blurRadius: 12,
+            ),
           ],
         ),
         child: Text(
