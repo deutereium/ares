@@ -35,6 +35,20 @@ class DashboardRequestException implements Exception {
   String toString() => message;
 }
 
+/// Whether an all-profile listing covered every profile store.
+///
+/// The gateway answers `/api/profiles/sessions` with HTTP 200 even when one or
+/// more profile databases failed to open; those failures arrive in `errors`
+/// (and corrupt stores in `storage`). Such a page is partial and must not be
+/// treated as an authoritative list that can drop cached rows.
+bool ngGatewayListingComplete(Object? errors, Object? storage) {
+  bool empty(Object? value) =>
+      value == null ||
+      (value is List && value.isEmpty) ||
+      (value is Map && value.isEmpty);
+  return empty(errors) && empty(storage);
+}
+
 /// Reads the human message out of a dashboard error body.
 String dashboardErrorMessage(http.Response res) {
   try {
@@ -461,6 +475,7 @@ class DashboardApiClient extends ApiClient {
       hasMore: total is int
           ? offset + rows.length < total
           : rows.length >= pageSize,
+      complete: ngGatewayListingComplete(data['errors'], data['storage']),
     );
   }
 

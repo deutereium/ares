@@ -1271,7 +1271,15 @@ class SessionListPage {
   final List<Session> sessions;
   final bool hasMore;
 
-  const SessionListPage({required this.sessions, required this.hasMore});
+  /// False when the gateway could not read every profile store for this page.
+  /// A partial page must not prune cached rows or replace the on-disk cache.
+  final bool complete;
+
+  const SessionListPage({
+    required this.sessions,
+    required this.hasMore,
+    this.complete = true,
+  });
 }
 
 /// HTTP client for the Hermes Gateway API Server (port 8642).

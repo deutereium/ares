@@ -4,6 +4,7 @@
 //  - the shared JSON cache must honour its TTL and stay best-effort.
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hermes_android/core/models/session.dart';
+import 'package:hermes_android/core/services/dashboard_api_client.dart';
 import 'package:hermes_android/nextgen/data/ng_json_cache.dart';
 import 'package:hermes_android/nextgen/ui/main_page.dart';
 import 'package:hermes_android/nextgen/ui/sessions_sidebar.dart';
@@ -105,9 +106,42 @@ void main() {
       expect(merged.map((s) => s.id), ['a']);
     });
 
+    test('a partial listing keeps cached rows and sorts by recency', () {
+      final local = [_session('gone', 500), _session('a', 200, title: 'fresh')];
+      final merged = ngMergeIncomingSessions(
+        [_session('a', 100), _session('b', 300)],
+        local,
+        pruneMissing: false,
+      );
+      expect(merged.map((s) => s.id), ['gone', 'b', 'a']);
+      expect(merged.last.title, 'fresh');
+    });
+
     test('an empty cache passes the incoming list through', () {
       final incoming = [_session('a', 10), _session('b', 20)];
       expect(ngMergeIncomingSessions(incoming, const []), same(incoming));
+    });
+  });
+
+  group('ngGatewayListingComplete', () {
+    test('a clean page is complete', () {
+      expect(ngGatewayListingComplete(null, null), isTrue);
+      expect(ngGatewayListingComplete(const [], const []), isTrue);
+    });
+
+    test('any profile read failure makes the page partial', () {
+      expect(
+        ngGatewayListingComplete([
+          {'profile': 'researcher', 'error': 'database is locked'},
+        ], const []),
+        isFalse,
+      );
+      expect(
+        ngGatewayListingComplete(const [], [
+          {'profile': 'researcher', 'error': 'unreadable'},
+        ]),
+        isFalse,
+      );
     });
   });
 

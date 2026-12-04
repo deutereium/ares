@@ -51,17 +51,36 @@ enum NgDestination {
 /// Keeps a locally cached row when it is newer than the row coming from the
 /// gateway. A listing can lag behind a chat just updated on this device;
 /// overwriting the fresher cached row makes the sidebar jump backwards.
+///
+/// [pruneMissing] controls cached rows whose ids are absent from [incoming].
+/// A complete listing prunes them (the chat was deleted or archived), while a
+/// partial or fallback listing keeps them so a degraded gateway cannot empty
+/// the sidebar.
 List<Session> ngMergeIncomingSessions(
   List<Session> incoming,
-  List<Session> local,
-) {
+  List<Session> local, {
+  bool pruneMissing = true,
+}) {
   if (local.isEmpty) return incoming;
   final byId = <String, Session>{for (final s in local) s.id: s};
   double recency(Session s) => s.lastActive > 0 ? s.lastActive : s.startedAt;
   final merged = <Session>[];
+  final seenIds = <String>{};
   for (final row in incoming) {
+    seenIds.add(row.id);
     final cached = byId[row.id];
     merged.add(cached != null && recency(cached) > recency(row) ? cached : row);
+  }
+  if (!pruneMissing) {
+    var keptLocalOnly = false;
+    for (final row in local) {
+      if (!seenIds.add(row.id)) continue;
+      merged.add(row);
+      keptLocalOnly = true;
+    }
+    if (keptLocalOnly) {
+      merged.sort((a, b) => recency(b).compareTo(recency(a)));
+    }
   }
   return merged;
 }
@@ -425,6 +444,10 @@ class NgSessionsModel extends ChangeNotifier {
   /// visible-source filtering must never be used as a server offset.
   int _serverOffset = 0;
 
+  /// Whether the last listing covered every profile store. Partial and
+  /// fallback listings must not prune cached rows or replace the cache.
+  bool _listingComplete = true;
+
   String? error;
   String query = '';
   Timer? _debounce;
@@ -459,6 +482,7 @@ class NgSessionsModel extends ChangeNotifier {
     final browsingCrons = _browsingCrons;
     loading = true;
     error = null;
+    _listingComplete = true;
     notifyListeners();
     try {
       // Warm-up is best effort and can lose a race with the first refresh, so
@@ -499,7 +523,12 @@ class NgSessionsModel extends ChangeNotifier {
             await _refreshFanOut(generation, browsingCrons);
           } catch (_) {
             if (generation != _generation) return;
-            await _refreshSingleProfile(api, generation, browsingCrons);
+            await _refreshSingleProfile(
+              api,
+              generation,
+              browsingCrons,
+              complete: false,
+            );
           }
         }
       } else {
@@ -523,7 +552,7 @@ class NgSessionsModel extends ChangeNotifier {
         // A refresh supersedes an in-flight append; its own finally will not
         // run for this generation, so clear the bottom spinner here.
         loadingMore = false;
-        if (error == null) _saveCache();
+        if (error == null && _listingComplete) _saveCache();
         notifyListeners();
         _scheduleActiveExpiry();
       }
@@ -582,9 +611,11 @@ class NgSessionsModel extends ChangeNotifier {
       excludeSources: browsingCrons ? null : kChatListingExcludedSources,
     );
     if (generation != _generation) return;
+    _listingComplete = page.complete;
     sessions = ngMergeIncomingSessions(
       page.sessions.where((s) => !s.isUntitledCronShell).toList(),
       sessions,
+      pruneMissing: page.complete,
     );
     _aggregated = true;
     _serverOffset = page.sessions.length;
@@ -622,6 +653,9 @@ class NgSessionsModel extends ChangeNotifier {
       throw StateError('No profile listing was readable');
     }
     final seenIds = <String>{};
+    // Fan-out reads only the first page of each profile, so a missing row may
+    // simply be older than the page limit. Never treat it as a deletion.
+    _listingComplete = false;
     sessions = ngMergeIncomingSessions(
       [
         for (final page in pages)
@@ -632,6 +666,7 @@ class NgSessionsModel extends ChangeNotifier {
                   : session,
       ]..sort((a, b) => _recency(b).compareTo(_recency(a))),
       sessions,
+      pruneMissing: false,
     );
     _aggregated = true;
     _serverOffset = 0;
@@ -641,9 +676,11 @@ class NgSessionsModel extends ChangeNotifier {
   Future<void> _refreshSingleProfile(
     DashboardApiClient api,
     int generation,
-    bool browsingCrons,
-  ) async {
+    bool browsingCrons, {
+    bool complete = true,
+  }) async {
     _aggregated = false;
+    _listingComplete = complete;
     if (query.isNotEmpty) {
       // Search is one server-side read; it does not page.
       final page = await api.getSessionsPage(limit: _pageSize, title: query);
@@ -692,7 +729,11 @@ class NgSessionsModel extends ChangeNotifier {
       if (visible >= _targetChats) break;
     }
     if (generation != _generation) return;
-    sessions = ngMergeIncomingSessions(collected, sessions);
+    sessions = ngMergeIncomingSessions(
+      collected,
+      sessions,
+      pruneMissing: complete,
+    );
     _serverOffset = offset;
     hasMore = more;
   }
@@ -713,6 +754,7 @@ class NgSessionsModel extends ChangeNotifier {
           excludeSources: browsingCrons ? null : kChatListingExcludedSources,
         );
         if (generation != _generation) return;
+        _listingComplete = _listingComplete && page.complete;
         _serverOffset += page.sessions.length;
         final known = sessions.map((s) => s.id).toSet();
         sessions = [
@@ -720,7 +762,9 @@ class NgSessionsModel extends ChangeNotifier {
           for (final session in page.sessions)
             if (!session.isUntitledCronShell && known.add(session.id)) session,
         ];
-        hasMore = page.sessions.isNotEmpty && page.hasMore;
+        // Partial pages cover only the readable profiles, so the shared
+        // offset no longer aligns with the gateway's full window.
+        hasMore = page.complete && page.sessions.isNotEmpty && page.hasMore;
         return;
       }
       final collected = [...sessions];
@@ -752,7 +796,7 @@ class NgSessionsModel extends ChangeNotifier {
       if (generation == _generation) {
         loading = false;
         loadingMore = false;
-        _saveCache();
+        if (_listingComplete) _saveCache();
         notifyListeners();
         _scheduleActiveExpiry();
       }
