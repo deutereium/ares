@@ -346,14 +346,9 @@ class _BotRow extends StatelessWidget {
           if (running)
             Padding(
               padding: const EdgeInsets.only(right: 8),
-              child: SizedBox(
+              child: NgRunningIndicator(
                 key: Key('ng-bot-running-${bot.name}'),
-                width: 10,
-                height: 10,
-                child: CircularProgressIndicator(
-                  strokeWidth: 1.6,
-                  color: c.accent,
-                ),
+                color: c.accent,
               ),
             ),
           if (unread)

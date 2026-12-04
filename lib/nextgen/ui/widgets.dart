@@ -660,6 +660,43 @@ class NgEmpty extends StatelessWidget {
   }
 }
 
+/// A static "running" mark: a ring with a center dot.
+///
+/// Do not swap this for a [CircularProgressIndicator]. The sidebar sits on a
+/// backdrop blur, so one indeterminate spinner keeps producing frames for as
+/// long as a turn runs, and every frame re-rasterizes the whole window. That
+/// pins a software-rendered desktop at a full core while nothing visible moves.
+class NgRunningIndicator extends StatelessWidget {
+  const NgRunningIndicator({super.key, this.size = 10, this.color});
+
+  final double size;
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) {
+    final tone = color ?? NgColors.of(context).accent;
+    return SizedBox(
+      width: size,
+      height: size,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          border: Border.all(color: tone.withValues(alpha: 0.5), width: 1.4),
+        ),
+        child: Center(
+          child: SizedBox(
+            width: size * 0.34,
+            height: size * 0.34,
+            child: DecoratedBox(
+              decoration: BoxDecoration(shape: BoxShape.circle, color: tone),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// A pulsing placeholder block used while content loads.
 class NgSkeleton extends StatefulWidget {
   const NgSkeleton({

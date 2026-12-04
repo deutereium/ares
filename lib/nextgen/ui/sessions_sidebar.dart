@@ -1719,14 +1719,7 @@ class _NgSessionsSidebarState extends State<NgSessionsSidebar> {
                       else if (widget.model.isRunning(s))
                         Padding(
                           padding: const EdgeInsets.only(right: 10),
-                          child: SizedBox(
-                            width: 10,
-                            height: 10,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 1.6,
-                              color: c.accent,
-                            ),
-                          ),
+                          child: NgRunningIndicator(color: c.accent),
                         ),
                       Expanded(
                         child: Column(
