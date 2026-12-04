@@ -1713,36 +1713,23 @@ class _NgMainPageState extends State<_NgMainContent>
       ),
     );
 
-    final chatBody = AnimatedSwitcher(
-      duration: const Duration(milliseconds: 220),
-      switchInCurve: Curves.easeOutCubic,
-      switchOutCurve: Curves.easeInCubic,
-      layoutBuilder: (current, previous) =>
-          Stack(fit: StackFit.expand, children: [...previous, ?current]),
-      transitionBuilder: (child, animation) => FadeTransition(
-        opacity: animation,
-        child: SlideTransition(
-          position: Tween<Offset>(
-            begin: const Offset(0.02, 0),
-            end: Offset.zero,
-          ).animate(animation),
-          child: child,
-        ),
-      ),
-      child: chat == null
-          ? const SizedBox.shrink()
-          : NgChatView(
-              key: ObjectKey(chat),
-              chat: chat,
-              onOpenSidebar: isDesktop
-                  ? null
-                  : () => _scaffold.currentState?.openDrawer(),
-              onOpenDestinations: openDestinations,
-              sessions: _sessions,
-              bots: _bots,
-              onNewChat: _newChat,
-            ),
-    );
+    // Build the pane directly instead of cross-fading two full chat pages.
+    // An AnimatedSwitcher keeps the outgoing NgChatView alive while the new
+    // one builds and lays out, doubling the per-switch cost. The ObjectKey
+    // still gives each chat a fresh state (drafts, scroll position, readers).
+    final chatBody = chat == null
+        ? const SizedBox.shrink()
+        : NgChatView(
+            key: ObjectKey(chat),
+            chat: chat,
+            onOpenSidebar: isDesktop
+                ? null
+                : () => _scaffold.currentState?.openDrawer(),
+            onOpenDestinations: openDestinations,
+            sessions: _sessions,
+            bots: _bots,
+            onNewChat: _newChat,
+          );
 
     // Ctrl+B opens the sessions drawer on narrow windows and closes it again;
     // on a wide window the list is already in place, so it does nothing.

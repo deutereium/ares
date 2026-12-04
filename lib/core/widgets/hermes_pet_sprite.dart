@@ -13,8 +13,9 @@ import '../models/hermes_pet.dart';
 /// Draws one animation state of a petdex spritesheet.
 ///
 /// [bytes] must be the decoded sheet from `pet.info` (or the disk cache). The
-/// image is decoded once per byte set and the animation timer is disposed with
-/// the widget.
+/// decoded image is shared across sprites that hold the same byte set, so
+/// rebuilding the chat page does not decode the multi-MB sheet again. The
+/// animation timer is disposed with the widget.
 class HermesPetSprite extends StatefulWidget {
   const HermesPetSprite({
     super.key,
@@ -33,6 +34,49 @@ class HermesPetSprite extends StatefulWidget {
 
   @override
   State<HermesPetSprite> createState() => _HermesPetSpriteState();
+}
+
+/// Shared decoded sheets. A chat switch destroys and recreates the sprite, so
+/// a per-widget decode paid for the same multi-MB WebP on every switch. The
+/// cache keeps the original handle and hands each sprite a clone: a widget can
+/// dispose its handle without touching the cached image, and eviction only
+/// releases the native data once every clone is gone.
+class _PetSheetCache {
+  static const _maxEntries = 2;
+  static final Map<Uint8List, ui.Image> _images = {};
+  static final Map<Uint8List, Future<ui.Image>> _pending = {};
+
+  static Future<ui.Image> decode(Uint8List bytes) {
+    final cached = _acquire(bytes);
+    if (cached != null) return Future.value(cached);
+    final pending = _pending[bytes];
+    if (pending != null) return pending.then((image) => image.clone());
+
+    final future = decodeImageFromList(bytes).then(
+      (image) {
+        _pending.remove(bytes);
+        _images.remove(bytes)?.dispose();
+        _images[bytes] = image;
+        while (_images.length > _maxEntries) {
+          _images.remove(_images.keys.first)?.dispose();
+        }
+        return image;
+      },
+      onError: (Object error, StackTrace stack) {
+        _pending.remove(bytes);
+        Error.throwWithStackTrace(error, stack);
+      },
+    );
+    _pending[bytes] = future;
+    return future.then((image) => image.clone());
+  }
+
+  static ui.Image? _acquire(Uint8List bytes) {
+    final image = _images.remove(bytes);
+    if (image == null) return null;
+    _images[bytes] = image;
+    return image.clone();
+  }
 }
 
 class _HermesPetSpriteState extends State<HermesPetSprite> {
@@ -89,9 +133,7 @@ class _HermesPetSpriteState extends State<HermesPetSprite> {
       return;
     }
     try {
-      // flutter/painting exposes a Future-returning decoder; dart:ui's
-      // decodeImageFromList is the older callback-style API.
-      final image = await decodeImageFromList(bytes);
+      final image = await _PetSheetCache.decode(bytes);
       _replaceImage(image, bytes);
     } catch (_) {
       _replaceImage(null, bytes);
@@ -99,7 +141,7 @@ class _HermesPetSpriteState extends State<HermesPetSprite> {
   }
 
   void _replaceImage(ui.Image? image, Uint8List from) {
-    if (!mounted) {
+    if (!mounted || !identical(from, widget.bytes)) {
       image?.dispose();
       return;
     }
