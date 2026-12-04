@@ -499,10 +499,9 @@ class _TodoRow extends StatelessWidget {
     final c = NgColors.of(context);
     final Widget icon = switch (item.status) {
       // A past plan's step isn't still running, whatever it was marked.
-      NgTodoStatus.inProgress when live => SizedBox(
-        width: 13,
-        height: 13,
-        child: CircularProgressIndicator(strokeWidth: 2, color: c.accentText),
+      NgTodoStatus.inProgress when live => NgRunningIndicator(
+        size: 13,
+        color: c.accentText,
       ),
       NgTodoStatus.inProgress => Icon(
         Icons.timelapse,
@@ -629,10 +628,9 @@ class _SubagentRowState extends State<_SubagentRow> {
     final c = NgColors.of(context);
     final a = widget.agent;
     final Widget icon = switch (a.status) {
-      NgSubagentStatus.running => SizedBox(
-        width: 13,
-        height: 13,
-        child: CircularProgressIndicator(strokeWidth: 2, color: c.accentText),
+      NgSubagentStatus.running => NgRunningIndicator(
+        size: 13,
+        color: c.accentText,
       ),
       NgSubagentStatus.queued => Icon(Icons.schedule, size: 15, color: c.text3),
       NgSubagentStatus.done => Icon(

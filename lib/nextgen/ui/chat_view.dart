@@ -1733,11 +1733,7 @@ class _NgChatViewState extends State<NgChatView> {
       padding: const EdgeInsets.symmetric(vertical: 10),
       child: Row(
         children: [
-          SizedBox(
-            width: 14,
-            height: 14,
-            child: CircularProgressIndicator(strokeWidth: 1.8, color: c.accent),
-          ),
+          NgRunningIndicator(size: 14, color: c.accent),
           const SizedBox(width: 10),
           Expanded(
             child: Text(
@@ -2253,14 +2249,9 @@ class _CommandCardState extends State<_CommandCard> {
                       if (item.running)
                         Padding(
                           padding: const EdgeInsets.symmetric(horizontal: 4),
-                          child: SizedBox(
-                            width: 14,
-                            height: 14,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 1.8,
-                              color: c.accent,
-                              semanticsLabel: ngL.ng_slash_command_running,
-                            ),
+                          child: Semantics(
+                            label: ngL.ng_slash_command_running,
+                            child: NgRunningIndicator(size: 14, color: c.accent),
                           ),
                         )
                       else
@@ -3409,14 +3400,7 @@ class _DisclosureState extends State<_Disclosure>
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   if (widget.busy)
-                    SizedBox(
-                      width: 14,
-                      height: 14,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 1.6,
-                        color: c.accent,
-                      ),
-                    )
+                    NgRunningIndicator(size: 14, color: c.accent)
                   else
                     Icon(widget.icon, size: 16, color: c.text3),
                   const SizedBox(width: 8),
@@ -3558,11 +3542,7 @@ class _ToolRowState extends State<_ToolRow>
                 if (t.running)
                   const Padding(
                     padding: EdgeInsets.only(left: 8),
-                    child: SizedBox(
-                      width: 12,
-                      height: 12,
-                      child: CircularProgressIndicator(strokeWidth: 1.6),
-                    ),
+                    child: NgRunningIndicator(size: 12),
                   ),
                 if (t.failed)
                   Padding(
