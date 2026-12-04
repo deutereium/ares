@@ -36,9 +36,17 @@ class HermesPetSprite extends StatefulWidget {
 }
 
 class _HermesPetSpriteState extends State<HermesPetSprite> {
+  /// An idle mascot is decoration, not information. Left looping forever it
+  /// keeps producing frames even when nothing about the app changes, and where
+  /// the pet overlaps the composer's glass every frame re-filters the backdrop
+  /// and re-rasterizes a large slab of the window. Play a few idle loops, then
+  /// rest on the standing frame until the state changes.
+  static const _idleBudget = Duration(seconds: 6);
+
   ui.Image? _image;
   Uint8List? _decodedFrom;
   Timer? _timer;
+  Timer? _restTimer;
   int _frame = 0;
   bool? _tickerEnabled;
   bool? _reduceMotion;
@@ -114,6 +122,8 @@ class _HermesPetSpriteState extends State<HermesPetSprite> {
   void _syncLoop() {
     _timer?.cancel();
     _timer = null;
+    _restTimer?.cancel();
+    _restTimer = null;
     _frame = 0;
     final frames = math.max(1, widget.info.frameCountFor(widget.state));
     final animate =
@@ -125,11 +135,22 @@ class _HermesPetSpriteState extends State<HermesPetSprite> {
       if (!mounted) return;
       setState(() => _frame = (_frame + 1) % frames);
     });
+    if (widget.state == HermesPetState.idle) {
+      _restTimer = Timer(_idleBudget, _rest);
+    }
+  }
+
+  void _rest() {
+    if (!mounted) return;
+    _timer?.cancel();
+    _timer = null;
+    if (_frame != 0) setState(() => _frame = 0);
   }
 
   @override
   void dispose() {
     _timer?.cancel();
+    _restTimer?.cancel();
     _image?.dispose();
     super.dispose();
   }
