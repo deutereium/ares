@@ -369,30 +369,6 @@ See [4.0.17 release notes](docs/releases/4.0.17.md).
 
 See [4.0.16 release notes](docs/releases/4.0.16.md).
 
-## What's new in v4.0.15
-
-- **Projects in NextGen (#304).** More → Projects browses the selected
-  profile's projects, opens their chats and starts new chats in a project's
-  folder. A new chat's greeting also lets you choose the project it starts
-  in, as Kyllene does.
-- **Slash commands highlight, explain and run.** A typed command is
-  highlighted in both composers; tap it for a small card with its description
-  and usage. NextGen now runs commands through the gateway like Classic
-  (#303, contributed by @Thaeland, with refused commands no longer leaking
-  into the chat as prose).
-- **No repeat alerts after answering elsewhere.** A question or approval
-  answered on another device no longer re-notifies or keeps its yellow
-  highlight.
-- **Desktop composer.** On wide Windows and macOS windows the NextGen mic and
-  send buttons sit at the right edge again.
-- **NextGen chat list** hides one-shot, subagent, kanban and tool runs (#362).
-- **Stop and Steer on current gateways** target the running turn, and NextGen
-  catches up after the app returns from the background (#84).
-- **Android Auto replies (#356, contributed by @davidKooreman).** Finished
-  replies appear as car-ready conversations you can answer or mark read.
-
-See [4.0.15 release notes](docs/releases/4.0.15.md).
-
 ## Features
 
 - **Hermes chat on Android** — browse sessions, create new chats, and send prompts to your Hermes Agent.
