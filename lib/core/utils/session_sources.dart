@@ -26,5 +26,10 @@ bool isCronSession(Session session) =>
     (session.lineageRootId != null &&
         isLegacyCronSessionId(session.lineageRootId!));
 
+/// A worker chat the kanban dispatcher spawned for an assigned task. These are
+/// excluded from the normal chat listing, so the sidebar browses them through
+/// its Kanban filter.
+bool isKanbanSession(Session session) => session.source == 'kanban';
+
 bool isMachineSession(Session session) =>
     kMachineSessionSources.contains(session.source) || isCronSession(session);

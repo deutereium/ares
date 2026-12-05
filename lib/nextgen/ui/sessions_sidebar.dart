@@ -26,7 +26,12 @@ import '../data/nextgen_bots.dart';
 import '../nextgen_l10n.dart';
 import '../nextgen_preferences.dart';
 
-enum NgSidebarFilter { all, running, needsYou, crons }
+enum NgSidebarFilter { all, running, needsYou, crons, kanban }
+
+/// Which session set a refresh reads. Normal chat view excludes machine runs;
+/// the Crons and Kanban filters need the unfiltered transport and then keep
+/// only their own source.
+enum _NgSessionBrowse { chats, crons, kanban }
 
 /// The two Desktop-style sidebar surfaces. Group chats live under Bots.
 enum NgSidebarTab { sessions, bots }
@@ -132,7 +137,7 @@ class NgSessionsModel extends ChangeNotifier {
   }
 
   void _saveCache() {
-    if (query.isNotEmpty || _browsingCrons) return;
+    if (query.isNotEmpty || _browse != _NgSessionBrowse.chats) return;
     try {
       final data = <String, dynamic>{
         'v': _cacheVersion,
@@ -256,7 +261,7 @@ class NgSessionsModel extends ChangeNotifier {
     );
   }
 
-  bool _browsingCrons = false;
+  _NgSessionBrowse _browse = _NgSessionBrowse.chats;
   bool? _showSubagents;
 
   /// Search retains its existing source scope. Normal chat presentation and
@@ -272,9 +277,23 @@ class NgSessionsModel extends ChangeNotifier {
       session.source.toLowerCase().contains('group') ||
       session.title.trim().toLowerCase().startsWith('group:');
 
-  void browseCrons(bool value) {
-    if (_browsingCrons == value) return;
-    _browsingCrons = value;
+  /// Whether [s] belongs in the current browse scope. Chats use the normal
+  /// presentation rules; Crons and Kanban are exact-source views of the
+  /// unfiltered listing.
+  bool _matchesBrowse(Session s, _NgSessionBrowse browse) => switch (browse) {
+    _NgSessionBrowse.chats => includesChat(s),
+    _NgSessionBrowse.crons => isCronSession(s),
+    _NgSessionBrowse.kanban => isKanbanSession(s),
+  };
+
+  void browseMachine(NgSidebarFilter filter) {
+    final next = switch (filter) {
+      NgSidebarFilter.crons => _NgSessionBrowse.crons,
+      NgSidebarFilter.kanban => _NgSessionBrowse.kanban,
+      _ => _NgSessionBrowse.chats,
+    };
+    if (_browse == next) return;
+    _browse = next;
     _generation++;
     unawaited(refresh());
   }
@@ -479,7 +498,7 @@ class NgSessionsModel extends ChangeNotifier {
   Future<void> _refreshOnce() async {
     final generation = ++_generation;
     final api = scope.gateway.api;
-    final browsingCrons = _browsingCrons;
+    final browse = _browse;
     loading = true;
     error = null;
     _listingComplete = true;
@@ -512,7 +531,7 @@ class NgSessionsModel extends ChangeNotifier {
       }
       if (profiles.isNotEmpty) {
         try {
-          await _refreshAcrossProfiles(generation, browsingCrons);
+          await _refreshAcrossProfiles(generation, browse);
         } catch (_) {
           if (generation != _generation) return;
           // A gateway that lists profiles but predates the merged endpoint
@@ -520,19 +539,19 @@ class NgSessionsModel extends ChangeNotifier {
           // profiles' chats do not vanish, and only fall back to the single
           // scoped listing if even that fails.
           try {
-            await _refreshFanOut(generation, browsingCrons);
+            await _refreshFanOut(generation, browse);
           } catch (_) {
             if (generation != _generation) return;
             await _refreshSingleProfile(
               api,
               generation,
-              browsingCrons,
+              browse,
               complete: false,
             );
           }
         }
       } else {
-        await _refreshSingleProfile(api, generation, browsingCrons);
+        await _refreshSingleProfile(api, generation, browse);
       }
       if (generation != _generation) return;
       // The chat on screen is read through whatever the list now says.
@@ -568,7 +587,7 @@ class NgSessionsModel extends ChangeNotifier {
   /// has no title filter.
   Future<void> _refreshAcrossProfiles(
     int generation,
-    bool browsingCrons,
+    _NgSessionBrowse browse,
   ) async {
     final api = scope.gateway.api;
     final names = profiles;
@@ -601,14 +620,16 @@ class NgSessionsModel extends ChangeNotifier {
     }
     // A profile-local read preserves the gateway's Show subagents choice
     // even on servers that ignore exclude_sources. Never write config.
-    if (!browsingCrons) {
+    if (browse == _NgSessionBrowse.chats) {
       final showSubagents = await api.showSubagentSessions();
       if (generation != _generation) return;
       _showSubagents = showSubagents;
     }
     final page = await api.getAllProfilesSessionsPage(
       limit: _pageSize,
-      excludeSources: browsingCrons ? null : kChatListingExcludedSources,
+      excludeSources: browse == _NgSessionBrowse.chats
+          ? kChatListingExcludedSources
+          : null,
     );
     if (generation != _generation) return;
     _listingComplete = page.complete;
@@ -626,10 +647,10 @@ class NgSessionsModel extends ChangeNotifier {
   /// Older gateways have no merged `/api/profiles/sessions` endpoint. Reading
   /// each profile's own first page keeps every profile's chats visible instead
   /// of silently showing only the connection's default profile.
-  Future<void> _refreshFanOut(int generation, bool browsingCrons) async {
+  Future<void> _refreshFanOut(int generation, _NgSessionBrowse browse) async {
     final api = scope.gateway.api;
     final names = profiles;
-    if (!browsingCrons) {
+    if (browse == _NgSessionBrowse.chats) {
       final showSubagents = await api.showSubagentSessions();
       if (generation != _generation) return;
       _showSubagents = showSubagents;
@@ -640,7 +661,9 @@ class NgSessionsModel extends ChangeNotifier {
           final page = await api.getProfileSessionsPage(
             profile: profile,
             limit: _pageSize,
-            excludeSources: browsingCrons ? null : kChatListingExcludedSources,
+            excludeSources: browse == _NgSessionBrowse.chats
+                ? kChatListingExcludedSources
+                : null,
           );
           return (profile: profile, sessions: page.sessions, ok: true);
         } catch (_) {
@@ -679,7 +702,7 @@ class NgSessionsModel extends ChangeNotifier {
   Future<void> _refreshSingleProfile(
     DashboardApiClient api,
     int generation,
-    bool browsingCrons, {
+    _NgSessionBrowse browse, {
     bool complete = true,
   }) async {
     _aggregated = false;
@@ -698,14 +721,15 @@ class NgSessionsModel extends ChangeNotifier {
     }
     // A profile-local read preserves the gateway's Show subagents choice
     // even on servers that ignore exclude_sources. Never write config.
-    if (!browsingCrons) {
+    if (browse == _NgSessionBrowse.chats) {
       final showSubagents = await api.showSubagentSessions();
       if (generation != _generation) return;
       _showSubagents = showSubagents;
     }
     // Older gateways may ignore exclusions. Count only visible rows, but
     // advance through raw windows so machine-heavy pages cannot starve
-    // real chats (#297, #362). Crons retains its unfiltered transport.
+    // real chats (#297, #362). Crons and Kanban retain the unfiltered
+    // transport.
     final collected = <Session>[];
     final seenIds = <String>{};
     var offset = 0;
@@ -715,7 +739,9 @@ class NgSessionsModel extends ChangeNotifier {
       final page = await api.getSessionsPage(
         limit: _pageSize,
         offset: offset,
-        excludeSources: browsingCrons ? null : kChatListingExcludedSources,
+        excludeSources: browse == _NgSessionBrowse.chats
+            ? kChatListingExcludedSources
+            : null,
       );
       if (generation != _generation) return;
       pages++;
@@ -726,9 +752,7 @@ class NgSessionsModel extends ChangeNotifier {
       }
       more = page.hasMore;
       if (!more || page.sessions.isEmpty) break;
-      final visible = collected
-          .where(browsingCrons ? isCronSession : includesChat)
-          .length;
+      final visible = collected.where((s) => _matchesBrowse(s, browse)).length;
       if (visible >= _targetChats) break;
     }
     if (generation != _generation) return;
@@ -749,12 +773,14 @@ class NgSessionsModel extends ChangeNotifier {
     notifyListeners();
     try {
       final api = scope.gateway.api;
-      final browsingCrons = _browsingCrons;
+      final browse = _browse;
       if (aggregatesProfiles) {
         final page = await api.getAllProfilesSessionsPage(
           limit: _pageSize,
           offset: _serverOffset,
-          excludeSources: browsingCrons ? null : kChatListingExcludedSources,
+          excludeSources: browse == _NgSessionBrowse.chats
+              ? kChatListingExcludedSources
+              : null,
         );
         if (generation != _generation) return;
         _listingComplete = _listingComplete && page.complete;
@@ -777,14 +803,16 @@ class NgSessionsModel extends ChangeNotifier {
         final page = await api.getSessionsPage(
           limit: _pageSize,
           offset: _serverOffset,
-          excludeSources: browsingCrons ? null : kChatListingExcludedSources,
+          excludeSources: browse == _NgSessionBrowse.chats
+              ? kChatListingExcludedSources
+              : null,
         );
         if (generation != _generation) return;
         _serverOffset += page.sessions.length;
         for (final session in page.sessions) {
           if (session.isUntitledCronShell || !known.add(session.id)) continue;
           collected.add(session);
-          if (browsingCrons ? isCronSession(session) : includesChat(session)) {
+          if (_matchesBrowse(session, browse)) {
             addedVisible++;
           }
         }
@@ -955,10 +983,12 @@ class _NgSessionsSidebarState extends State<NgSessionsSidebar> {
     _tab = widget.selectedTab ?? NgSidebarTab.sessions;
     _search.text = widget.model.query;
     // The model and its server cursor outlive the drawer. Reopening it must
-    // not show All while still paging the unfiltered Crons authority.
-    _filter = widget.model._browsingCrons
-        ? NgSidebarFilter.crons
-        : NgSidebarFilter.all;
+    // not show All while still paging a machine-run authority.
+    _filter = switch (widget.model._browse) {
+      _NgSessionBrowse.crons => NgSidebarFilter.crons,
+      _NgSessionBrowse.kanban => NgSidebarFilter.kanban,
+      _NgSessionBrowse.chats => NgSidebarFilter.all,
+    };
     _scroll.addListener(() {
       if (_scroll.position.extentAfter < 400) widget.model.loadMore();
     });
@@ -1285,6 +1315,8 @@ class _NgSessionsSidebarState extends State<NgSessionsSidebar> {
                       .toList(),
                 NgSidebarFilter.crons =>
                   all.where((s) => isCronSession(s)).toList(),
+                NgSidebarFilter.kanban =>
+                  all.where((s) => isKanbanSession(s)).toList(),
               };
               final visible = filtered.take(_visible).toList();
               final pinned =
@@ -1406,6 +1438,8 @@ class _NgSessionsSidebarState extends State<NgSessionsSidebar> {
                                                       context,
                                                     )?.cron_conversations_empty ??
                                                     'Conversations from scheduled jobs appear here, including older runs.',
+                                              NgSidebarFilter.kanban =>
+                                                ngL.ng_kanban_sessions_empty,
                                             },
                                             textAlign: TextAlign.center,
                                             style: NgType.bodySmall.copyWith(
@@ -1464,9 +1498,7 @@ class _NgSessionsSidebarState extends State<NgSessionsSidebar> {
                                             child: SizedBox(
                                               width: 20,
                                               height: 20,
-                                              child: NgSpinner(
-                                                strokeWidth: 2,
-                                              ),
+                                              child: NgSpinner(strokeWidth: 2),
                                             ),
                                           ),
                                         ),
@@ -1675,7 +1707,7 @@ class _NgSessionsSidebarState extends State<NgSessionsSidebar> {
             _filter = f;
             _visible = _rowCap;
           });
-          widget.model.browseCrons(f == NgSidebarFilter.crons);
+          widget.model.browseMachine(f);
         },
       ),
     );
@@ -1695,6 +1727,7 @@ class _NgSessionsSidebarState extends State<NgSessionsSidebar> {
             NgSidebarFilter.crons,
             AppLocalizations.of(context)?.crons ?? 'Crons',
           ),
+          chip(NgSidebarFilter.kanban, ngL.ng_kanban),
         ],
       ),
     );

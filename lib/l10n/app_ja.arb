@@ -1427,6 +1427,7 @@
   "ng_description": "説明",
   "ng_folder": "フォルダー",
   "ng_kanban": "かんばん",
+  "ng_kanban_sessions_empty": "かんばんワーカーのセッションは、古い実行も含めてここに表示されます。",
   "ng_new_task": "新しいタスク",
   "ng_task_title": "タイトル",
   "ng_assignee": "担当者",

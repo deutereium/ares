@@ -5222,6 +5222,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get ng_kanban => 'かんばん';
 
   @override
+  String get ng_kanban_sessions_empty => 'かんばんワーカーのセッションは、古い実行も含めてここに表示されます。';
+
+  @override
   String get ng_new_task => '新しいタスク';
 
   @override

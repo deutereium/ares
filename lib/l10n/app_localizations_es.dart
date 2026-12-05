@@ -5377,6 +5377,9 @@ class AppLocalizationsEs extends AppLocalizations {
   String get ng_kanban => 'Kanban';
 
   @override
+  String get ng_kanban_sessions_empty => 'Las sesiones de los agentes de Kanban aparecen aquí, incluidas las ejecuciones anteriores.';
+
+  @override
   String get ng_new_task => 'Nueva tarea';
 
   @override

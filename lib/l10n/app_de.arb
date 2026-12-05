@@ -1427,6 +1427,7 @@
   "ng_description": "Beschreibung",
   "ng_folder": "Ordner",
   "ng_kanban": "Kanban",
+  "ng_kanban_sessions_empty": "Kanban-Worker-Sitzungen erscheinen hier, auch ältere Läufe.",
   "ng_new_task": "Neue Aufgabe",
   "ng_task_title": "Titel",
   "ng_assignee": "Zugewiesen an",

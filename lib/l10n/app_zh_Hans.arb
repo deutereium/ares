@@ -1427,6 +1427,7 @@
   "ng_description": "描述",
   "ng_folder": "文件夹",
   "ng_kanban": "看板",
+  "ng_kanban_sessions_empty": "看板工作会话会显示在这里，包括较早的运行。",
   "ng_new_task": "新建任务",
   "ng_task_title": "标题",
   "ng_assignee": "负责人",

@@ -9024,6 +9024,12 @@ abstract class AppLocalizations {
   /// **'Kanban'**
   String get ng_kanban;
 
+  /// No description provided for @ng_kanban_sessions_empty.
+  ///
+  /// In en, this message translates to:
+  /// **'Kanban worker sessions appear here, including older runs.'**
+  String get ng_kanban_sessions_empty;
+
   /// No description provided for @ng_new_task.
   ///
   /// In en, this message translates to:

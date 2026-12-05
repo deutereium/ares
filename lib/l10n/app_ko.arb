@@ -1427,6 +1427,7 @@
   "ng_description": "설명",
   "ng_folder": "폴더",
   "ng_kanban": "칸반",
+  "ng_kanban_sessions_empty": "칸반 작업자 세션이 이전 실행을 포함해 여기에 표시됩니다.",
   "ng_new_task": "새 작업",
   "ng_task_title": "제목",
   "ng_assignee": "담당자",

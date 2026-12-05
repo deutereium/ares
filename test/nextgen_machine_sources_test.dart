@@ -482,6 +482,48 @@ void main() {
     },
   );
 
+  testWidgets('Kanban filter lists worker runs and survives the drawer', (
+    tester,
+  ) async {
+    final f = await _fixture();
+    f.pages[0] = [
+      _row('human'),
+      _row('cron', source: 'cron'),
+      _row('kanban', source: 'kanban'),
+    ];
+    f.total = 3;
+    await f.model.refresh();
+    await tester.pumpWidget(f.widget);
+    await tester.pumpAndSettle();
+    expect(find.text('Row human'), findsOneWidget);
+    expect(find.text('Row kanban'), findsNothing);
+
+    await tester.ensureVisible(find.widgetWithText(ChoiceChip, 'Kanban'));
+    await tester.tap(find.widgetWithText(ChoiceChip, 'Kanban'));
+    await tester.pumpAndSettle();
+    expect(find.text('Row kanban'), findsOneWidget);
+    expect(find.text('Row human'), findsNothing);
+    expect(find.text('Row cron'), findsNothing);
+    expect(f.listing, hasLength(2));
+    expect(
+      f.listing.last.url.queryParameters.containsKey('exclude_sources'),
+      isFalse,
+    );
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpWidget(f.widget);
+    await tester.pumpAndSettle();
+    expect(find.text('Row kanban'), findsOneWidget);
+    expect(
+      tester
+          .widget<ChoiceChip>(find.widgetWithText(ChoiceChip, 'Kanban'))
+          .selected,
+      isTrue,
+    );
+    expect(f.listing, hasLength(2));
+    await tester.pumpWidget(const SizedBox());
+  });
+
   test(
     'chat listing preserves real mutual TLS, dashboard prefix and profile',
     () async {

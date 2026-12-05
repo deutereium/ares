@@ -1427,6 +1427,7 @@
   "ng_description": "Описание",
   "ng_folder": "Папка",
   "ng_kanban": "Канбан",
+  "ng_kanban_sessions_empty": "Сессии исполнителей Kanban отображаются здесь, включая старые запуски.",
   "ng_new_task": "Новая задача",
   "ng_task_title": "Заголовок",
   "ng_assignee": "Исполнитель",

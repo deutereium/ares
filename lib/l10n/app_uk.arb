@@ -1566,6 +1566,7 @@
   "ng_description": "Опис",
   "ng_folder": "Тека",
   "ng_kanban": "Канбан",
+  "ng_kanban_sessions_empty": "Сеанси виконавців Kanban відображаються тут, зокрема старі запуски.",
   "ng_new_task": "Нове завдання",
   "ng_task_title": "Заголовок",
   "ng_assignee": "Виконавець",

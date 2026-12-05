@@ -5148,6 +5148,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get ng_kanban => '看板';
 
   @override
+  String get ng_kanban_sessions_empty => '看板工作会话会显示在这里，包括较早的运行。';
+
+  @override
   String get ng_new_task => '新建任务';
 
   @override
@@ -11101,6 +11104,9 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
 
   @override
   String get ng_kanban => '看板';
+
+  @override
+  String get ng_kanban_sessions_empty => '看板工作会话会显示在这里，包括较早的运行。';
 
   @override
   String get ng_new_task => '新建任务';

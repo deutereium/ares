@@ -1427,6 +1427,7 @@
   "ng_description": "Description",
   "ng_folder": "Dossier",
   "ng_kanban": "Kanban",
+  "ng_kanban_sessions_empty": "Les sessions des agents Kanban apparaissent ici, y compris les exécutions plus anciennes.",
   "ng_new_task": "Nouvelle tâche",
   "ng_task_title": "Titre",
   "ng_assignee": "Assigné à",

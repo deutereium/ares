@@ -5222,6 +5222,9 @@ class AppLocalizationsKo extends AppLocalizations {
   String get ng_kanban => '칸반';
 
   @override
+  String get ng_kanban_sessions_empty => '칸반 작업자 세션이 이전 실행을 포함해 여기에 표시됩니다.';
+
+  @override
   String get ng_new_task => '새 작업';
 
   @override

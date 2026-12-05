@@ -2159,6 +2159,7 @@
   "ng_description": "Description",
   "ng_folder": "Folder",
   "ng_kanban": "Kanban",
+  "ng_kanban_sessions_empty": "Kanban worker sessions appear here, including older runs.",
   "ng_new_task": "New task",
   "ng_task_title": "Title",
   "ng_assignee": "Assignee",
