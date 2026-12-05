@@ -702,7 +702,7 @@ class AppLocalizationsUk extends AppLocalizations {
 
   @override
   String get browse_and_manage_your_hermes_agent_sessions_from_your_phone =>
-      'Переглядайте сесії Hermes Agent і керуйте ними з телефона. Підключається до вебпанелі Hermes у вашій локальній мережі.';
+      'Переглядайте сесії Hermes Agent і керуйте ними з пристрою. Підключається до вебпанелі Hermes у вашій локальній мережі.';
 
   @override
   String get browse_server_files => 'Перегляд файлів сервера';
@@ -743,7 +743,7 @@ class AppLocalizationsUk extends AppLocalizations {
 
   @override
   String get chats_from_this_gateway_are_not_grouped_yet_grouping_stays =>
-      'Чати цього шлюзу ще не згруповані. Групування залишатиметься на телефоні, доки шлюз не підтримуватиме проєкти.';
+      'Чати цього шлюзу ще не згруповані. Групування залишатиметься на цьому пристрої, доки шлюз не підтримуватиме проєкти.';
 
   @override
   String get chats_in_this_project_will_show_their_state_and_last =>
@@ -1879,7 +1879,7 @@ class AppLocalizationsUk extends AppLocalizations {
   String get password_optional => 'Пароль (необов’язково)';
 
   @override
-  String get phone_or_tablet => 'Телефон або планшет';
+  String get phone_or_tablet => 'Пристрій';
 
   @override
   String get pin_batch_and_undo => 'Закріплення, масові дії та скасування';
@@ -2468,7 +2468,7 @@ class AppLocalizationsUk extends AppLocalizations {
 
   @override
   String get this_hermes_gateway_does_not_support_opening_a_project_yet =>
-      'Цей шлюз Hermes ще не підтримує відкриття проєктів. Оновіть Hermes на сервері для перегляду проєктів із телефона.';
+      'Цей шлюз Hermes ще не підтримує відкриття проєктів. Оновіть Hermes на сервері для перегляду проєктів із пристрою.';
 
   @override
   String get this_hermes_gateway_is_older_than_server_side_projects_so =>
@@ -3718,7 +3718,7 @@ class AppLocalizationsUk extends AppLocalizations {
   String get app_language => 'Мова застосунку';
 
   @override
-  String get app_language_system => 'Як на телефоні';
+  String get app_language_system => 'Як у системі';
 
   @override
   String get auto_archives_after_72_hours => 'Auto-archives after 72 hours';
@@ -3792,7 +3792,7 @@ class AppLocalizationsUk extends AppLocalizations {
 
   @override
   String get projects_root_description =>
-      'Проєкти, створені на цьому телефоні, отримують папку тут. Укажіть папку, яку використовує сам Hermes, щоб телефон і сервер бачили ті самі проєкти.';
+      'Проєкти, створені на цьому пристрої, отримують папку тут. Укажіть папку, яку використовує сам Hermes, щоб пристрій і сервер бачили ті самі проєкти.';
 
   @override
   String get projects_root_label => 'Кореневий шлях проєктів';
@@ -4048,7 +4048,7 @@ class AppLocalizationsUk extends AppLocalizations {
 
   @override
   String get ng_check_that_tailscale_is_on_on =>
-      'Переконайтеся, що Tailscale увімкнено і на цьому телефоні, і на сервері.';
+      'Переконайтеся, що Tailscale увімкнено і на цьому пристрої, і на сервері.';
 
   @override
   String get ng_check_the_address_and_that_the =>
@@ -4721,7 +4721,7 @@ class AppLocalizationsUk extends AppLocalizations {
 
   @override
   String get ng_stored_encrypted_on_this_phone_and =>
-      'Зберігається в зашифрованому вигляді на цьому телефоні й надсилається лише на цю адресу.';
+      'Зберігається в зашифрованому вигляді на цьому пристрої й надсилається лише на цю адресу.';
 
   @override
   String get ng_hermes_is_reachable => 'Hermes доступний';
@@ -5058,7 +5058,7 @@ class AppLocalizationsUk extends AppLocalizations {
 
   @override
   String get ng_turn_on_tailscale_on_this_phone =>
-      'Увімкніть Tailscale на цьому телефоні й використовуйте адресу Tailscale сервера, наприклад 100.64.0.1:9119 або його ім’я .ts.net. Працює і поза домом.';
+      'Увімкніть Tailscale на цьому пристрої й використовуйте адресу Tailscale сервера, наприклад 100.64.0.1:9119 або його ім’я .ts.net. Працює і поза домом.';
 
   @override
   String get ng_use_your_https_address_when_the =>
@@ -5640,7 +5640,7 @@ class AppLocalizationsUk extends AppLocalizations {
 
   @override
   String get ng_this_gateway_and_its_saved_sign =>
-      'Цей шлюз і збережені дані для входу буде видалено з цього телефона в обох інтерфейсах. Ваші чати залишаться на шлюзі.';
+      'Цей шлюз і збережені дані для входу буде видалено з цього пристрою в обох інтерфейсах. Ваші чати залишаться на шлюзі.';
 
   @override
   String get ng_password_or_browser => 'Пароль або браузер';
@@ -5662,7 +5662,7 @@ class AppLocalizationsUk extends AppLocalizations {
 
   @override
   String get attachment_preview_too_large =>
-      'Завеликий для попереднього перегляду. Збережіть файл або поділіться ним, щоб завантажити на телефон (до 1 ГБ).';
+      'Завеликий для попереднього перегляду. Збережіть файл або поділіться ним, щоб завантажити на пристрій (до 1 ГБ).';
 
   @override
   String get attachment_over_phone_limit =>

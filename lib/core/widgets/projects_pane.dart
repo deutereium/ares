@@ -569,7 +569,7 @@ class _LocalSpaceCard extends StatelessWidget {
               color: c.surface2,
               borderRadius: BorderRadius.circular(NgRadii.sm),
             ),
-            child: Icon(Icons.phone_android_rounded, size: 20, color: c.text3),
+            child: Icon(Icons.devices_rounded, size: 20, color: c.text3),
           ),
           const SizedBox(width: 12),
           Expanded(

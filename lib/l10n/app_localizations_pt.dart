@@ -703,7 +703,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get browse_and_manage_your_hermes_agent_sessions_from_your_phone =>
-      'Navegue e gerencie suas sessões do Hermes Agent pelo celular. Conecta-se a um painel do Hermes em execução na sua rede local.';
+      'Navegue e gerencie as suas sessões do Hermes Agent a partir do seu dispositivo. Liga-se a um painel do Hermes em execução na sua rede local.';
 
   @override
   String get browse_server_files => 'Navegar pelos arquivos do servidor';
@@ -744,7 +744,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get chats_from_this_gateway_are_not_grouped_yet_grouping_stays =>
-      'Os chats deste Gateway ainda não são agrupados. O agrupamento fica neste celular até que o Gateway possa hospedar projetos.';
+      'Os chats deste Gateway ainda não são agrupados. O agrupamento fica neste dispositivo até que o Gateway possa alojar projetos.';
 
   @override
   String get chats_in_this_project_will_show_their_state_and_last =>
@@ -1886,7 +1886,7 @@ class AppLocalizationsPt extends AppLocalizations {
   String get password_optional => 'Senha (opcional)';
 
   @override
-  String get phone_or_tablet => 'Telefone ou tablet';
+  String get phone_or_tablet => 'Dispositivo';
 
   @override
   String get pin_batch_and_undo => 'Fixar, em lote e desfazer';
@@ -2475,7 +2475,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get this_hermes_gateway_does_not_support_opening_a_project_yet =>
-      'Este Gateway do Hermes ainda não oferece suporte a abrir um projeto. Atualize o Hermes no servidor para navegar por um projeto pelo celular.';
+      'Este Gateway do Hermes ainda não suporta abrir um projeto. Atualize o Hermes no servidor para navegar por um projeto a partir do dispositivo.';
 
   @override
   String get this_hermes_gateway_is_older_than_server_side_projects_so =>
@@ -3719,7 +3719,7 @@ class AppLocalizationsPt extends AppLocalizations {
   String get app_language => 'App language';
 
   @override
-  String get app_language_system => 'Same as phone';
+  String get app_language_system => 'Same as system';
 
   @override
   String get auto_archives_after_72_hours => 'Auto-archives after 72 hours';
@@ -3793,7 +3793,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get projects_root_description =>
-      'Os Projetos criados neste telefone recebem a pasta aqui. Aponte para a pasta que o próprio Hermes usa, para que telefone e servidor compartilhem os mesmos Projetos.';
+      'Os Projetos criados neste dispositivo recebem a pasta aqui. Aponte para a pasta que o próprio Hermes usa, para que o dispositivo e o servidor partilhem os mesmos Projetos.';
 
   @override
   String get projects_root_label => 'Caminho raiz dos Projetos';
@@ -4052,7 +4052,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get ng_check_that_tailscale_is_on_on =>
-      'Confirme que o Tailscale está ativo neste telemóvel e no servidor.';
+      'Confirme que o Tailscale está ativo neste dispositivo e no servidor.';
 
   @override
   String get ng_check_the_address_and_that_the =>
@@ -4729,7 +4729,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get ng_stored_encrypted_on_this_phone_and =>
-      'Guardado de forma encriptada neste telemóvel e enviado apenas para este endereço.';
+      'Guardado de forma encriptada neste dispositivo e enviado apenas para este endereço.';
 
   @override
   String get ng_hermes_is_reachable => 'O Hermes está acessível';
@@ -5065,7 +5065,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get ng_turn_on_tailscale_on_this_phone =>
-      'Ative o Tailscale neste telemóvel e use o endereço Tailscale do servidor, por exemplo, 100.64.0.1:9119 ou o respetivo nome .ts.net. Também funciona fora de casa.';
+      'Ative o Tailscale neste dispositivo e use o endereço Tailscale do servidor, por exemplo, 100.64.0.1:9119 ou o respetivo nome .ts.net. Também funciona fora de casa.';
 
   @override
   String get ng_use_your_https_address_when_the =>
@@ -5649,7 +5649,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get ng_this_gateway_and_its_saved_sign =>
-      'Este gateway e os dados de início de sessão guardados serão removidos deste telemóvel, em ambas as interfaces. As suas conversas permanecem no gateway.';
+      'Este gateway e os dados de início de sessão guardados serão removidos deste dispositivo, em ambas as interfaces. As suas conversas permanecem no gateway.';
 
   @override
   String get ng_password_or_browser => 'Palavra-passe ou navegador';
@@ -5672,7 +5672,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get attachment_preview_too_large =>
-      'Demasiado grande para pré-visualizar aqui. Guardar ou Partilhar transfere-o para o telemóvel (até 1 GB).';
+      'Demasiado grande para pré-visualizar aqui. Guardar ou Partilhar transfere-o para o dispositivo (até 1 GB).';
 
   @override
   String get attachment_over_phone_limit =>
@@ -7082,7 +7082,7 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get browse_and_manage_your_hermes_agent_sessions_from_your_phone =>
-      'Navegue e gerencie suas sessões do Hermes Agent pelo celular. Conecta-se a um painel do Hermes em execução na sua rede local.';
+      'Navegue e gerencie suas sessões do Hermes Agent pelo seu dispositivo. Conecta-se a um painel do Hermes em execução na sua rede local.';
 
   @override
   String get browse_server_files => 'Navegar pelos arquivos do servidor';
@@ -7123,7 +7123,7 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get chats_from_this_gateway_are_not_grouped_yet_grouping_stays =>
-      'Os chats deste Gateway ainda não são agrupados. O agrupamento fica neste celular até que o Gateway possa hospedar projetos.';
+      'Os chats deste Gateway ainda não são agrupados. O agrupamento fica neste dispositivo até que o Gateway possa hospedar projetos.';
 
   @override
   String get chats_in_this_project_will_show_their_state_and_last =>
@@ -8231,7 +8231,7 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   String get password_optional => 'Senha (opcional)';
 
   @override
-  String get phone_or_tablet => 'Telefone ou tablet';
+  String get phone_or_tablet => 'Dispositivo';
 
   @override
   String get pin_batch_and_undo => 'Fixar, em lote e desfazer';
@@ -8814,7 +8814,7 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get this_hermes_gateway_does_not_support_opening_a_project_yet =>
-      'Este Gateway do Hermes ainda não oferece suporte a abrir um projeto. Atualize o Hermes no servidor para navegar por um projeto pelo celular.';
+      'Este Gateway do Hermes ainda não oferece suporte a abrir um projeto. Atualize o Hermes no servidor para navegar por um projeto pelo dispositivo.';
 
   @override
   String get this_hermes_gateway_is_older_than_server_side_projects_so =>
@@ -10019,7 +10019,7 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get projects_root_description =>
-      'Os Projetos criados neste telefone recebem a pasta aqui. Aponte para a pasta que o próprio Hermes usa, para que telefone e servidor compartilhem os mesmos Projetos.';
+      'Os Projetos criados neste dispositivo recebem a pasta aqui. Aponte para a pasta que o próprio Hermes usa, para que o dispositivo e o servidor compartilhem os mesmos Projetos.';
 
   @override
   String get projects_root_label => 'Caminho raiz dos Projetos';
@@ -10278,7 +10278,7 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get ng_check_that_tailscale_is_on_on =>
-      'Verifique se o Tailscale está ativado neste celular e no servidor.';
+      'Verifique se o Tailscale está ativado neste dispositivo e no servidor.';
 
   @override
   String get ng_check_the_address_and_that_the =>
@@ -10953,7 +10953,7 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get ng_stored_encrypted_on_this_phone_and =>
-      'Armazenado com criptografia neste celular e enviado somente para este endereço.';
+      'Armazenado com criptografia neste dispositivo e enviado somente para este endereço.';
 
   @override
   String get ng_hermes_is_reachable => 'Hermes está acessível';
@@ -11288,7 +11288,7 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get ng_turn_on_tailscale_on_this_phone =>
-      'Ative o Tailscale neste celular e use o endereço Tailscale do servidor, como 100.64.0.1:9119 ou o nome .ts.net. Funciona também fora de casa.';
+      'Ative o Tailscale neste dispositivo e use o endereço Tailscale do servidor, como 100.64.0.1:9119 ou o nome .ts.net. Funciona também fora de casa.';
 
   @override
   String get ng_use_your_https_address_when_the =>
@@ -11870,7 +11870,7 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get ng_this_gateway_and_its_saved_sign =>
-      'Este gateway e o login salvo serão removidos deste celular, nas duas interfaces. Suas conversas continuam no gateway.';
+      'Este gateway e o login salvo serão removidos deste dispositivo, nas duas interfaces. Suas conversas continuam no gateway.';
 
   @override
   String get ng_password_or_browser => 'Senha ou navegador';
@@ -11893,7 +11893,7 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get attachment_preview_too_large =>
-      'Grande demais para visualizar aqui. Salvar ou Compartilhar faz o download para o seu celular (até 1 GB).';
+      'Grande demais para visualizar aqui. Salvar ou Compartilhar faz o download para o seu dispositivo (até 1 GB).';
 
   @override
   String get attachment_over_phone_limit =>

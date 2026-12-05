@@ -683,7 +683,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get browse_and_manage_your_hermes_agent_sessions_from_your_phone =>
-      '휴대전화에서 Hermes Agent 세션을 탐색하고 관리하세요. 로컬 네트워크에서 실행 중인 Hermes 대시보드에 연결합니다.';
+      '기기에서 Hermes Agent 세션을 탐색하고 관리하세요. 로컬 네트워크에서 실행 중인 Hermes 대시보드에 연결합니다.';
 
   @override
   String get browse_server_files => '서버 파일 찾아보기';
@@ -724,7 +724,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get chats_from_this_gateway_are_not_grouped_yet_grouping_stays =>
-      '이 게이트웨이의 채팅은 아직 그룹화되지 않았습니다. 그룹화는 게이트웨이가 프로젝트를 호스팅할 수 있을 때까지 이 휴대전화에 유지됩니다.';
+      '이 게이트웨이의 채팅은 아직 그룹화되지 않았습니다. 그룹화는 게이트웨이가 프로젝트를 호스팅할 수 있을 때까지 이 기기에 유지됩니다.';
 
   @override
   String get chats_in_this_project_will_show_their_state_and_last =>
@@ -1833,7 +1833,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get password_optional => '비밀번호 (선택 사항)';
 
   @override
-  String get phone_or_tablet => '휴대전화 또는 태블릿';
+  String get phone_or_tablet => '기기';
 
   @override
   String get pin_batch_and_undo => '고정, 일괄 처리 및 실행 취소';
@@ -2410,7 +2410,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get this_hermes_gateway_does_not_support_opening_a_project_yet =>
-      '이 Hermes 게이트웨이는 아직 프로젝트 열기를 지원하지 않습니다. 휴대폰에서 프로젝트를 탐색하려면 서버의 Hermes를 업데이트하세요.';
+      '이 Hermes 게이트웨이는 아직 프로젝트 열기를 지원하지 않습니다. 기기에서 프로젝트를 탐색하려면 서버의 Hermes를 업데이트하세요.';
 
   @override
   String get this_hermes_gateway_is_older_than_server_side_projects_so =>
@@ -3623,7 +3623,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get app_language => 'App language';
 
   @override
-  String get app_language_system => 'Same as phone';
+  String get app_language_system => 'Same as system';
 
   @override
   String get auto_archives_after_72_hours => 'Auto-archives after 72 hours';
@@ -3696,7 +3696,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get projects_root_description =>
-      '이 휴대폰에서 만든 프로젝트의 폴더가 여기에 생성됩니다. Hermes가 직접 사용하는 폴더로 지정하면 휴대폰과 서버가 같은 프로젝트를 공유합니다.';
+      '이 기기에서 만든 프로젝트의 폴더가 여기에 생성됩니다. Hermes가 직접 사용하는 폴더로 지정하면 기기와 서버가 같은 프로젝트를 공유합니다.';
 
   @override
   String get projects_root_label => '프로젝트 루트 경로';
@@ -3944,7 +3944,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get ng_check_that_tailscale_is_on_on =>
-      '이 휴대폰과 서버에서 Tailscale이 켜져 있는지 확인하세요.';
+      '이 기기와 서버에서 Tailscale이 켜져 있는지 확인하세요.';
 
   @override
   String get ng_check_the_address_and_that_the =>
@@ -4592,7 +4592,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get ng_stored_encrypted_on_this_phone_and =>
-      '이 휴대폰에 암호화되어 저장되며, 이 주소로만 전송돼요.';
+      '이 기기에 암호화되어 저장되며, 이 주소로만 전송돼요.';
 
   @override
   String get ng_hermes_is_reachable => 'Hermes에 연결할 수 있어요';
@@ -4923,7 +4923,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get ng_turn_on_tailscale_on_this_phone =>
-      '이 휴대폰에서 Tailscale을 켜고 서버의 Tailscale 주소를 사용하세요. 예: 100.64.0.1:9119 또는 .ts.net 이름. 집 밖에서도 사용할 수 있습니다.';
+      '이 기기에서 Tailscale을 켜고 서버의 Tailscale 주소를 사용하세요. 예: 100.64.0.1:9119 또는 .ts.net 이름. 집 밖에서도 사용할 수 있습니다.';
 
   @override
   String get ng_use_your_https_address_when_the =>
@@ -5488,7 +5488,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get ng_this_gateway_and_its_saved_sign =>
-      '이 게이트웨이와 저장된 로그인 정보가 두 인터페이스 모두에서 이 휴대폰에서 삭제됩니다. 채팅은 게이트웨이에 남아 있습니다.';
+      '이 게이트웨이와 저장된 로그인 정보가 두 인터페이스 모두에서 이 기기에서 삭제됩니다. 채팅은 게이트웨이에 남아 있습니다.';
 
   @override
   String get ng_password_or_browser => '비밀번호 또는 브라우저';
@@ -5510,7 +5510,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get attachment_preview_too_large =>
-      '여기에서 미리보기에는 파일이 너무 큽니다. 저장 또는 공유를 누르면 휴대폰에 다운로드됩니다(최대 1GB).';
+      '여기에서 미리보기에는 파일이 너무 큽니다. 저장 또는 공유를 누르면 기기에 다운로드됩니다(최대 1GB).';
 
   @override
   String get attachment_over_phone_limit =>

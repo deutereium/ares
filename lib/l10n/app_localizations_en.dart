@@ -698,7 +698,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get browse_and_manage_your_hermes_agent_sessions_from_your_phone =>
-      'Browse and manage your Hermes Agent sessions from your phone. Connects to a Hermes dashboard running on your local network.';
+      'Browse and manage your Hermes Agent sessions from your device. Connects to a Hermes dashboard running on your local network.';
 
   @override
   String get browse_server_files => 'Browse server files';
@@ -739,7 +739,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get chats_from_this_gateway_are_not_grouped_yet_grouping_stays =>
-      'Chats from this gateway are not grouped yet. Grouping stays on this phone until the gateway can host projects.';
+      'Chats from this gateway are not grouped yet. Grouping stays on this device until the gateway can host projects.';
 
   @override
   String get chats_in_this_project_will_show_their_state_and_last =>
@@ -1870,7 +1870,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get password_optional => 'Password (optional)';
 
   @override
-  String get phone_or_tablet => 'Phone or tablet';
+  String get phone_or_tablet => 'Device';
 
   @override
   String get pin_batch_and_undo => 'Pin, batch and undo';
@@ -2458,7 +2458,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get this_hermes_gateway_does_not_support_opening_a_project_yet =>
-      'This Hermes gateway does not support opening a project yet. Update Hermes on the server to browse a project from your phone.';
+      'This Hermes gateway does not support opening a project yet. Update Hermes on the server to browse a project from this device.';
 
   @override
   String get this_hermes_gateway_is_older_than_server_side_projects_so =>
@@ -3693,7 +3693,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get app_language => 'App language';
 
   @override
-  String get app_language_system => 'Same as phone';
+  String get app_language_system => 'Same as system';
 
   @override
   String get auto_archives_after_72_hours => 'Auto-archives after 72 hours';
@@ -3767,7 +3767,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get projects_root_description =>
-      'Projects you create on this phone get their folder here. Point it at the folder Hermes itself uses so the phone and the server share the same Projects.';
+      'Projects you create on this device get their folder here. Point it at the folder Hermes itself uses so this device and the server share the same Projects.';
 
   @override
   String get projects_root_label => 'Projects root path';
@@ -4025,7 +4025,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get ng_check_that_tailscale_is_on_on =>
-      'Check that Tailscale is on, on this phone and on the server.';
+      'Check that Tailscale is on, on this device and on the server.';
 
   @override
   String get ng_check_the_address_and_that_the =>
@@ -4691,7 +4691,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get ng_stored_encrypted_on_this_phone_and =>
-      'Stored encrypted on this phone, and sent only to this address.';
+      'Stored encrypted on this device, and sent only to this address.';
 
   @override
   String get ng_hermes_is_reachable => 'Hermes is reachable';
@@ -5026,7 +5026,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get ng_turn_on_tailscale_on_this_phone =>
-      'Turn on Tailscale on this phone and use the server\'s Tailscale address, like 100.64.0.1:9119 or its .ts.net name. Works away from home too.';
+      'Turn on Tailscale on this device and use the server\'s Tailscale address, like 100.64.0.1:9119 or its .ts.net name. Works away from home too.';
 
   @override
   String get ng_use_your_https_address_when_the =>
@@ -5605,7 +5605,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get ng_this_gateway_and_its_saved_sign =>
-      'This gateway and its saved sign-in are removed from this phone, in both interfaces. Your chats stay on the gateway.';
+      'This gateway and its saved sign-in are removed from this device, in both interfaces. Your chats stay on the gateway.';
 
   @override
   String get ng_password_or_browser => 'Password or browser';
@@ -5627,7 +5627,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get attachment_preview_too_large =>
-      'Too large to preview here. Save or Share downloads it to your phone (up to 1 GB).';
+      'Too large to preview here. Save or Share downloads it to this device (up to 1 GB).';
 
   @override
   String get attachment_over_phone_limit =>

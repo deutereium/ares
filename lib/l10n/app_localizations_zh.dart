@@ -662,7 +662,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get browse_and_manage_your_hermes_agent_sessions_from_your_phone =>
-      '通过手机浏览和管理你的 Hermes Agent 会话。连接至运行在本地网络上的 Hermes 仪表盘。';
+      '通过设备浏览和管理你的 Hermes Agent 会话。连接至运行在本地网络上的 Hermes 仪表盘。';
 
   @override
   String get browse_server_files => '浏览服务器文件';
@@ -703,7 +703,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get chats_from_this_gateway_are_not_grouped_yet_grouping_stays =>
-      '此网关中的聊天尚未分组。分组状态将保留在此手机上，直到网关能够托管项目。';
+      '此网关中的聊天尚未分组。分组状态将保留在此设备上，直到网关能够托管项目。';
 
   @override
   String get chats_in_this_project_will_show_their_state_and_last =>
@@ -1801,7 +1801,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get password_optional => '密码（可选）';
 
   @override
-  String get phone_or_tablet => '手机或平板电脑';
+  String get phone_or_tablet => '设备';
 
   @override
   String get pin_batch_and_undo => '置顶、批量操作与撤销';
@@ -2369,7 +2369,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get this_hermes_gateway_does_not_support_opening_a_project_yet =>
-      '此 Hermes 网关尚不支持打开项目。请更新服务器上的 Hermes 以在手机上浏览项目。';
+      '此 Hermes 网关尚不支持打开项目。请更新服务器上的 Hermes 以在此设备上浏览项目。';
 
   @override
   String get this_hermes_gateway_is_older_than_server_side_projects_so =>
@@ -3564,7 +3564,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get app_language => 'App language';
 
   @override
-  String get app_language_system => 'Same as phone';
+  String get app_language_system => 'Same as system';
 
   @override
   String get auto_archives_after_72_hours => 'Auto-archives after 72 hours';
@@ -3637,7 +3637,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get projects_root_description =>
-      '在此手机上创建的项目会在这里获得文件夹。将其指向 Hermes 自身使用的文件夹，手机和服务器就能共享同一批项目。';
+      '在此设备上创建的项目会在这里获得文件夹。将其指向 Hermes 自身使用的文件夹，此设备和服务器就能共享同一批项目。';
 
   @override
   String get projects_root_label => '项目根路径';
@@ -3881,7 +3881,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get ng_live_connection => '实时连接';
 
   @override
-  String get ng_check_that_tailscale_is_on_on => '请确认此手机和服务器上的 Tailscale 均已开启。';
+  String get ng_check_that_tailscale_is_on_on => '请确认此设备和服务器上的 Tailscale 均已开启。';
 
   @override
   String get ng_check_the_address_and_that_the => '请检查地址，并确认代理已转发到仪表盘。';
@@ -4519,7 +4519,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get ng_client_secret => 'Client Secret';
 
   @override
-  String get ng_stored_encrypted_on_this_phone_and => '加密存储在此手机上，且只发送到此地址。';
+  String get ng_stored_encrypted_on_this_phone_and => '加密存储在此设备上，且只发送到此地址。';
 
   @override
   String get ng_hermes_is_reachable => '已连接到 Hermes';
@@ -4850,7 +4850,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get ng_turn_on_tailscale_on_this_phone =>
-      '在这部手机上启用 Tailscale，然后使用服务器的 Tailscale 地址，例如 100.64.0.1:9119 或其 .ts.net 域名。离开家也能使用。';
+      '在此设备上启用 Tailscale，然后使用服务器的 Tailscale 地址，例如 100.64.0.1:9119 或其 .ts.net 域名。离开家也能使用。';
 
   @override
   String get ng_use_your_https_address_when_the =>
@@ -5411,7 +5411,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get ng_this_gateway_and_its_saved_sign =>
-      '此网关及其已保存的登录信息会从这部手机的两个界面中移除。聊天记录仍保留在网关上。';
+      '此网关及其已保存的登录信息会从此设备的两个界面中移除。聊天记录仍保留在网关上。';
 
   @override
   String get ng_password_or_browser => '密码或浏览器';
@@ -5433,7 +5433,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get attachment_preview_too_large =>
-      '文件过大，无法在此预览。保存或分享即可将其下载到手机（最高 1 GB）。';
+      '文件太大，无法在此预览。保存或分享即可将其下载到设备（最高 1 GB）。';
 
   @override
   String get attachment_over_phone_limit => '此文件超过 1 GB，超出下载限制。请打开控制面板下载。';
@@ -6776,7 +6776,7 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
 
   @override
   String get browse_and_manage_your_hermes_agent_sessions_from_your_phone =>
-      '通过手机浏览和管理你的 Hermes Agent 会话。连接至运行在本地网络上的 Hermes 仪表盘。';
+      '通过设备浏览和管理你的 Hermes Agent 会话。连接至运行在本地网络上的 Hermes 仪表盘。';
 
   @override
   String get browse_server_files => '浏览服务器文件';
@@ -6817,7 +6817,7 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
 
   @override
   String get chats_from_this_gateway_are_not_grouped_yet_grouping_stays =>
-      '此网关中的聊天尚未分组。分组状态将保留在此手机上，直到网关能够托管项目。';
+      '此网关中的聊天尚未分组。分组状态将保留在此设备上，直到网关能够托管项目。';
 
   @override
   String get chats_in_this_project_will_show_their_state_and_last =>
@@ -7881,7 +7881,7 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
   String get password_optional => '密码（可选）';
 
   @override
-  String get phone_or_tablet => '手机或平板电脑';
+  String get phone_or_tablet => '设备';
 
   @override
   String get pin_batch_and_undo => '置顶、批量操作与撤销';
@@ -8443,7 +8443,7 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
 
   @override
   String get this_hermes_gateway_does_not_support_opening_a_project_yet =>
-      '此 Hermes 网关尚不支持打开项目。请更新服务器上的 Hermes 以在手机上浏览项目。';
+      '此 Hermes 网关尚不支持打开项目。请更新服务器上的 Hermes 以在此设备上浏览项目。';
 
   @override
   String get this_hermes_gateway_is_older_than_server_side_projects_so =>
@@ -9598,7 +9598,7 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
 
   @override
   String get projects_root_description =>
-      '在此手机上创建的项目会在这里获得文件夹。将其指向 Hermes 自身使用的文件夹，手机和服务器就能共享同一批项目。';
+      '在此设备上创建的项目会在这里获得文件夹。将其指向 Hermes 自身使用的文件夹，此设备和服务器就能共享同一批项目。';
 
   @override
   String get projects_root_label => '项目根路径';
@@ -9842,7 +9842,7 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
   String get ng_live_connection => '实时连接';
 
   @override
-  String get ng_check_that_tailscale_is_on_on => '请确认此手机和服务器上的 Tailscale 均已开启。';
+  String get ng_check_that_tailscale_is_on_on => '请确认此设备和服务器上的 Tailscale 均已开启。';
 
   @override
   String get ng_check_the_address_and_that_the => '请检查地址，并确认代理已转发到仪表盘。';
@@ -10480,7 +10480,7 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
   String get ng_client_secret => 'Client Secret';
 
   @override
-  String get ng_stored_encrypted_on_this_phone_and => '加密存储在此手机上，且只发送到此地址。';
+  String get ng_stored_encrypted_on_this_phone_and => '加密存储在此设备上，且只发送到此地址。';
 
   @override
   String get ng_hermes_is_reachable => '已连接到 Hermes';
@@ -10811,7 +10811,7 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
 
   @override
   String get ng_turn_on_tailscale_on_this_phone =>
-      '在这部手机上启用 Tailscale，然后使用服务器的 Tailscale 地址，例如 100.64.0.1:9119 或其 .ts.net 域名。离开家也能使用。';
+      '在此设备上启用 Tailscale，然后使用服务器的 Tailscale 地址，例如 100.64.0.1:9119 或其 .ts.net 域名。离开家也能使用。';
 
   @override
   String get ng_use_your_https_address_when_the =>
@@ -11372,7 +11372,7 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
 
   @override
   String get ng_this_gateway_and_its_saved_sign =>
-      '此网关及其已保存的登录信息会从这部手机的两个界面中移除。聊天记录仍保留在网关上。';
+      '此网关及其已保存的登录信息会从此设备的两个界面中移除。聊天记录仍保留在网关上。';
 
   @override
   String get ng_password_or_browser => '密码或浏览器';
@@ -11394,7 +11394,7 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
 
   @override
   String get attachment_preview_too_large =>
-      '文件太大，无法在此预览。保存或分享即可将其下载到手机（最大 1 GB）。';
+      '文件太大，无法在此预览。保存或分享即可将其下载到设备（最高 1 GB）。';
 
   @override
   String get attachment_over_phone_limit => '此文件超过 1 GB，超出下载限制。请打开控制面板下载。';

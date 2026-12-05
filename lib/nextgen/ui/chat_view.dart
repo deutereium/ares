@@ -6,6 +6,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -65,6 +66,11 @@ Object _toolSignature(NgTool tool) => Object.hash(
   tool.startedAt,
   tool.finishedAt,
 );
+
+bool get _isDesktopPlatform =>
+    defaultTargetPlatform == TargetPlatform.linux ||
+    defaultTargetPlatform == TargetPlatform.macOS ||
+    defaultTargetPlatform == TargetPlatform.windows;
 
 class NgChatView extends StatefulWidget {
   const NgChatView({
@@ -373,11 +379,12 @@ class _NgChatViewState extends State<NgChatView> {
               title: Text(ngL.ng_photos),
               onTap: () => Navigator.pop(context, 'photos'),
             ),
-            ListTile(
-              leading: Icon(Icons.photo_camera_outlined, color: c.text2),
-              title: Text(ngL.ng_camera),
-              onTap: () => Navigator.pop(context, 'camera'),
-            ),
+            if (!_isDesktopPlatform)
+              ListTile(
+                leading: Icon(Icons.photo_camera_outlined, color: c.text2),
+                title: Text(ngL.ng_camera),
+                onTap: () => Navigator.pop(context, 'camera'),
+              ),
             ListTile(
               leading: Icon(Icons.attach_file, color: c.text2),
               title: Text(ngL.ng_files),

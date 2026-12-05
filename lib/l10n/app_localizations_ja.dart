@@ -684,7 +684,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get browse_and_manage_your_hermes_agent_sessions_from_your_phone =>
-      'スマホからHermes Agentのセッションを閲覧・管理できます。ローカルネットワーク上のHermesダッシュボードに接続します。';
+      'デバイスからHermes Agentのセッションを閲覧・管理できます。ローカルネットワーク上のHermesダッシュボードに接続します。';
 
   @override
   String get browse_server_files => 'サーバーファイルを閲覧';
@@ -725,7 +725,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get chats_from_this_gateway_are_not_grouped_yet_grouping_stays =>
-      'このゲートウェイのチャットはまだグループ化されていません。ゲートウェイがプロジェクトをホストできるようになるまで、グループ化はこの端末内のみです。';
+      'このゲートウェイのチャットはまだグループ化されていません。ゲートウェイがプロジェクトをホストできるようになるまで、グループ化はこのデバイス内のみです。';
 
   @override
   String get chats_in_this_project_will_show_their_state_and_last =>
@@ -1836,7 +1836,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get password_optional => 'パスワード（任意）';
 
   @override
-  String get phone_or_tablet => 'スマホまたはタブレット';
+  String get phone_or_tablet => 'デバイス';
 
   @override
   String get pin_batch_and_undo => 'ピン留め・一括操作・取り消し';
@@ -2408,7 +2408,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get this_hermes_gateway_does_not_support_opening_a_project_yet =>
-      'このHermesゲートウェイはまだプロジェクトを開く機能に対応していません。サーバー上のHermesを更新すると、スマホからプロジェクトを閲覧できます。';
+      'このHermesゲートウェイはまだプロジェクトを開く機能に対応していません。サーバー上のHermesを更新すると、このデバイスからプロジェクトを閲覧できます。';
 
   @override
   String get this_hermes_gateway_is_older_than_server_side_projects_so =>
@@ -3621,7 +3621,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get app_language => 'App language';
 
   @override
-  String get app_language_system => 'Same as phone';
+  String get app_language_system => 'Same as system';
 
   @override
   String get auto_archives_after_72_hours => 'Auto-archives after 72 hours';
@@ -3694,7 +3694,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get projects_root_description =>
-      'この端末で作成したプロジェクトのフォルダーはここに作られます。Hermes 自身が使うフォルダーを指定すると、端末とサーバーが同じプロジェクトを共有します。';
+      'このデバイスで作成したプロジェクトのフォルダーはここに作られます。Hermes 自身が使うフォルダーを指定すると、デバイスとサーバーが同じプロジェクトを共有します。';
 
   @override
   String get projects_root_label => 'プロジェクトのルートパス';
@@ -3942,7 +3942,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get ng_check_that_tailscale_is_on_on =>
-      'このスマートフォンとサーバーの両方で Tailscale がオンになっているか確認してください。';
+      'このデバイスとサーバーの両方で Tailscale がオンになっているか確認してください。';
 
   @override
   String get ng_check_the_address_and_that_the =>
@@ -4591,7 +4591,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get ng_stored_encrypted_on_this_phone_and =>
-      'このスマートフォンに暗号化して保存され、このアドレスにのみ送信されます。';
+      'このデバイスに暗号化して保存され、このアドレスにのみ送信されます。';
 
   @override
   String get ng_hermes_is_reachable => 'Hermesに接続できます';
@@ -4922,7 +4922,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get ng_turn_on_tailscale_on_this_phone =>
-      'このスマートフォンでTailscaleを有効にし、サーバーのTailscaleアドレス（例: 100.64.0.1:9119または.ts.net名）を使ってください。外出先からも接続できます。';
+      'このデバイスでTailscaleを有効にし、サーバーのTailscaleアドレス（例: 100.64.0.1:9119または.ts.net名）を使ってください。外出先からも接続できます。';
 
   @override
   String get ng_use_your_https_address_when_the =>
@@ -5487,7 +5487,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get ng_this_gateway_and_its_saved_sign =>
-      'このゲートウェイと保存済みのサインイン情報は、両方のインターフェースでこのスマートフォンから削除されます。チャットはゲートウェイに残ります。';
+      'このゲートウェイと保存済みのサインイン情報は、両方のインターフェースでこのデバイスから削除されます。チャットはゲートウェイに残ります。';
 
   @override
   String get ng_password_or_browser => 'パスワードまたはブラウザー';
@@ -5509,7 +5509,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get attachment_preview_too_large =>
-      'ここではプレビューできるサイズを超えています。保存または共有すると、スマートフォンにダウンロードされます（最大1 GB）。';
+      'ここではプレビューできるサイズを超えています。保存または共有すると、デバイスにダウンロードされます（最大1 GB）。';
 
   @override
   String get attachment_over_phone_limit =>

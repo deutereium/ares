@@ -704,7 +704,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get browse_and_manage_your_hermes_agent_sessions_from_your_phone =>
-      'Parcourez et gérez vos sessions Hermes Agent depuis votre téléphone. Se connecte à un tableau de bord Hermes exécuté sur votre réseau local.';
+      'Parcourez et gérez vos sessions Hermes Agent depuis votre appareil. Se connecte à un tableau de bord Hermes exécuté sur votre réseau local.';
 
   @override
   String get browse_server_files => 'Parcourir les fichiers du serveur';
@@ -745,7 +745,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get chats_from_this_gateway_are_not_grouped_yet_grouping_stays =>
-      'Les discussions de cette passerelle ne sont pas encore regroupées. Le regroupement reste sur ce téléphone tant que la passerelle ne peut pas héberger de projets.';
+      'Les discussions de cette passerelle ne sont pas encore regroupées. Le regroupement reste sur cet appareil tant que la passerelle ne peut pas héberger de projets.';
 
   @override
   String get chats_in_this_project_will_show_their_state_and_last =>
@@ -1890,7 +1890,7 @@ class AppLocalizationsFr extends AppLocalizations {
   String get password_optional => 'Mot de passe (facultatif)';
 
   @override
-  String get phone_or_tablet => 'Téléphone ou tablette';
+  String get phone_or_tablet => 'Appareil';
 
   @override
   String get pin_batch_and_undo => 'Épingler, par lots et annuler';
@@ -2481,7 +2481,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get this_hermes_gateway_does_not_support_opening_a_project_yet =>
-      'Cette passerelle Hermes ne prend pas encore en charge l\'ouverture d\'un projet. Mettez à jour Hermes sur le serveur pour parcourir un projet depuis votre téléphone.';
+      'Cette passerelle Hermes ne prend pas encore en charge l\'ouverture d\'un projet. Mettez à jour Hermes sur le serveur pour parcourir un projet depuis cet appareil.';
 
   @override
   String get this_hermes_gateway_is_older_than_server_side_projects_so =>
@@ -3729,7 +3729,7 @@ class AppLocalizationsFr extends AppLocalizations {
   String get app_language => 'App language';
 
   @override
-  String get app_language_system => 'Same as phone';
+  String get app_language_system => 'Same as system';
 
   @override
   String get auto_archives_after_72_hours => 'Auto-archives after 72 hours';
@@ -3803,7 +3803,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get projects_root_description =>
-      'Les Projets créés sur ce téléphone reçoivent leur dossier ici. Pointez-le vers le dossier utilisé par Hermes afin que le téléphone et le serveur partagent les mêmes Projets.';
+      'Les Projets créés sur cet appareil reçoivent leur dossier ici. Pointez-le vers le dossier utilisé par Hermes afin que cet appareil et le serveur partagent les mêmes Projets.';
 
   @override
   String get projects_root_label => 'Chemin racine des Projets';
@@ -4062,7 +4062,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get ng_check_that_tailscale_is_on_on =>
-      'Vérifiez que Tailscale est activé sur ce téléphone et sur le serveur.';
+      'Vérifiez que Tailscale est activé sur cet appareil et sur le serveur.';
 
   @override
   String get ng_check_the_address_and_that_the =>
@@ -4739,7 +4739,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get ng_stored_encrypted_on_this_phone_and =>
-      'Stockés de façon chiffrée sur ce téléphone et envoyés uniquement à cette adresse.';
+      'Stockés de façon chiffrée sur cet appareil et envoyés uniquement à cette adresse.';
 
   @override
   String get ng_hermes_is_reachable => 'Hermes est accessible';
@@ -5075,7 +5075,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get ng_turn_on_tailscale_on_this_phone =>
-      'Activez Tailscale sur ce téléphone et utilisez l’adresse Tailscale du serveur, par exemple 100.64.0.1:9119 ou son nom .ts.net. Fonctionne aussi en dehors de chez vous.';
+      'Activez Tailscale sur cet appareil et utilisez l’adresse Tailscale du serveur, par exemple 100.64.0.1:9119 ou son nom .ts.net. Fonctionne aussi en dehors de chez vous.';
 
   @override
   String get ng_use_your_https_address_when_the =>
@@ -5660,7 +5660,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get ng_this_gateway_and_its_saved_sign =>
-      'Cette passerelle et ses informations de connexion enregistrées seront supprimées de ce téléphone, dans les deux interfaces. Vos discussions restent sur la passerelle.';
+      'Cette passerelle et ses informations de connexion enregistrées seront supprimées de cet appareil, dans les deux interfaces. Vos discussions restent sur la passerelle.';
 
   @override
   String get ng_password_or_browser => 'Mot de passe ou navigateur';
@@ -5683,7 +5683,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get attachment_preview_too_large =>
-      'Aperçu trop volumineux. Enregistrez ou partagez le fichier pour le télécharger sur votre téléphone (jusqu’à 1 Go).';
+      'Aperçu trop volumineux. Enregistrez ou partagez le fichier pour le télécharger sur votre appareil (jusqu’à 1 Go).';
 
   @override
   String get attachment_over_phone_limit =>
