@@ -26,9 +26,13 @@ class NgMorePage extends StatefulWidget {
     super.key,
     required this.onOpenSession,
     this.onNewProjectChat,
+    this.floating = false,
   });
   final ValueChanged<Session> onOpenSession;
   final ValueChanged<HermesProject>? onNewProjectChat;
+
+  /// Rendered inside a desktop window: the window owns the title bar.
+  final bool floating;
 
   @override
   State<NgMorePage> createState() => _NgMorePageState();
@@ -109,86 +113,85 @@ class _NgMorePageState extends State<NgMorePage> {
           cachedNgSurfaceProfile(scope, surface) ?? _profileOf(surface),
       builder: builder,
     );
-    return NgPage(
-      title: ngL.ng_more,
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 0, 16, 32),
-        children: [
-          NgSectionLabel(ngL.ng_chats),
-          NgCard(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-            child: Column(
-              children: [
-                NgRow(
-                  icon: Icons.archive_outlined,
-                  title: ngL.ng_archived_chats,
-                  onTap: () =>
-                      push(NgArchivedPage(onOpenSession: widget.onOpenSession)),
-                ),
-                NgRow(
-                  icon: Icons.folder_outlined,
-                  title: ngL.ng_projects,
-                  subtitle: ngL.ng_chats_grouped_by_project_and_workspace,
-                  onTap: () => push(
-                    NgProjectsPage(
-                      onOpenSession: widget.onOpenSession,
-                      onNewProjectChat: widget.onNewProjectChat,
-                    ),
+    final content = ListView(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 32),
+      children: [
+        NgSectionLabel(ngL.ng_chats),
+        NgCard(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+          child: Column(
+            children: [
+              NgRow(
+                icon: Icons.archive_outlined,
+                title: ngL.ng_archived_chats,
+                onTap: () =>
+                    push(NgArchivedPage(onOpenSession: widget.onOpenSession)),
+              ),
+              NgRow(
+                icon: Icons.folder_outlined,
+                title: ngL.ng_projects,
+                subtitle: ngL.ng_chats_grouped_by_project_and_workspace,
+                onTap: () => push(
+                  NgProjectsPage(
+                    onOpenSession: widget.onOpenSession,
+                    onNewProjectChat: widget.onNewProjectChat,
                   ),
                 ),
-                NgRow(
-                  icon: Icons.drive_file_move_outline,
-                  title: context.l10n.projects_root_title,
-                  subtitle: context.l10n.projects_root_more_subtitle,
-                  onTap: () => push(ProjectsRootScreen(connection: conn)),
-                ),
-              ],
-            ),
+              ),
+              NgRow(
+                icon: Icons.drive_file_move_outline,
+                title: context.l10n.projects_root_title,
+                subtitle: context.l10n.projects_root_more_subtitle,
+                onTap: () => push(ProjectsRootScreen(connection: conn)),
+              ),
+            ],
           ),
-          NgSectionLabel(ngL.ng_agent),
-          NgCard(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-            child: Column(
-              children: [
-                NgRow(
-                  icon: Icons.manage_accounts_outlined,
-                  title: ngL.ng_profile_manager,
-                  subtitle: ngL.ng_profiles_and_agent_data,
-                  onTap: () => push(const NgProfileManagerPage()),
+        ),
+        NgSectionLabel(ngL.ng_agent),
+        NgCard(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+          child: Column(
+            children: [
+              NgRow(
+                icon: Icons.manage_accounts_outlined,
+                title: ngL.ng_profile_manager,
+                subtitle: ngL.ng_profiles_and_agent_data,
+                onTap: () => push(const NgProfileManagerPage()),
+              ),
+              NgRow(
+                icon: Icons.code,
+                title: ngL.ng_config_file,
+                subtitle: ngL.ng_edit_config_yaml_on_the_gateway,
+                onTap: () => push(
+                  scoped(
+                    surface: 'config',
+                    builder: (profile, header) =>
+                        NgConfigPage(profile: profile, header: header),
+                  ),
                 ),
-                NgRow(
-                  icon: Icons.code,
-                  title: ngL.ng_config_file,
-                  subtitle: ngL.ng_edit_config_yaml_on_the_gateway,
-                  onTap: () => push(
-                    scoped(
-                      surface: 'config',
-                      builder: (profile, header) =>
-                          NgConfigPage(profile: profile, header: header),
+              ),
+              NgRow(
+                icon: Icons.tune,
+                title: ngL.ng_model_management,
+                subtitle: ngL.ng_default_fallback_and_auxiliary_models,
+                onTap: () => push(
+                  scoped(
+                    surface: 'models',
+                    builder: (profile, header) => NgModelsPage(
+                      connection: _connectionFor(profile),
+                      client: _clientFor(profile),
+                      header: header,
                     ),
                   ),
                 ),
-                NgRow(
-                  icon: Icons.tune,
-                  title: ngL.ng_model_management,
-                  subtitle: ngL.ng_default_fallback_and_auxiliary_models,
-                  onTap: () => push(
-                    scoped(
-                      surface: 'models',
-                      builder: (profile, header) => NgModelsPage(
-                        connection: _connectionFor(profile),
-                        client: _clientFor(profile),
-                        header: header,
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ),
+              ),
+            ],
           ),
-        ],
-      ),
+        ),
+      ],
     );
+    if (widget.floating) return content;
+    return NgPage(title: ngL.ng_more, body: content);
   }
 }
 

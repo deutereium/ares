@@ -208,10 +208,7 @@ class _NgProfileManagerPageState extends State<NgProfileManagerPage> {
                         ? SizedBox(
                             width: 16,
                             height: 16,
-                            child: NgSpinner(
-                              strokeWidth: 2,
-                              color: c.accent,
-                            ),
+                            child: NgSpinner(strokeWidth: 2, color: c.accent),
                           )
                         : null,
                   ),
@@ -473,6 +470,14 @@ class _ProfileDetailPageState extends State<_ProfileDetailPage> {
 
   String get _profile => widget.profile.name;
 
+  /// The gateway resolves relative fs paths against its own working directory,
+  /// so memory files must be addressed from the profile's absolute home.
+  String _memoryPath(String file) {
+    final home = widget.profile.path.trim();
+    if (home.isEmpty) return 'memories/$file';
+    return '${home.replaceAll(RegExp(r'/+$'), '')}/memories/$file';
+  }
+
   @override
   void initState() {
     super.initState();
@@ -491,7 +496,7 @@ class _ProfileDetailPageState extends State<_ProfileDetailPage> {
               .apiGet(
                 'fs/read-text',
                 queryParameters: {
-                  'path': 'memories/${file.$1}',
+                  'path': _memoryPath(file.$1),
                   'profile': _profile,
                 },
               )
@@ -556,7 +561,7 @@ class _ProfileDetailPageState extends State<_ProfileDetailPage> {
       await _client.apiPost(
         'fs/write-text',
         queryParameters: {'profile': _profile},
-        body: {'path': 'memories/$file', 'content': text},
+        body: {'path': _memoryPath(file), 'content': text},
       );
       if (!mounted) return;
       setState(() => _memory[file] = text);

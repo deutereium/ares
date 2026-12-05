@@ -1251,6 +1251,10 @@ class _NgMainPageState extends State<_NgMainContent>
       unawaited(_showSettingsWindow());
       return;
     }
+    if (d == NgDestination.more && MediaQuery.sizeOf(context).width >= 1000) {
+      unawaited(_showMoreWindow());
+      return;
+    }
     final Widget page = switch (d) {
       NgDestination.scheduled => NgScheduledPage(onOpenSession: _open),
       NgDestination.kanban => const NgKanbanPage(),
@@ -1345,6 +1349,134 @@ class _NgMainPageState extends State<_NgMainContent>
                         ),
                         Divider(height: 1, color: dc.stroke),
                         const Expanded(child: NgSettingsPage(floating: true)),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+      },
+      transitionBuilder: (_, animation, _, child) {
+        final curved = CurvedAnimation(
+          parent: animation,
+          curve: Curves.easeOutCubic,
+          reverseCurve: Curves.easeInCubic,
+        );
+        return FadeTransition(
+          opacity: curved,
+          child: SlideTransition(
+            position: Tween<Offset>(
+              begin: const Offset(0.06, 0),
+              end: Offset.zero,
+            ).animate(curved),
+            child: child,
+          ),
+        );
+      },
+    );
+  }
+
+  /// More rides in a floating right-docked window on desktop, with child
+  /// screens pushed inside the same window so the chat stays visible behind it.
+  Future<void> _showMoreWindow() => _showNgDockedWindow(
+    title: ngL.ng_more,
+    icon: Icons.apps,
+    closeKey: const Key('ng-more-window-close'),
+    barrierLabel: ngL.ng_more,
+    width: 980,
+    child: Navigator(
+      key: const ValueKey('ng-more-window-navigator'),
+      onGenerateRoute: (_) => MaterialPageRoute<void>(
+        builder: (_) => NgMorePage(
+          floating: true,
+          onOpenSession: (session) {
+            Navigator.of(context).maybePop();
+            _open(session);
+          },
+          onNewProjectChat: _newProjectChat,
+        ),
+      ),
+    ),
+  );
+
+  /// Shared chrome for right-docked desktop panels.
+  Future<void> _showNgDockedWindow({
+    required String title,
+    required IconData icon,
+    required Widget child,
+    required Key closeKey,
+    required String barrierLabel,
+    required double width,
+  }) {
+    final size = MediaQuery.sizeOf(context);
+    final maxWidth = math.max(320.0, math.min(width, size.width - 72));
+    final scrim = NgColors.of(context).scrim;
+    return showGeneralDialog<void>(
+      context: context,
+      useRootNavigator: false,
+      barrierDismissible: true,
+      barrierLabel: barrierLabel,
+      barrierColor: scrim.withValues(alpha: 0.38),
+      transitionDuration: const Duration(milliseconds: 180),
+      pageBuilder: (dialogContext, _, _) {
+        final dc = NgColors.of(dialogContext);
+        void close() => Navigator.of(dialogContext).maybePop();
+        return Align(
+          alignment: Alignment.centerRight,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(0, 16, 16, 16),
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                maxWidth: maxWidth,
+                maxHeight: size.height - 32,
+              ),
+              child: Focus(
+                autofocus: true,
+                child: CallbackShortcuts(
+                  bindings: {
+                    const SingleActivator(LogicalKeyboardKey.escape): close,
+                  },
+                  child: Material(
+                    color: dc.background,
+                    elevation: 28,
+                    shadowColor: dc.scrim.withValues(alpha: 0.5),
+                    clipBehavior: Clip.antiAlias,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(18),
+                      side: BorderSide(color: dc.stroke),
+                    ),
+                    child: Column(
+                      children: [
+                        SizedBox(
+                          height: 52,
+                          child: Padding(
+                            padding: const EdgeInsets.only(left: 20, right: 8),
+                            child: Row(
+                              children: [
+                                Icon(icon, size: 20, color: dc.accentText),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: Text(
+                                    title,
+                                    style: NgType.heading.copyWith(
+                                      color: dc.text,
+                                    ),
+                                  ),
+                                ),
+                                IconButton(
+                                  key: closeKey,
+                                  tooltip: ngL.close,
+                                  onPressed: close,
+                                  icon: const Icon(Icons.close, size: 20),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                        Divider(height: 1, color: dc.stroke),
+                        Expanded(child: child),
                       ],
                     ),
                   ),
@@ -1522,10 +1654,7 @@ class _NgMainPageState extends State<_NgMainContent>
           color: c.background,
           border: Border.all(color: c.accent),
           boxShadow: [
-            BoxShadow(
-              color: c.scrim.withValues(alpha: 0.2),
-              blurRadius: 12,
-            ),
+            BoxShadow(color: c.scrim.withValues(alpha: 0.2), blurRadius: 12),
           ],
         ),
         child: Text(
