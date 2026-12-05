@@ -4361,6 +4361,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get ng_message_hermes => 'Hermesにメッセージ';
 
   @override
+  String get ng_read_only_kanban => 'このKanban実行は読み取り専用です。';
+
+  @override
   String get ng_attach => '添付';
 
   @override

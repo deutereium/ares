@@ -4292,6 +4292,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get ng_message_hermes => '给 Hermes 发消息';
 
   @override
+  String get ng_read_only_kanban => '此看板运行是只读的。';
+
+  @override
   String get ng_attach => '添加附件';
 
   @override
@@ -10248,6 +10251,9 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
 
   @override
   String get ng_message_hermes => '给 Hermes 发消息';
+
+  @override
+  String get ng_read_only_kanban => '此看板运行是只读的。';
 
   @override
   String get ng_attach => '添加附件';

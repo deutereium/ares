@@ -4488,6 +4488,10 @@ class AppLocalizationsRu extends AppLocalizations {
   String get ng_message_hermes => 'Сообщение для Hermes';
 
   @override
+  String get ng_read_only_kanban =>
+      'Этот запуск kanban доступен только для чтения.';
+
+  @override
   String get ng_attach => 'Прикрепить';
 
   @override

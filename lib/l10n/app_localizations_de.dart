@@ -4495,6 +4495,9 @@ class AppLocalizationsDe extends AppLocalizations {
   String get ng_message_hermes => 'Nachricht an Hermes';
 
   @override
+  String get ng_read_only_kanban => 'Dieser Kanban-Lauf ist schreibgeschützt.';
+
+  @override
   String get ng_attach => 'Anhängen';
 
   @override

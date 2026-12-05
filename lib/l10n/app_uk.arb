@@ -1365,6 +1365,7 @@
   "ng_listening": "Слухаю…",
   "ng_steer_or_queue_a_message": "Спрямуйте розмову або додайте повідомлення в чергу",
   "ng_message_hermes": "Повідомлення для Hermes",
+  "ng_read_only_kanban": "Цей запуск kanban доступний лише для читання.",
   "ng_attach": "Додати файл",
   "ng_folders_can_t_be_attached": "Папки не можна додати",
   "ng_drop_files_to_attach": "Перетягніть файли, щоб додати",

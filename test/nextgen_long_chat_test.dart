@@ -434,6 +434,43 @@ void main() {
       await tester.pumpWidget(const SizedBox());
     });
 
+    testWidgets('a kanban run replaces the composer with a read-only notice', (
+      tester,
+    ) async {
+      chat.setReadOnly(true);
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          theme: nextGenTheme(Brightness.light, NextGenLook.instance),
+          home: NgScope(
+            connManager: ConnectionManager(prefs),
+            gateway: gateway,
+            connections: [gateway.connection],
+            switchTo: (_) async {},
+            addGateway: () async {},
+            signOut: (_) async {},
+            reload: () async {},
+            signInAgain: () async {},
+            child: Scaffold(
+              body: NgChatView(
+                chat: chat,
+                onOpenSidebar: () {},
+                onNewChat: () {},
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.byKey(const ValueKey('ng-composer-field')), findsNothing);
+      expect(find.byIcon(Icons.lock_outline), findsOneWidget);
+      expect(find.text('This kanban run is read-only.'), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+    });
+
     testWidgets('a wheel over the empty gutter scrolls the transcript', (
       tester,
     ) async {

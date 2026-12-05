@@ -13,6 +13,7 @@ import '../../core/models/session.dart';
 import '../../core/services/notification_prefs.dart';
 import '../../core/services/connection_mutation_barrier.dart';
 import '../../core/services/turn_notification_service.dart';
+import '../../core/utils/session_sources.dart';
 import '../data/nextgen_gateway.dart';
 import '../data/nextgen_bots.dart';
 import '../data/chat_controller.dart';
@@ -79,6 +80,7 @@ class _NgTab {
     this.botName,
     this.botDescription,
     this.workingDirectory,
+    this.readOnly = false,
   });
 
   String key;
@@ -88,6 +90,7 @@ class _NgTab {
   String? botName;
   String? botDescription;
   String? workingDirectory;
+  bool readOnly;
   NgChatController? controller;
 
   String? get canonicalKey => id == null ? null : '${profile ?? ''}\u0000$id';
@@ -100,6 +103,7 @@ class _NgTab {
     'botName': botName,
     'botDescription': botDescription,
     'workingDirectory': workingDirectory,
+    'readOnly': readOnly,
   };
 
   static _NgTab? fromJson(Object? raw) {
@@ -110,6 +114,7 @@ class _NgTab {
     final botName = raw['botName'];
     final botDescription = raw['botDescription'];
     final workingDirectory = raw['workingDirectory'];
+    final readOnly = raw['readOnly'] == true;
     final savedKey = raw['key'];
     final tabId = id is String && id.isNotEmpty ? id : null;
     final tabProfile = profile is String && profile.isNotEmpty ? profile : null;
@@ -131,6 +136,7 @@ class _NgTab {
           workingDirectory is String && workingDirectory.isNotEmpty
           ? workingDirectory
           : null,
+      readOnly: readOnly,
     );
   }
 }
@@ -302,10 +308,15 @@ class _NgMainPageState extends State<_NgMainContent>
           sessionProfile: restored.profile,
           identity: _identityForTab(restored),
           workingDirectory: restored.workingDirectory,
+          readOnly: restored.readOnly,
           tabKey: restored.key,
         );
       } else {
         final last = NextGenPreferences.lastSession(
+          scope.prefs,
+          scope.connection.id,
+        );
+        final lastReadOnly = NextGenPreferences.lastSessionReadOnly(
           scope.prefs,
           scope.connection.id,
         );
@@ -325,6 +336,7 @@ class _NgMainPageState extends State<_NgMainContent>
           initial: true,
           sessionProfile: profile,
           identity: _identityForProfile(profile, last),
+          readOnly: lastReadOnly,
         );
       }
       _listenForRequests(scope);
@@ -494,6 +506,7 @@ class _NgMainPageState extends State<_NgMainContent>
     String title = '',
     String? workingDirectory,
     NgChatIdentity? identity,
+    bool readOnly = false,
     NgChatController? controller,
   }) {
     _NgTab? tab;
@@ -521,11 +534,13 @@ class _NgMainPageState extends State<_NgMainContent>
             'draft\u0000${DateTime.now().microsecondsSinceEpoch}\u0000${_draftSeq++}',
         id: id,
         profile: profile,
+        readOnly: readOnly,
       );
       _tabs.add(tab);
     }
     if (id != null) tab.id = id;
     if (profile != null) tab.profile = profile;
+    tab.readOnly = readOnly;
     if (title.isNotEmpty) tab.title = title;
     if (workingDirectory != null) tab.workingDirectory = workingDirectory;
     if (identity != null && identity.isBot) {
@@ -595,6 +610,7 @@ class _NgMainPageState extends State<_NgMainContent>
         sessionProfile: tab.profile,
         identity: identity,
         workingDirectory: tab.workingDirectory,
+        readOnly: tab.readOnly,
         tabKey: tab.key,
         reuse: controller,
       );
@@ -606,6 +622,7 @@ class _NgMainPageState extends State<_NgMainContent>
       sessionProfile: tab.profile,
       identity: identity,
       workingDirectory: tab.workingDirectory,
+      readOnly: tab.readOnly,
       tabKey: tab.key,
       reuse: tab.controller,
     );
@@ -649,6 +666,7 @@ class _NgMainPageState extends State<_NgMainContent>
     String? workingDirectory,
     String? sessionProfile,
     NgChatIdentity? identity,
+    bool readOnly = false,
     String? tabKey,
     NgChatController? reuse,
   }) {
@@ -662,6 +680,7 @@ class _NgMainPageState extends State<_NgMainContent>
             title: title,
             workingDirectory: workingDirectory,
             identity: identity,
+            readOnly: readOnly,
             controller: reuse,
           )
         : null;
@@ -695,6 +714,7 @@ class _NgMainPageState extends State<_NgMainContent>
         sessionProfile: sessionProfile,
         identity: identity,
         title: title,
+        readOnly: readOnly,
         workingDirectory: workingDirectory,
         onCreated: (stored) {
           unawaited(
@@ -703,6 +723,7 @@ class _NgMainPageState extends State<_NgMainContent>
               scope.connection.id,
               stored,
               profile: sessionProfile,
+              readOnly: readOnly,
             ),
           );
           if (identical(_chat, chat)) _sessions?.currentId = stored;
@@ -727,6 +748,7 @@ class _NgMainPageState extends State<_NgMainContent>
       );
     }
     if (tab != null) tab.controller = chat;
+    chat.setReadOnly(readOnly);
 
     // Leaving a chat counts as having seen it so far; one left mid-turn shows
     // unread when its reply lands.
@@ -779,6 +801,7 @@ class _NgMainPageState extends State<_NgMainContent>
           scope.connection.id,
           id,
           profile: sessionProfile,
+          readOnly: readOnly,
         ),
       );
     } else if (sessionProfile == null) {
@@ -1167,7 +1190,12 @@ class _NgMainPageState extends State<_NgMainContent>
     _scaffold.currentState?.closeDrawer();
     final profile = _profileOf(s);
     if (s.id == _chat?.storedId && profile == _chat?.sessionProfile) return;
-    _openId(s.id, ngSessionTitle(s), sessionProfile: profile);
+    _openId(
+      s.id,
+      ngSessionTitle(s),
+      sessionProfile: profile,
+      readOnly: isKanbanSession(s),
+    );
   }
 
   void _newChat() => unawaited(_pickNewChatProfile());

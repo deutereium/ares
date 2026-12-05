@@ -811,6 +811,7 @@ class NgChatController extends ChangeNotifier {
     String? sessionProfile,
     this.identity,
     this.title = '',
+    this.readOnly = false,
     String? workingDirectory,
     this.onCreated,
     this.onTurnFinished,
@@ -832,6 +833,10 @@ class NgChatController extends ChangeNotifier {
 
   /// The profile a bot chat lives on; null for the connection's own profile.
   final String? sessionProfile;
+
+  /// Machine-owned runs, such as kanban worker chats, cannot accept prompts.
+  /// Their transcript is viewable, but the composer is replaced by a notice.
+  bool readOnly;
 
   /// The bot identity the header shows, when this is a bot chat.
   final NgChatIdentity? identity;
@@ -1859,6 +1864,14 @@ class NgChatController extends ChangeNotifier {
       return;
     }
     _applyEvent(event);
+  }
+
+  /// Updates whether this chat can accept prompts. Used when a parked chat is
+  /// reopened through a path that knows its source, such as the kanban filter.
+  void setReadOnly(bool value) {
+    if (readOnly == value) return;
+    readOnly = value;
+    notifyListeners();
   }
 
   /// Catches the open chat up after the app was away: a backgrounded phone

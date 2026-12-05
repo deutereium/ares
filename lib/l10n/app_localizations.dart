@@ -7470,6 +7470,12 @@ abstract class AppLocalizations {
   /// **'Message Hermes'**
   String get ng_message_hermes;
 
+  /// No description provided for @ng_read_only_kanban.
+  ///
+  /// In en, this message translates to:
+  /// **'This kanban run is read-only.'**
+  String get ng_read_only_kanban;
+
   /// No description provided for @ng_attach.
   ///
   /// In en, this message translates to:

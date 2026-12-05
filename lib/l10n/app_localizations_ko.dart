@@ -4362,6 +4362,9 @@ class AppLocalizationsKo extends AppLocalizations {
   String get ng_message_hermes => 'Hermes에 메시지 보내기';
 
   @override
+  String get ng_read_only_kanban => '이 칸반 실행은 읽기 전용입니다.';
+
+  @override
   String get ng_attach => '첨부';
 
   @override

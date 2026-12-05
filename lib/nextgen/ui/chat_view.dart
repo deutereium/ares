@@ -584,6 +584,7 @@ class _NgChatViewState extends State<NgChatView> {
   /// Desktop Enter sends; Shift/Ctrl/Alt+Enter keeps composing a newline.
   /// The slash menu installs its own handler on the same node and chains here.
   KeyEventResult _composerKeys(FocusNode node, KeyEvent event) {
+    if (chat.readOnly) return KeyEventResult.ignored;
     if (event is! KeyDownEvent) return KeyEventResult.ignored;
     final key = event.logicalKey;
     if (key != LogicalKeyboardKey.enter &&
@@ -606,6 +607,7 @@ class _NgChatViewState extends State<NgChatView> {
   }
 
   Future<void> _send() async {
+    if (chat.readOnly) return;
     if (_decidingCommand) return;
     final text = _input.text.trim();
     if (text.isEmpty && _drafts.isEmpty) return;
@@ -1762,7 +1764,47 @@ class _NgChatViewState extends State<NgChatView> {
     );
   }
 
+  Widget _readOnlyComposer(NgColors c) {
+    return SafeArea(
+      top: false,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(12, 4, 12, 10),
+        child: NgGlassPane(
+          borderRadius: BorderRadius.circular(NgRadii.xl),
+          child: Container(
+            decoration: BoxDecoration(
+              color: c.glass ? null : c.input,
+              gradient: c.glass
+                  ? LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [c.glassTop, c.glassBottom],
+                    )
+                  : null,
+              borderRadius: BorderRadius.circular(NgRadii.xl),
+              border: Border.all(color: c.glass ? c.strokeStrong : c.stroke),
+            ),
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+            child: Row(
+              children: [
+                Icon(Icons.lock_outline, size: 18, color: c.text3),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    ngL.ng_read_only_kanban,
+                    style: NgType.body.copyWith(color: c.text2),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _composer(NgColors c, NgConnectionState state) {
+    if (chat.readOnly) return _readOnlyComposer(c);
     final hasText = _input.text.trim().isNotEmpty;
     final canSend = hasText || (_drafts.isNotEmpty && !chat.running);
     final modelLabel = [

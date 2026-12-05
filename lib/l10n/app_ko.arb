@@ -1226,6 +1226,7 @@
   "ng_listening": "듣는 중…",
   "ng_steer_or_queue_a_message": "메시지를 지시하거나 대기열에 추가하세요",
   "ng_message_hermes": "Hermes에 메시지 보내기",
+  "ng_read_only_kanban": "이 칸반 실행은 읽기 전용입니다.",
   "ng_attach": "첨부",
   "ng_folders_can_t_be_attached": "폴더는 첨부할 수 없습니다",
   "ng_drop_files_to_attach": "파일을 끌어다 놓아 첨부",

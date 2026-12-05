@@ -119,6 +119,7 @@ abstract final class NextGenPreferences {
   static const sidebarCollapsedKey = 'nextgen_sidebar_collapsed';
   static const lastSessionKeyPrefix = 'nextgen_last_session.';
   static const lastSessionProfileKeyPrefix = 'nextgen_last_session_profile.';
+  static const lastSessionReadOnlyKeyPrefix = 'nextgen_last_session_read_only.';
   static const tabsKeyPrefix = 'nextgen_tabs.';
   static const activeTabKeyPrefix = 'nextgen_active_tab.';
 
@@ -249,18 +250,31 @@ abstract final class NextGenPreferences {
     String connectionId,
   ) => prefs.getString('$lastSessionProfileKeyPrefix$connectionId');
 
+  /// Whether the restored last chat is a machine-owned run with no composer.
+  static bool lastSessionReadOnly(
+    SharedPreferences prefs,
+    String connectionId,
+  ) => prefs.getBool('$lastSessionReadOnlyKeyPrefix$connectionId') ?? false;
+
   static Future<void> setLastSession(
     SharedPreferences prefs,
     String connectionId,
     String? sessionId, {
     String? profile,
+    bool readOnly = false,
   }) async {
     if (sessionId == null) {
       await prefs.remove('$lastSessionKeyPrefix$connectionId');
       await prefs.remove('$lastSessionProfileKeyPrefix$connectionId');
+      await prefs.remove('$lastSessionReadOnlyKeyPrefix$connectionId');
       return;
     }
     await prefs.setString('$lastSessionKeyPrefix$connectionId', sessionId);
+    if (readOnly) {
+      await prefs.setBool('$lastSessionReadOnlyKeyPrefix$connectionId', true);
+    } else {
+      await prefs.remove('$lastSessionReadOnlyKeyPrefix$connectionId');
+    }
     final scoped = profile?.trim();
     if (scoped == null || scoped.isEmpty || scoped == 'default') {
       await prefs.remove('$lastSessionProfileKeyPrefix$connectionId');

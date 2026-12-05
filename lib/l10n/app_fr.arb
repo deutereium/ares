@@ -1226,6 +1226,7 @@
   "ng_listening": "Écoute…",
   "ng_steer_or_queue_a_message": "Orientez Hermes ou mettez un message en attente",
   "ng_message_hermes": "Envoyer un message à Hermes",
+  "ng_read_only_kanban": "Cette exécution kanban est en lecture seule.",
   "ng_attach": "Joindre",
   "ng_folders_can_t_be_attached": "Les dossiers ne peuvent pas être joints",
   "ng_drop_files_to_attach": "Déposez des fichiers pour les joindre",

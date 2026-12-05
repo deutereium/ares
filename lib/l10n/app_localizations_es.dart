@@ -4491,6 +4491,10 @@ class AppLocalizationsEs extends AppLocalizations {
   String get ng_message_hermes => 'Escribe a Hermes';
 
   @override
+  String get ng_read_only_kanban =>
+      'Esta ejecución de kanban es de solo lectura.';
+
+  @override
   String get ng_attach => 'Adjuntar';
 
   @override

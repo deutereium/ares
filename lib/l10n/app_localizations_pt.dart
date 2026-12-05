@@ -4489,6 +4489,10 @@ class AppLocalizationsPt extends AppLocalizations {
   String get ng_message_hermes => 'Enviar mensagem ao Hermes';
 
   @override
+  String get ng_read_only_kanban =>
+      'Esta execução de kanban é somente leitura.';
+
+  @override
   String get ng_attach => 'Anexar';
 
   @override
@@ -10707,6 +10711,10 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get ng_message_hermes => 'Enviar mensagem ao Hermes';
+
+  @override
+  String get ng_read_only_kanban =>
+      'Esta execução de kanban é somente leitura.';
 
   @override
   String get ng_attach => 'Anexar';

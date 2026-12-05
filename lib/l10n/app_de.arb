@@ -1226,6 +1226,7 @@
   "ng_listening": "Höre zu…",
   "ng_steer_or_queue_a_message": "Nachricht anpassen oder in die Warteschlange stellen",
   "ng_message_hermes": "Nachricht an Hermes",
+  "ng_read_only_kanban": "Dieser Kanban-Lauf ist schreibgeschützt.",
   "ng_attach": "Anhängen",
   "ng_folders_can_t_be_attached": "Ordner können nicht angehängt werden",
   "ng_drop_files_to_attach": "Dateien zum Anhängen ablegen",
