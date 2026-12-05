@@ -1,7 +1,9 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'core/services/android_launch_intent_service.dart';
 import 'core/services/android_share_intent_service.dart';
@@ -31,9 +33,62 @@ import 'nextgen/nextgen_l10n.dart';
 import 'nextgen/nextgen_preferences.dart';
 import 'nextgen/theme/nextgen_theme.dart';
 import 'nextgen/ui/brand.dart';
+import 'nextgen/ui/build_error_view.dart';
+
+/// Where the last build failures are written. Resolved once at startup because
+/// [ErrorWidget.builder] and [FlutterError.onError] must answer synchronously.
+String? _buildErrorLogPath;
+
+/// Errors already written, so one failing row per frame cannot flood the log.
+final Set<int> _loggedBuildErrors = <int>{};
+
+Future<void> _prepareBuildErrorLog() async {
+  try {
+    final dir = await getApplicationSupportDirectory();
+    _buildErrorLogPath = '${dir.path}/build_errors.log';
+  } catch (_) {
+    try {
+      _buildErrorLogPath = '${Directory.systemTemp.path}/ares_build_errors.log';
+    } catch (_) {
+      // Nowhere writable: the console trace below is still emitted.
+    }
+  }
+}
+
+void _recordBuildError(FlutterErrorDetails details) {
+  try {
+    final text = details.exceptionAsString();
+    final stack = details.stack?.toString() ?? '';
+    if (!_loggedBuildErrors.add(Object.hash(text, stack))) return;
+    final entry = '[${DateTime.now().toIso8601String()}] $text\n$stack\n\n';
+    final path = _buildErrorLogPath;
+    if (path != null) {
+      try {
+        File(path).writeAsStringSync(entry, mode: FileMode.append, flush: true);
+      } catch (_) {
+        // Best effort: never let error reporting throw over the error.
+      }
+    }
+    debugPrint('Ares build error: $text');
+  } catch (_) {
+    // Details can be malformed during engine teardown; ignore those.
+  }
+}
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
+  unawaited(_prepareBuildErrorLog());
+  FlutterError.onError = (details) {
+    FlutterError.presentError(details);
+    _recordBuildError(details);
+  };
+  // Flutter's default release ErrorWidget paints a gray, unbounded box that
+  // covers the whole transcript when one row fails to build. Keep the error
+  // local and visible instead, so the rest of the chat stays usable.
+  ErrorWidget.builder = (details) {
+    _recordBuildError(details);
+    return NgBuildErrorView(details: details);
+  };
   // Remove any private key left behind by a cancelled connection import.
   unawaited(ClientCertificateService().cleanupStaging());
   runApp(const StartupApp());

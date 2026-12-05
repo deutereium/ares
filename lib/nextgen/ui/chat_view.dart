@@ -1533,8 +1533,13 @@ class _NgChatViewState extends State<NgChatView> {
     }
     final items = chat.items;
     final lastUserIndex = items.lastIndexWhere((i) => i is NgUserItem);
-    final lead = chat.running ? 1 : 0;
+    // Keeping the status slot always present means ending a turn swaps it for
+    // an empty box instead of shifting every keyed row's index by one. That
+    // remap ran while the transcript was still laid out and could fail a build
+    // with an out-of-range item index, blanking the whole chat.
+    const lead = 1;
     final older = chat.hasOlder || chat.loadingOlder ? 1 : 0;
+    final count = items.length + lead + older;
     // Stable keys let rows keep their state (open tool rows, thinking) and
     // their place when a reply grows or an earlier page arrives.
     final indexOf = <Object, int>{
@@ -1546,14 +1551,21 @@ class _NgChatViewState extends State<NgChatView> {
       controller: _scroll,
       reverse: true,
       padding: EdgeInsets.fromLTRB(14, 12, 14, 12 + bottomInset),
-      itemCount: items.length + lead + older,
-      findChildIndexCallback: (key) => indexOf[key],
+      itemCount: count,
+      findChildIndexCallback: (key) {
+        final index = indexOf[key];
+        if (index == null || index < 0 || index >= count) return null;
+        return index;
+      },
       itemBuilder: (context, index) {
-        if (chat.running && index == 0) return _statusLine(c);
+        if (index == 0) {
+          return chat.running ? _statusLine(c) : const SizedBox.shrink();
+        }
         if (older == 1 && index == items.length + lead) {
           return _olderRow();
         }
         final i = items.length - 1 - (index - lead);
+        if (i < 0 || i >= items.length) return const SizedBox.shrink();
         final item = items[i];
         return KeyedSubtree(
           key: ValueKey(item.key),
