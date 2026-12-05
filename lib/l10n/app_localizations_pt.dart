@@ -5378,7 +5378,8 @@ class AppLocalizationsPt extends AppLocalizations {
   String get ng_kanban => 'Kanban';
 
   @override
-  String get ng_kanban_sessions_empty => 'As sessões dos agentes do Kanban aparecem aqui, incluindo execuções anteriores.';
+  String get ng_kanban_sessions_empty =>
+      'As sessões dos agentes do Kanban aparecem aqui, incluindo execuções anteriores.';
 
   @override
   String get ng_new_task => 'Nova tarefa';
@@ -11594,7 +11595,8 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   String get ng_kanban => 'Kanban';
 
   @override
-  String get ng_kanban_sessions_empty => 'As sessões dos agentes do Kanban aparecem aqui, incluindo execuções anteriores.';
+  String get ng_kanban_sessions_empty =>
+      'As sessões dos agentes do Kanban aparecem aqui, incluindo execuções anteriores.';
 
   @override
   String get ng_new_task => 'Nova tarefa';
