@@ -66,7 +66,7 @@ void main() {
       );
       expect(
         l10n.ng_this_gateway_and_its_saved_sign,
-        'Dieses Gateway und die gespeicherte Anmeldung werden in beiden Oberflächen von diesem Telefon entfernt. Deine Chats bleiben auf dem Gateway.',
+        'Dieses Gateway und die gespeicherte Anmeldung werden in beiden Oberflächen von diesem Gerät entfernt. Deine Chats bleiben auf dem Gateway.',
       );
       expect(l10n.ng_password_or_browser, 'Passwort oder Browser');
       expect(l10n.ng_unsupported, 'Nicht unterstützt');
